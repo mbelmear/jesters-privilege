@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   chmodSync,
   mkdirSync,
@@ -15,6 +15,12 @@ import { delimiter, join } from "node:path";
 import { scriptsDir } from "../../paths";
 
 const script = join(scriptsDir, "allowed-actions-drift.sh");
+
+// Hooks inherit GIT_DIR and GIT_INDEX_FILE (freshen-main-checkout.test.ts).
+const env = { ...process.env };
+for (const name of Object.keys(env)) {
+  if (name.startsWith("GIT_")) delete env[name];
+}
 
 // Runs the hook in a directory holding .github/allowed-actions.json, with a
 // stand-in for gh on the PATH that prints `answer` (or fails) and logs its
@@ -45,7 +51,12 @@ const sha256 = live.patterns_allowed[2];
 function runHook(
   file: object | undefined,
   answer: object,
-  exit = 0
+  exit = 0,
+  // The hook reads the repo Claude Code opened, not its working directory.
+  from: { cwd: string; projectDir?: string } = {
+    cwd: tmpdir(),
+    projectDir: root,
+  }
 ): ReturnType<typeof spawnSync> & { args: string } {
   if (file)
     writeFileSync(
@@ -62,12 +73,11 @@ cat "${join(root, "answer")}"
 `
   );
   chmodSync(join(root, "bin/gh"), 0o755);
-  // The hook reads the repo Claude Code opened, not its working directory.
   const result = spawnSync("bash", [script], {
-    cwd: tmpdir(),
+    cwd: from.cwd,
     env: {
-      ...process.env,
-      CLAUDE_PROJECT_DIR: root,
+      ...env,
+      CLAUDE_PROJECT_DIR: from.projectDir,
       PATH: `${join(root, "bin")}${delimiter}${process.env.PATH}`,
     },
     encoding: "utf8",
@@ -94,6 +104,17 @@ describe("allowed-actions-drift", () => {
 
     // live recorded (above).
     const result = runHook(reordered, live);
+
+    expect(result.stdout).toBe("");
+    expect(result.status).toBe(0);
+  });
+
+  // Codex sets no CLAUDE_PROJECT_DIR, and may have started in a subdirectory.
+  it("finds the file from a subdirectory of the repo in Codex", () => {
+    execFileSync("git", ["init", "--quiet", root], { env });
+
+    // live recorded (above).
+    const result = runHook(live, live, 0, { cwd: join(root, "bin") });
 
     expect(result.stdout).toBe("");
     expect(result.status).toBe(0);

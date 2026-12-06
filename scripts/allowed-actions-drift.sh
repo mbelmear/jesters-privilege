@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
-# Claude Code SessionStart hook (.claude/settings.json): says when GitHub's
-# Actions allowlist and .github/allowed-actions.json differ. The unit tests
-# check every workflow's `uses:` against the file, so a file behind the
-# setting passes an action GitHub then refuses with `startup_failure`, as
-# #281's first CI run hit (#287).
+# SessionStart hook for Claude Code (.claude/settings.json) and Codex
+# (.codex/hooks.json): says when GitHub's Actions allowlist and
+# .github/allowed-actions.json differ. The unit tests check every workflow's
+# `uses:` against the file, so a file behind the setting passes an action
+# GitHub then refuses with `startup_failure`, as #281's first CI run hit (#287).
 # Prints to stdout, which the hook adds to the session's context.
 set -euo pipefail
 
-# The repo the session opened, wherever its working directory is.
-cd "${CLAUDE_PROJECT_DIR:-.}"
+# The repo the session opened, wherever its working directory is. Only Claude
+# Code names it.
+project=${CLAUDE_PROJECT_DIR:-}
+[[ -n "$project" ]] || project=$(git rev-parse --show-toplevel)
+cd "$project"
 
 api="repos/{owner}/{repo}/actions/permissions/selected-actions"
 file=.github/allowed-actions.json

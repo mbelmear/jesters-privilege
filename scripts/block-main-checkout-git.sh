@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Claude Code PreToolUse hook on Bash (.claude/settings.json): refuses a git
-# command that would move the main checkout's branch, index or files, since
-# that checkout belongs to the human (AGENTS.md); block-main-checkout-edits.sh
-# guards Edit and Write. #278's session checked out origin/main detached
+# PreToolUse hook on Bash for Claude Code (.claude/settings.json) and Codex
+# (.codex/hooks.json): refuses a git command that would move the main
+# checkout's branch, index or files, since that checkout belongs to the human
+# (AGENTS.md); block-main-checkout-edits.sh guards edits. #278's session checked out origin/main detached
 # there while reading a Dependabot alert. Reads, fetches, `git stash list` and
 # `git worktree` stay allowed. It reads each command in a chain (&&, ||, ;, &, |,
 # newlines, braces, parentheses), seeing git behind `VAR=value`, the wrappers

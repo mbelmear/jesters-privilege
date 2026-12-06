@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Claude Code SessionStart hook (.claude/settings.json): brings the main
-# checkout up to origin/main, or says it's behind when it can't.
+# SessionStart hook for Claude Code (.claude/settings.json) and Codex
+# (.codex/hooks.json): brings the main checkout up to origin/main, or
+# says it's behind when it can't.
 # A session loads AGENTS.md and runs scripts from the checkout it starts in, so
 # a stale one misses the latest retro's fix: #104's started 19 commits behind,
 # with an old CI wait and no overlap refusal in its steering. A warning wasn't
@@ -33,7 +34,7 @@ changes=$(git status --porcelain --untracked-files=no)
 if [[ "$branch" == main && -z "$changes" ]] &&
   git merge --quiet --ff-only origin/main >/dev/null 2>&1; then
   echo "Fast-forwarded the main checkout $behind $commits to origin/main."
-  if ! git diff --quiet "$before" HEAD -- AGENTS.md; then
+  if ! git diff --quiet "$before" HEAD -- :/AGENTS.md; then
     echo "AGENTS.md changed, and this session may have loaded it before: read it again."
   fi
   exit 0

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Claude Code SessionStart hook (.claude/settings.json): says when Merge audit
-# hasn't passed on the latest merges to main. It fails a merge with neither a
-# passed review recorded at its head nor the ready-for-human label, and it
-# failed on 32 merges, #222 to #268, unread (#268's retro), so a session now
-# opens with the streak: the merges since its last pass that didn't pass. A
-# cancelled or skipped run is a merge that counts as neither; any other
-# conclusion (failure, timed_out, startup_failure) didn't pass.
+# SessionStart hook for Claude Code (.claude/settings.json) and Codex
+# (.codex/hooks.json): says when Merge audit hasn't passed on the latest
+# merges to main. It fails a merge with neither a passed review recorded at its
+# head nor the ready-for-human label, and it failed on 32 merges, #222 to #268,
+# unread (#268's retro), so a session now opens with the streak: the merges
+# since its last pass that didn't pass. A cancelled or skipped run is a merge
+# that counts as neither; any other conclusion (failure, timed_out,
+# startup_failure) didn't pass.
 # Prints to stdout, which the hook adds to the session's context.
 set -euo pipefail
 
