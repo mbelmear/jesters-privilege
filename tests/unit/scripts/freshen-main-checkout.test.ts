@@ -2,7 +2,13 @@
  * @jest-environment node
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { scriptsDir } from "../../paths";
@@ -91,6 +97,15 @@ describe("freshen-main-checkout", () => {
 
     expect(result.stdout).toContain("1 commit to origin/main");
     expect(result.stdout).toContain("AGENTS.md changed");
+  });
+
+  it("says so from a subdirectory, where Codex may have started", () => {
+    commit(origin, "a new rule", "AGENTS.md");
+    mkdirSync(join(checkout, "docs"));
+
+    expect(freshen(join(checkout, "docs")).stdout).toContain(
+      "AGENTS.md changed"
+    );
   });
 
   it("only warns when the checkout has uncommitted changes", () => {

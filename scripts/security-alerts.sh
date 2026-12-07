@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Claude Code SessionStart hook (.claude/settings.json): names the repo's open
-# Dependabot alerts, if any. A minimatch alert sat open from 2026-11-05 to
-# 2026-11-22 because nothing showed it (#278's retro).
+# SessionStart hook for Claude Code (.claude/settings.json) and Codex
+# (.codex/hooks.json): names the repo's open Dependabot alerts, if any. A
+# minimatch alert sat open from 2026-11-05 to 2026-11-22 because nothing showed
+# it (#278's retro).
 # Prints to stdout, which the hook adds to the session's context.
 set -euo pipefail
 

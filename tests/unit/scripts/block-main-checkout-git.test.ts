@@ -22,7 +22,7 @@ describe("block-main-checkout-git", () => {
   const git = (cwd: string, ...args: string[]) =>
     execFileSync("git", args, { cwd, env, encoding: "utf8" }).trim();
 
-  // The hook reads Claude Code's PreToolUse JSON; exit 2 blocks the call.
+  // Claude Code and Codex send the same fields; exit 2 blocks the call.
   // The tables are built before beforeAll runs, so they name each directory
   // by a token.
   const dirFor = (token: string) =>

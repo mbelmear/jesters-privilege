@@ -27,6 +27,10 @@ const RETIRED: [RegExp, string][] = [
     /\bhalf an hour after (?:each|the) feed check\b/i,
     "Deploy starts Transcribe once it deploys a new Episode (ADR 0004)",
   ],
+  [
+    /\bClaude Code (?:SessionStart|PreToolUse) hook\b/,
+    "Codex runs the same hooks, from .codex/hooks.json (#308)",
+  ],
 ];
 
 const LEFT_AS_WRITTEN = [
@@ -59,12 +63,13 @@ describe("retired claims", () => {
     );
   });
 
-  // Written as #302's reviews found them.
+  // Written as #302's reviews found them, and as the hooks' headers were.
   it.each([
     "checks the podcast feed every 2 hours and rebuilds",
     "Every 2 hours the feed check deploys only when",
     "so release day means pressing Run workflow",
     "Half an hour after each feed check, Transcribe finds",
+    "# Claude Code SessionStart hook (.claude/settings.json): says when",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });
