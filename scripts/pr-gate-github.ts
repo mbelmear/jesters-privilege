@@ -3,6 +3,7 @@ import {
   ASSOCIATIONS,
   CHECK_STATES,
   Disconnected,
+  GATE_STATUS,
   PR_STATES,
   type Association,
   type Check,
@@ -203,12 +204,31 @@ export const ghGitHub: GitHub = {
       "-f",
       `state=${state}`,
       "-f",
-      "context=PR gate",
+      `context=${GATE_STATUS}`,
       "-f",
       `description=${description}`,
       "-f",
       `target_url=${targetUrl}`
     );
+  },
+
+  gateRun(head) {
+    const [run] = tabbed(
+      ghQuiet(
+        "api",
+        "-X",
+        "GET",
+        "repos/{owner}/{repo}/actions/workflows/pr-gate.yml/runs",
+        "-f",
+        `head_sha=${head}`,
+        "-f",
+        "per_page=1",
+        "--jq=.workflow_runs[] | [.conclusion // .status, .html_url] | @tsv"
+      )
+    );
+    if (!run) return undefined;
+    const [state = "", link = ""] = run;
+    return { state, link };
   },
 
   jobLog(repo, job) {

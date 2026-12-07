@@ -13,14 +13,16 @@ import { repoRoot } from "../paths";
 // build makes it (public/images, by npm run images). The Jesters' own inputs
 // are left as they sent them.
 
-// Every tracked file that can name a path: Markdown, code, workflows, JSON
-// config, and the commit hooks, which have no extension. git lists the
-// dot-folders (.github, .husky, .claude) a glob skips. Unlike the tests that
+// Every tracked file that can name a path: Markdown, code, workflows,
+// package.json, and the commit hooks, which have no extension. The agents'
+// hook files name scripts by a full path, which namedPaths skips;
+// agent-hooks.test.ts checks those. git lists the
+// dot-folders (.github, .husky) a glob skips. Unlike the tests that
 // run git in a throwaway repo, this one keeps the GIT_* a commit hook sets:
 // they point at this repo, and its index is the one being committed. A file
 // deleted but not yet staged names nothing.
 const READ =
-  /\.(md|ts|tsx|mjs|css|sh|yml|yaml)$|^\.husky\/[^_/]+$|^(package|\.claude\/settings)\.json$/;
+  /\.(md|ts|tsx|mjs|css|sh|yml|yaml)$|^\.husky\/[^_/]+$|^package\.json$/;
 const files = execFileSync("git", ["ls-files"], {
   cwd: repoRoot,
   encoding: "utf8",

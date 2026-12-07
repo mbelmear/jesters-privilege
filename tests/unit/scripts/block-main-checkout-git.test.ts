@@ -1,26 +1,19 @@
 /**
  * @jest-environment node
  */
-import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { scriptsDir } from "../../paths";
+import { env, throwawayWorktree } from "../../throwaway-repo";
 
 const script = join(scriptsDir, "block-main-checkout-git.sh");
-
-// Hooks inherit GIT_DIR and GIT_INDEX_FILE (freshen-main-checkout.test.ts).
-const env = { ...process.env };
-for (const name of Object.keys(env)) {
-  if (name.startsWith("GIT_")) delete env[name];
-}
 
 describe("block-main-checkout-git", () => {
   let root: string;
   let main: string;
   let worktree: string;
-  const git = (cwd: string, ...args: string[]) =>
-    execFileSync("git", args, { cwd, env, encoding: "utf8" }).trim();
+  let remove: () => void;
 
   // Claude Code and Codex send the same fields; exit 2 blocks the call.
   // The tables are built before beforeAll runs, so they name each directory
@@ -35,31 +28,13 @@ describe("block-main-checkout-git", () => {
     });
 
   beforeAll(() => {
-    root = realpathSync(mkdtempSync(join(tmpdir(), "block-main-git-")));
-    main = join(root, "main");
-    worktree = join(root, "jp-1");
-    git(root, "init", "--quiet", "--initial-branch=main", main);
-    writeFileSync(join(main, "file"), "first\n");
-    git(main, "add", "-A");
-    git(
-      main,
-      "-c",
-      "user.email=test@example.com",
-      "-c",
-      "user.name=Test",
-      "-c",
-      "commit.gpgsign=false",
-      "commit",
-      "--quiet",
-      "-m",
-      "first"
-    );
-    git(main, "worktree", "add", "--quiet", "-b", "ticket", worktree);
+    ({ root, main, worktree, remove } = throwawayWorktree(
+      "block-main-git-",
+      (dir) => writeFileSync(join(dir, "file"), "first\n")
+    ));
   });
 
-  afterAll(() => {
-    rmSync(root, { recursive: true, force: true });
-  });
+  afterAll(() => remove());
 
   // #278's session checked out origin/main detached in the human's
   // checkout while reading a Dependabot alert; only Edit and Write were guarded.

@@ -32,6 +32,8 @@ export const WAITS = {
   pendingChecks: { tries: Infinity, seconds: 60 },
   /** A dropped connection or a laptop's sleep, for up to half an hour. */
   disconnected: { tries: 30, seconds: 60 },
+  /** For the `PR gate` status once the checks have finished: its run takes about 40 seconds. */
+  gateStatus: { tries: 13, seconds: 10 },
   /** For the deploy workflow's comment naming the head it built. */
   preview: { tries: 30, seconds: 10 },
 } as const satisfies Record<string, Wait>;

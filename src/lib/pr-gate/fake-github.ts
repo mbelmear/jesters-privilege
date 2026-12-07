@@ -6,13 +6,24 @@ import {
   type Check,
   type Comment,
   type CommitStatus,
+  type GateRun,
   type GitHub,
   type PrContents,
   type PullRequest,
 } from "./github";
 
 export class FakeGitHub implements GitHub {
+  /** Every check but the `PR gate` status. */
   checkList: Check[] = [];
+  /**
+   * The `PR gate` status, shown beside the checks once there are any; unset,
+   * none was set. Made up: passed unless a test says otherwise.
+   */
+  gateStatus?: Check = { name: "PR gate", state: "pass", link: "" };
+  /** The PR gate workflow's newest run on the head, if it has one. */
+  newestGateRun?: GateRun;
+  /** A read of that run throws this, if set. */
+  gateRunFails?: Error;
   /** Every comment, those the gate posts included. */
   commentBodies: string[] = [];
   /**
@@ -26,6 +37,7 @@ export class FakeGitHub implements GitHub {
   statuses: (CommitStatus & { sha: string })[] = [];
   /** The labels the gate added. */
   labels: string[] = [];
+  /** Made up. */
   prContents: PrContents = {
     title: "A ticket (#158)",
     body: "Closes #158.",
@@ -49,9 +61,17 @@ export class FakeGitHub implements GitHub {
   checks(): Check[] {
     if (this.dropped > 0) {
       this.dropped -= 1;
+      // Made up, in gh's wording.
       throw new Disconnected("error connecting to api.github.com");
     }
-    return this.checkList.map((check) => ({ ...check }));
+    const gate =
+      this.checkList.length && this.gateStatus ? [this.gateStatus] : [];
+    return [...this.checkList, ...gate].map((check) => ({ ...check }));
+  }
+
+  gateRun(): GateRun | undefined {
+    if (this.gateRunFails) throw this.gateRunFails;
+    return this.newestGateRun;
   }
 
   contents(): PrContents {
@@ -80,12 +100,14 @@ export class FakeGitHub implements GitHub {
 
   jobLog(repo: string, job: string): string {
     const log = this.logs[job];
+    // Made up.
     if (log === undefined) throw new Error(`HTTP 404: ${repo} job ${job}`);
     return log;
   }
 
   mainCheck(name: string): string {
     const conclusion = this.main[name];
+    // Made up.
     if (conclusion === undefined) throw new Error(`HTTP 500: ${name}`);
     return conclusion;
   }

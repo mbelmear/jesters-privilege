@@ -403,6 +403,46 @@ describe("the gh GitHub", () => {
     ]);
   });
 
+  describe("gateRun", () => {
+    const HEAD = "d5fdd3efc739b73b857540b88b2455697fd96d25";
+
+    it("reads the gate's newest run on a head", () => {
+      // Recorded: PR #309's head, whose gate GitHub refused to start.
+      answer = () =>
+        recorded(
+          "2026-12-07",
+          "startup_failure\thttps://github.com/mbelmear/jesters-privilege/actions/runs/47699374967\n"
+        );
+
+      expect(ghGitHub.gateRun(HEAD)).toEqual({
+        state: "startup_failure",
+        link: "https://github.com/mbelmear/jesters-privilege/actions/runs/47699374967",
+      });
+      expect(calls()).toEqual([
+        [
+          "api",
+          "-X",
+          "GET",
+          "repos/{owner}/{repo}/actions/workflows/pr-gate.yml/runs",
+          "-f",
+          `head_sha=${HEAD}`,
+          "-f",
+          "per_page=1",
+          "--jq=.workflow_runs[] | [.conclusion // .status, .html_url] | @tsv",
+        ],
+      ]);
+    });
+
+    it("is none on a head it never ran on", () => {
+      // Recorded: this head, which no PR has.
+      answer = () => recorded("2026-12-07", "");
+
+      expect(
+        ghGitHub.gateRun("0000000000000000000000000000000000000001")
+      ).toBeUndefined();
+    });
+  });
+
   it("reads how main's head last ran a check", () => {
     // Made up.
     answer = () => madeUp("failure\n");
@@ -438,8 +478,9 @@ describe("the gh GitHub", () => {
     ghGitHub.comments(256);
     ghGitHub.jobLog("o/r", "42");
     ghGitHub.mainCheck("Build");
+    ghGitHub.gateRun("abc");
 
-    expect(stdios()).toEqual(Array(4).fill(["ignore", "pipe", "pipe"]));
+    expect(stdios()).toEqual(Array(5).fill(["ignore", "pipe", "pipe"]));
   });
 
   // Its errors carry gh's own message, which the command prints on its way out.

@@ -14,6 +14,7 @@ function setup() {
 describe("pr-status", () => {
   it("has nothing to wait for on a closed PR", async () => {
     const t = setup();
+    // Made up.
     t.github.pr.state = "CLOSED";
 
     expect(await t.run()).toBe(1);
@@ -27,6 +28,7 @@ describe("pr-status", () => {
     expect(t.out).toEqual([
       `#7 at ${t.head.slice(0, 7)}`,
       "Lint workflows\tpass",
+      "PR gate\tpass",
       "Preview URL\tskipping",
       "Preview: none, its job was skipped",
       "Merges cleanly with main: yes",
@@ -39,6 +41,7 @@ describe("pr-status", () => {
     const finished = t.github.checkList;
     t.github.checkList = [];
     t.clock.onSleep = () => {
+      // Made up: the pending check.
       t.github.checkList =
         t.clock.slept.length === 1
           ? [{ name: "Lint workflows", state: "pending", link: "" }]
@@ -75,6 +78,7 @@ describe("pr-status", () => {
     t.clock.onSleep = () => {
       if (t.clock.slept.length === 1) t.github.dropped = Infinity;
     };
+    // Made up.
     t.github.checkList = [{ name: "Build", state: "pending", link: "" }];
 
     expect(await t.run()).toBe(1);
@@ -140,12 +144,14 @@ describe("pr-status", () => {
 
   describe("a preview job that ran", () => {
     const ran = (t: ReturnType<typeof setup>) => {
+      // Made up.
       t.github.checkList = [{ name: "Preview URL", state: "pass", link: "" }];
     };
 
     it("waits for the comment naming the head, and reports its URL", async () => {
       const t = setup();
       ran(t);
+      // Made up: the comments.
       t.github.commentBodies = ["Looks good", previewOf("b".repeat(40))];
       t.clock.onSleep = () => {
         t.github.commentBodies.push(previewOf(t.head));
@@ -170,6 +176,7 @@ describe("pr-status", () => {
 
   describe("a failed check", () => {
     const JOB = "https://github.com/o/r/actions/runs/4/job/42";
+    // Made up: the checks, and main's run of them.
     const failing = (t: ReturnType<typeof setup>) => {
       t.github.checkList = [
         { name: "Lint workflows", state: "fail", link: JOB },
@@ -185,6 +192,7 @@ describe("pr-status", () => {
     it("waits for every other check, then prints its log from the first error, and fails", async () => {
       const t = setup();
       failing(t);
+      // Made up, in the form the jobs API serves.
       t.github.logs["42"] = [
         "2026-11-20T10:00:00.1234567Z \u001b[36;1mnpm run lint\u001b[0m",
         "2026-11-20T10:00:01.1234567Z ##[error]the cause",
@@ -211,6 +219,7 @@ describe("pr-status", () => {
     it("says when its log has no error line, or can't be read", async () => {
       const t = setup();
       failing(t);
+      // Made up: the check, job 42's log and main's run. Job 43's can't be read.
       t.github.checkList.push({
         name: "Unit tests",
         state: "fail",
@@ -243,6 +252,7 @@ describe("pr-status", () => {
       async (main, said) => {
         const t = setup();
         failing(t);
+        // Made up: the log, and main's conclusions in the table above.
         t.github.logs["42"] = "##[error]the cause";
         if (main === undefined) delete t.github.main["Lint workflows"];
         else t.github.main["Lint workflows"] = main;
@@ -253,8 +263,90 @@ describe("pr-status", () => {
     );
   });
 
+  // #309's gate never started, so its head had no status. GitHub blocked the
+  // merge, and pr-status, reading only the checks there were, passed it.
+  describe("no PR gate status", () => {
+    const missing = (t: ReturnType<typeof setup>) =>
+      `PR gate has set no status on ${t.head.slice(0, 7)}, so GitHub won't merge #7.`;
+    const RUN = "https://github.com/o/r/actions/runs/5";
+
+    it("fails after two minutes, linking the run that never started", async () => {
+      const t = setup();
+      t.github.gateStatus = undefined;
+      // Made up, in the shape of #309's (pr-gate-github.test.ts has it recorded).
+      t.github.newestGateRun = { state: "startup_failure", link: RUN };
+
+      expect(await t.run()).toBe(1);
+      expect(t.err).toEqual([
+        `${missing(t)} Its newest run on this head (startup_failure) never started; its page says why, under Annotations: ${RUN}`,
+      ]);
+      expect(t.out).toContain("Lint workflows\tpass");
+      expect(t.clock.slept).toEqual(Array(12).fill(10));
+    });
+
+    it("waits for one that is on its way", async () => {
+      const t = setup();
+      const set = t.github.gateStatus;
+      t.github.gateStatus = undefined;
+      t.clock.onSleep = () => {
+        if (t.clock.slept.length === 3) t.github.gateStatus = set;
+      };
+
+      expect(await t.run()).toBe(0);
+      expect(t.err).toEqual([]);
+      expect(t.out).toContain("PR gate\tpass");
+      expect(t.clock.slept).toEqual([10, 10, 10]);
+    });
+
+    it("keeps the checks it read when the connection drops during the wait", async () => {
+      const t = setup();
+      t.github.gateStatus = undefined;
+      t.clock.onSleep = () => {
+        if (t.clock.slept.length === 12) t.github.dropped = 30;
+      };
+
+      expect(await t.run()).toBe(1);
+      expect(t.out).toContain("Lint workflows\tpass");
+      expect(t.out).toContain("Preview: none, its job was skipped");
+      expect(t.err).toEqual([
+        `${missing(t)} No change to the PR started a run of it on this head.`,
+      ]);
+    });
+
+    it("links a run that did start", async () => {
+      const t = setup();
+      t.github.gateStatus = undefined;
+      // Made up.
+      t.github.newestGateRun = { state: "in_progress", link: RUN };
+
+      expect(await t.run()).toBe(1);
+      expect(t.err).toEqual([
+        `${missing(t)} Its newest run on this head (in_progress): ${RUN}`,
+      ]);
+    });
+
+    it("says when no run started, or the runs can't be read", async () => {
+      const none = setup();
+      none.github.gateStatus = undefined;
+      const unread = setup();
+      unread.github.gateStatus = undefined;
+      // Made up.
+      unread.github.gateRunFails = new Error("HTTP 502");
+
+      expect(await none.run()).toBe(1);
+      expect(none.err).toEqual([
+        `${missing(none)} No change to the PR started a run of it on this head.`,
+      ]);
+      expect(await unread.run()).toBe(1);
+      expect(unread.err).toEqual([
+        `${missing(unread)} Couldn't read its runs.`,
+      ]);
+    });
+  });
+
   it("fails on a cancelled check, naming where to rerun it", async () => {
     const t = setup();
+    // Made up.
     t.github.checkList.push({
       name: "Build",
       state: "cancel",
@@ -270,6 +362,7 @@ describe("pr-status", () => {
 
   it("prints the checks failed first, then by state and name, as gh's table sorts them", async () => {
     const t = setup();
+    // Made up: the checks, and main's run of the failed one.
     t.github.checkList = [
       { name: "Preview URL", state: "skipping", link: "" },
       { name: "Lint workflows", state: "pass", link: "" },
@@ -283,10 +376,11 @@ describe("pr-status", () => {
 
     expect(await t.run()).toBe(1);
     // By byte, as gh compares: capitals before lower case, so "actionlint" last.
-    expect(t.out.slice(1, 8)).toEqual([
+    expect(t.out.slice(1, 9)).toEqual([
       "Unit tests\tfail",
       "Build\tpass",
       "Lint workflows\tpass",
+      "PR gate\tpass",
       "Preview the failure report\tpass",
       "actionlint\tpass",
       "Feed check\tskipping",
@@ -296,6 +390,7 @@ describe("pr-status", () => {
 
   it("ends a short log's errors at its last line, not a blank one", async () => {
     const t = setup();
+    // Made up: the check, its log and main's run of it.
     t.github.checkList.push({
       name: "Unit tests",
       state: "fail",

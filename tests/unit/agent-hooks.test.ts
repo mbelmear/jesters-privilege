@@ -6,15 +6,12 @@ import {
   accessSync,
   constants,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
-  realpathSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { repoRoot, scriptsDir } from "../paths";
+import { env, throwawayWorktree } from "../throwaway-repo";
 
 // Claude Code and Codex run the same hooks, each from its own file. Codex's
 // copy once had an edit guard that passed every edit, no git guard, and one
@@ -91,61 +88,38 @@ describe("agent hooks", () => {
   // Codex runs a hook from the session's working directory and doesn't set
   // CLAUDE_PROJECT_DIR.
   describe("Codex's commands", () => {
-    let root: string;
     let main: string;
     let worktree: string;
-    const env = { ...process.env };
-    // Hooks inherit GIT_DIR and GIT_INDEX_FILE (freshen-main-checkout.test.ts).
-    for (const name of Object.keys(env)) {
-      if (name.startsWith("GIT_") || name === "CLAUDE_PROJECT_DIR")
-        delete env[name];
-    }
-    const git = (cwd: string, ...args: string[]) =>
-      execFileSync("git", args, { cwd, env });
+    let remove: () => void;
 
     // Each script is a stand-in that prints the path it was run by, in a
     // repository whose own path has a space.
     beforeAll(() => {
-      root = realpathSync(mkdtempSync(join(tmpdir(), "agent hooks-")));
-      main = join(root, "main");
-      worktree = join(root, "jp-1");
-      git(root, "init", "--quiet", "--initial-branch=main", main);
-      mkdirSync(join(main, "scripts"));
-      mkdirSync(join(main, "docs"));
-      writeFileSync(join(main, "docs/file"), "first\n");
-      for (const hook of everyHook(codex)) {
-        writeFileSync(
-          join(main, "scripts", scriptOf(hook)),
-          '#!/bin/sh\nprintf %s "$0"\n',
-          { mode: 0o755 }
-        );
-      }
-      git(main, "add", "-A");
-      git(
-        main,
-        "-c",
-        "user.email=test@example.com",
-        "-c",
-        "user.name=Test",
-        "-c",
-        "commit.gpgsign=false",
-        "commit",
-        "--quiet",
-        "-m",
-        "first"
-      );
-      git(main, "worktree", "add", "--quiet", "-b", "ticket", worktree);
+      ({ main, worktree, remove } = throwawayWorktree("agent hooks-", (dir) => {
+        mkdirSync(join(dir, "scripts"));
+        mkdirSync(join(dir, "docs"));
+        writeFileSync(join(dir, "docs/file"), "first\n");
+        for (const hook of everyHook(codex)) {
+          writeFileSync(
+            join(dir, "scripts", scriptOf(hook)),
+            '#!/bin/sh\nprintf %s "$0"\n',
+            { mode: 0o755 }
+          );
+        }
+      }));
     });
 
-    afterAll(() => {
-      rmSync(root, { recursive: true, force: true });
-    });
+    afterAll(() => remove());
 
     it.each(everyHook(codex).map((hook) => [scriptOf(hook), hook.command]))(
       "find %s from the main checkout, a worktree and a subdirectory",
       (script, command) => {
         const run = (cwd: string) =>
-          execFileSync("sh", ["-c", command], { cwd, env, encoding: "utf8" });
+          execFileSync("sh", ["-c", command], {
+            cwd,
+            env: { ...env, CLAUDE_PROJECT_DIR: undefined },
+            encoding: "utf8",
+          });
 
         for (const checkout of [main, worktree]) {
           const path = join(checkout, "scripts", script);
