@@ -21,10 +21,10 @@ afterEach(() => {
   }
 });
 
-/** The comment `npm run review-passed` posts. */
+/** Made up, in the form of the comment `npm run review-passed` posts. */
 export const passedAt = (sha: string) => `Code review: passed at ${sha}`;
 
-/** The deploy workflow's comment, naming the commit its preview is built from. */
+/** Made up, in the form of the deploy workflow's comment, naming the commit its preview is built from. */
 export const previewOf = (sha: string) =>
   `<!-- deploy-preview -->\n**Preview:** https://pr-7.example.workers.dev\n\nBuilt from ${sha}.`;
 
@@ -51,6 +51,7 @@ export function throwawayPr(prefix: string) {
   const head = commit("ticket.md", "the ticket\n", "Ticket");
   git(dir, "push", "--quiet", "origin", "ticket");
 
+  // Made up: the PR and its checks, but for the head, which is the clone's.
   const github = new FakeGitHub({ state: "OPEN", branch: "ticket", head });
   github.checkList = [
     { name: "Lint workflows", state: "pass", link: "" },

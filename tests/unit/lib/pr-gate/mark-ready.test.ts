@@ -19,6 +19,7 @@ import {
 // from it, unless a test says otherwise.
 function setup() {
   const t = throwawayPr("mark-ready-");
+  // Made up: the checks and the comments.
   t.github.checkList = [
     { name: "Lint workflows", state: "pass", link: "" },
     { name: "Preview URL", state: "pass", link: "" },
@@ -88,6 +89,7 @@ describe("mark-ready", () => {
   describe("refuses before the wait", () => {
     it("a head without a passed review", async () => {
       const t = setup();
+      // Made up.
       t.github.commentBodies = [previewOf(t.head)];
 
       expect(await t.run()).toBe(1);
@@ -100,6 +102,7 @@ describe("mark-ready", () => {
 
     it("a PR that would close an issue it doesn't name", async () => {
       const t = setup();
+      // Made up, after #211's body.
       t.github.prContents.body = "Closes #158.\n\n- Fix #209 before #145.";
       t.github.prContents.closingIssues = [158, 209];
 
@@ -112,6 +115,7 @@ describe("mark-ready", () => {
 
     it("a first-screen change without its cost", async () => {
       const t = setup();
+      // Made up.
       t.github.prContents.files = ["src/app/layout.tsx"];
 
       expect(await t.run()).toBe(1);
@@ -123,6 +127,7 @@ describe("mark-ready", () => {
 
     it("in that order: the review first", async () => {
       const t = setup();
+      // Made up.
       t.github.commentBodies = [];
       t.github.prContents.closingIssues = [209];
       t.github.prContents.files = ["src/app/layout.tsx"];
@@ -133,6 +138,7 @@ describe("mark-ready", () => {
 
     it("then the issues it closes", async () => {
       const t = setup();
+      // Made up.
       t.github.prContents.closingIssues = [209];
       t.github.prContents.files = ["src/app/layout.tsx"];
 
@@ -159,6 +165,7 @@ describe("mark-ready", () => {
 
   it("refuses when a check fails", async () => {
     const t = setup();
+    // Made up: the check, and main's run of it.
     t.github.checkList.push({ name: "Build", state: "fail", link: "" });
     t.github.main.Build = "success";
 
@@ -172,6 +179,7 @@ describe("mark-ready", () => {
 
   it("refuses a PR that isn't open", async () => {
     const t = setup();
+    // Made up.
     t.github.pr.state = "MERGED";
 
     expect(await t.run()).toBe(1);
@@ -195,6 +203,7 @@ describe("mark-ready", () => {
   it("says an error from the wait, then refuses", async () => {
     const t = setup();
     jest.spyOn(t.github, "checks").mockImplementation(() => {
+      // Made up.
       throw new Error("gh pr checks 7: HTTP 502: Bad Gateway\nmore detail");
     });
 
@@ -208,6 +217,7 @@ describe("mark-ready", () => {
 
   it("refuses without a preview built from its head", async () => {
     const t = setup();
+    // Made up.
     t.github.commentBodies = [passedAt(t.head), previewOf("b".repeat(40))];
 
     expect(await t.run()).toBe(1);
@@ -219,6 +229,7 @@ describe("mark-ready", () => {
 
   it("refuses when the preview job was skipped", async () => {
     const t = setup();
+    // Made up.
     t.github.checkList[1] = {
       name: "Preview URL",
       state: "skipping",
@@ -233,6 +244,7 @@ describe("mark-ready", () => {
 
   it("refuses a head that moved while checks ran", async () => {
     const t = setup();
+    // Made up: the checks, and the head pushed during the wait.
     t.github.checkList[0] = {
       name: "Lint workflows",
       state: "pending",

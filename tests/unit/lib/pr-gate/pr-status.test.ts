@@ -14,6 +14,7 @@ function setup() {
 describe("pr-status", () => {
   it("has nothing to wait for on a closed PR", async () => {
     const t = setup();
+    // Made up.
     t.github.pr.state = "CLOSED";
 
     expect(await t.run()).toBe(1);
@@ -218,7 +219,7 @@ describe("pr-status", () => {
     it("says when its log has no error line, or can't be read", async () => {
       const t = setup();
       failing(t);
-      // Made up: the check and both logs.
+      // Made up: the check, job 42's log and main's run. Job 43's can't be read.
       t.github.checkList.push({
         name: "Unit tests",
         state: "fail",
@@ -361,7 +362,7 @@ describe("pr-status", () => {
 
   it("prints the checks failed first, then by state and name, as gh's table sorts them", async () => {
     const t = setup();
-    // Made up.
+    // Made up: the checks, and main's run of the failed one.
     t.github.checkList = [
       { name: "Preview URL", state: "skipping", link: "" },
       { name: "Lint workflows", state: "pass", link: "" },
@@ -389,7 +390,7 @@ describe("pr-status", () => {
 
   it("ends a short log's errors at its last line, not a blank one", async () => {
     const t = setup();
-    // Made up: the check and its log.
+    // Made up: the check, its log and main's run of it.
     t.github.checkList.push({
       name: "Unit tests",
       state: "fail",
