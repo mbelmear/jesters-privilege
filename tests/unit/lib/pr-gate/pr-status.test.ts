@@ -40,6 +40,7 @@ describe("pr-status", () => {
     const finished = t.github.checkList;
     t.github.checkList = [];
     t.clock.onSleep = () => {
+      // Made up: the pending check.
       t.github.checkList =
         t.clock.slept.length === 1
           ? [{ name: "Lint workflows", state: "pending", link: "" }]
@@ -76,6 +77,7 @@ describe("pr-status", () => {
     t.clock.onSleep = () => {
       if (t.clock.slept.length === 1) t.github.dropped = Infinity;
     };
+    // Made up.
     t.github.checkList = [{ name: "Build", state: "pending", link: "" }];
 
     expect(await t.run()).toBe(1);
@@ -141,12 +143,14 @@ describe("pr-status", () => {
 
   describe("a preview job that ran", () => {
     const ran = (t: ReturnType<typeof setup>) => {
+      // Made up.
       t.github.checkList = [{ name: "Preview URL", state: "pass", link: "" }];
     };
 
     it("waits for the comment naming the head, and reports its URL", async () => {
       const t = setup();
       ran(t);
+      // Made up: the comments.
       t.github.commentBodies = ["Looks good", previewOf("b".repeat(40))];
       t.clock.onSleep = () => {
         t.github.commentBodies.push(previewOf(t.head));
@@ -171,6 +175,7 @@ describe("pr-status", () => {
 
   describe("a failed check", () => {
     const JOB = "https://github.com/o/r/actions/runs/4/job/42";
+    // Made up: the checks, and main's run of them.
     const failing = (t: ReturnType<typeof setup>) => {
       t.github.checkList = [
         { name: "Lint workflows", state: "fail", link: JOB },
@@ -186,6 +191,7 @@ describe("pr-status", () => {
     it("waits for every other check, then prints its log from the first error, and fails", async () => {
       const t = setup();
       failing(t);
+      // Made up, in the form the jobs API serves.
       t.github.logs["42"] = [
         "2026-11-20T10:00:00.1234567Z \u001b[36;1mnpm run lint\u001b[0m",
         "2026-11-20T10:00:01.1234567Z ##[error]the cause",
@@ -212,6 +218,7 @@ describe("pr-status", () => {
     it("says when its log has no error line, or can't be read", async () => {
       const t = setup();
       failing(t);
+      // Made up: the check and both logs.
       t.github.checkList.push({
         name: "Unit tests",
         state: "fail",
@@ -244,6 +251,7 @@ describe("pr-status", () => {
       async (main, said) => {
         const t = setup();
         failing(t);
+        // Made up: the log, and main's conclusions in the table above.
         t.github.logs["42"] = "##[error]the cause";
         if (main === undefined) delete t.github.main["Lint workflows"];
         else t.github.main["Lint workflows"] = main;
@@ -269,7 +277,7 @@ describe("pr-status", () => {
 
       expect(await t.run()).toBe(1);
       expect(t.err).toEqual([
-        `${missing(t)} Its newest run (startup_failure) never started; its page says why, under Annotations: ${RUN}`,
+        `${missing(t)} Its newest run on this head (startup_failure) never started; its page says why, under Annotations: ${RUN}`,
       ]);
       expect(t.out).toContain("Lint workflows\tpass");
       expect(t.clock.slept).toEqual(Array(12).fill(10));
@@ -299,6 +307,9 @@ describe("pr-status", () => {
       expect(await t.run()).toBe(1);
       expect(t.out).toContain("Lint workflows\tpass");
       expect(t.out).toContain("Preview: none, its job was skipped");
+      expect(t.err).toEqual([
+        `${missing(t)} No change to the PR started a run of it on this head.`,
+      ]);
     });
 
     it("links a run that did start", async () => {
@@ -309,7 +320,7 @@ describe("pr-status", () => {
 
       expect(await t.run()).toBe(1);
       expect(t.err).toEqual([
-        `${missing(t)} Its newest run (in_progress): ${RUN}`,
+        `${missing(t)} Its newest run on this head (in_progress): ${RUN}`,
       ]);
     });
 
@@ -334,6 +345,7 @@ describe("pr-status", () => {
 
   it("fails on a cancelled check, naming where to rerun it", async () => {
     const t = setup();
+    // Made up.
     t.github.checkList.push({
       name: "Build",
       state: "cancel",
@@ -349,6 +361,7 @@ describe("pr-status", () => {
 
   it("prints the checks failed first, then by state and name, as gh's table sorts them", async () => {
     const t = setup();
+    // Made up.
     t.github.checkList = [
       { name: "Preview URL", state: "skipping", link: "" },
       { name: "Lint workflows", state: "pass", link: "" },
@@ -376,6 +389,7 @@ describe("pr-status", () => {
 
   it("ends a short log's errors at its last line, not a blank one", async () => {
     const t = setup();
+    // Made up: the check and its log.
     t.github.checkList.push({
       name: "Unit tests",
       state: "fail",

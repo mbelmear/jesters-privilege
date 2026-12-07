@@ -25,7 +25,8 @@ export async function waitForGate(
     // The first try takes the checks already read; each after reads them again.
     const read = first ? finished : await finishedChecks(pr, reader);
     first = false;
-    // None means the connection dropped: the checks read before still stand.
+    // None if the connection dropped, or a new push has no checks yet: keep
+    // those read before.
     if (read.length) checks = read;
     return hasGateStatus(checks) || undefined;
   });
@@ -51,6 +52,6 @@ function newestRun(head: string, github: GitHub): string {
   if (!run) return "No change to the PR started a run of it on this head.";
   // gh run view only guesses at the cause of one that never started.
   return run.state === "startup_failure"
-    ? `Its newest run (${run.state}) never started; its page says why, under Annotations: ${run.link}`
-    : `Its newest run (${run.state}): ${run.link}`;
+    ? `Its newest run on this head (${run.state}) never started; its page says why, under Annotations: ${run.link}`
+    : `Its newest run on this head (${run.state}): ${run.link}`;
 }
