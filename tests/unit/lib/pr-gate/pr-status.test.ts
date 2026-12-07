@@ -264,6 +264,7 @@ describe("pr-status", () => {
     it("fails after two minutes, linking the run that never started", async () => {
       const t = setup();
       t.github.gateStatus = undefined;
+      // Made up, in the shape of #309's (pr-gate-github.test.ts has it recorded).
       t.github.newestGateRun = { state: "startup_failure", link: RUN };
 
       expect(await t.run()).toBe(1);
@@ -288,9 +289,22 @@ describe("pr-status", () => {
       expect(t.clock.slept).toEqual([10, 10, 10]);
     });
 
+    it("keeps the checks it read when the connection drops during the wait", async () => {
+      const t = setup();
+      t.github.gateStatus = undefined;
+      t.clock.onSleep = () => {
+        if (t.clock.slept.length === 12) t.github.dropped = 30;
+      };
+
+      expect(await t.run()).toBe(1);
+      expect(t.out).toContain("Lint workflows\tpass");
+      expect(t.out).toContain("Preview: none, its job was skipped");
+    });
+
     it("links a run that did start", async () => {
       const t = setup();
       t.github.gateStatus = undefined;
+      // Made up.
       t.github.newestGateRun = { state: "in_progress", link: RUN };
 
       expect(await t.run()).toBe(1);
@@ -304,10 +318,13 @@ describe("pr-status", () => {
       none.github.gateStatus = undefined;
       const unread = setup();
       unread.github.gateStatus = undefined;
+      // Made up.
       unread.github.gateRunFails = new Error("HTTP 502");
 
       expect(await none.run()).toBe(1);
-      expect(none.err).toEqual([`${missing(none)} No run of it started.`]);
+      expect(none.err).toEqual([
+        `${missing(none)} No change to the PR started a run of it on this head.`,
+      ]);
       expect(await unread.run()).toBe(1);
       expect(unread.err).toEqual([
         `${missing(unread)} Couldn't read its runs.`,

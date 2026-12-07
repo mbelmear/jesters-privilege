@@ -11,7 +11,7 @@ export const hasGateStatus = (checks: readonly Check[]) =>
 
 /**
  * The finished checks, read again until the status is among them: a review
- * just recorded or a push sets it within the minute. As last read if it never
+ * just recorded or a push sets it in about a minute. As last read if it never
  * comes.
  */
 export async function waitForGate(
@@ -19,13 +19,17 @@ export async function waitForGate(
   finished: Check[],
   reader: Reader
 ): Promise<Check[]> {
-  let checks: Check[] | undefined;
+  let checks = finished;
+  let first = true;
   await poll(WAITS.gateStatus, reader.clock, async () => {
     // The first try takes the checks already read; each after reads them again.
-    checks = checks === undefined ? finished : await finishedChecks(pr, reader);
+    const read = first ? finished : await finishedChecks(pr, reader);
+    first = false;
+    // None means the connection dropped: the checks read before still stand.
+    if (read.length) checks = read;
     return hasGateStatus(checks) || undefined;
   });
-  return checks ?? finished;
+  return checks;
 }
 
 /** Why the status is missing, as far as the workflow's runs say. */
@@ -44,7 +48,7 @@ function newestRun(head: string, github: GitHub): string {
   } catch {
     return "Couldn't read its runs.";
   }
-  if (!run) return "No run of it started.";
+  if (!run) return "No change to the PR started a run of it on this head.";
   // gh run view only guesses at the cause of one that never started.
   return run.state === "startup_failure"
     ? `Its newest run (${run.state}) never started; its page says why, under Annotations: ${run.link}`

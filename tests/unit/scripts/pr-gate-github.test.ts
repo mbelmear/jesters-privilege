@@ -434,10 +434,12 @@ describe("the gh GitHub", () => {
     });
 
     it("is none on a head it never ran on", () => {
-      // Recorded: a head no PR has.
+      // Recorded: this head, which no PR has.
       answer = () => recorded("2026-12-07", "");
 
-      expect(ghGitHub.gateRun(HEAD)).toBeUndefined();
+      expect(
+        ghGitHub.gateRun("0000000000000000000000000000000000000001")
+      ).toBeUndefined();
     });
   });
 

@@ -15,7 +15,10 @@ import {
 export class FakeGitHub implements GitHub {
   /** Every check but the `PR gate` status. */
   checkList: Check[] = [];
-  /** The `PR gate` status, shown beside the checks once there are any; unset, none was set. */
+  /**
+   * The `PR gate` status, shown beside the checks once there are any; unset,
+   * none was set. Made up: passed unless a test says otherwise.
+   */
   gateStatus?: Check = { name: "PR gate", state: "pass", link: "" };
   /** The PR gate workflow's newest run on the head, if it has one. */
   newestGateRun?: GateRun;
