@@ -1,32 +1,19 @@
 /**
  * @jest-environment node
  */
-import { execFileSync, spawnSync } from "node:child_process";
-import {
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { scriptsDir } from "../../paths";
+import { env, throwawayWorktree } from "../../throwaway-repo";
 
 const script = join(scriptsDir, "block-main-checkout-edits.sh");
-
-// Hooks inherit GIT_DIR and GIT_INDEX_FILE (freshen-main-checkout.test.ts).
-const env = { ...process.env };
-for (const name of Object.keys(env)) {
-  if (name.startsWith("GIT_")) delete env[name];
-}
 
 describe("block-main-checkout-edits", () => {
   let root: string;
   let main: string;
   let worktree: string;
-  const git = (cwd: string, ...args: string[]) =>
-    execFileSync("git", args, { cwd, env, encoding: "utf8" }).trim();
+  let remove: () => void;
 
   // The hook runs outside both checkouts, so a relative path can only resolve
   // from the input's cwd.
@@ -61,32 +48,16 @@ describe("block-main-checkout-edits", () => {
   };
 
   beforeAll(() => {
-    root = realpathSync(mkdtempSync(join(tmpdir(), "block-main-edits-")));
-    main = join(root, "main");
-    worktree = join(root, "jp-1");
-    git(root, "init", "--quiet", "--initial-branch=main", main);
-    mkdirSync(join(main, "docs"));
-    writeFileSync(join(main, "docs/file"), "first\n");
-    git(main, "add", "-A");
-    git(
-      main,
-      "-c",
-      "user.email=test@example.com",
-      "-c",
-      "user.name=Test",
-      "-c",
-      "commit.gpgsign=false",
-      "commit",
-      "--quiet",
-      "-m",
-      "first"
-    );
-    git(main, "worktree", "add", "--quiet", "-b", "ticket", worktree);
+    ({ root, main, worktree, remove } = throwawayWorktree(
+      "block-main-edits-",
+      (dir) => {
+        mkdirSync(join(dir, "docs"));
+        writeFileSync(join(dir, "docs/file"), "first\n");
+      }
+    ));
   });
 
-  afterAll(() => {
-    rmSync(root, { recursive: true, force: true });
-  });
+  afterAll(() => remove());
 
   describe("Claude Code's input", () => {
     it.each([

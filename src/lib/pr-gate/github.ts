@@ -68,6 +68,16 @@ export type CommitStatus = {
   targetUrl: string;
 };
 
+/** The status's context, which main's ruleset requires by this name. */
+export const GATE_STATUS = "PR gate";
+
+/** A run of the PR gate workflow. */
+export type GateRun = {
+  /** Its conclusion, such as "success" or "startup_failure", or its status until it has one. */
+  state: string;
+  link: string;
+};
+
 export interface GitHub {
   pullRequest(pr: number): PullRequest;
   /** Every check on the PR's head; none before CI starts. */
@@ -79,6 +89,11 @@ export interface GitHub {
   addLabel(pr: number, label: string): void;
   /** Sets the `PR gate` status on a commit. */
   setStatus(sha: string, status: CommitStatus): void;
+  /**
+   * The PR gate workflow's newest run that a change to the PR started on this
+   * head. A run a comment started is on main's head, so it isn't found here.
+   */
+  gateRun(head: string): GateRun | undefined;
   /** A job's log, as the jobs API serves it. */
   jobLog(repo: string, job: string): string;
   /**

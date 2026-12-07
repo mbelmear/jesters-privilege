@@ -6,13 +6,21 @@ import {
   type Check,
   type Comment,
   type CommitStatus,
+  type GateRun,
   type GitHub,
   type PrContents,
   type PullRequest,
 } from "./github";
 
 export class FakeGitHub implements GitHub {
+  /** Every check but the `PR gate` status. */
   checkList: Check[] = [];
+  /** The `PR gate` status, shown beside the checks once there are any; unset, none was set. */
+  gateStatus?: Check = { name: "PR gate", state: "pass", link: "" };
+  /** The PR gate workflow's newest run on the head, if it has one. */
+  newestGateRun?: GateRun;
+  /** A read of that run throws this, if set. */
+  gateRunFails?: Error;
   /** Every comment, those the gate posts included. */
   commentBodies: string[] = [];
   /**
@@ -51,7 +59,14 @@ export class FakeGitHub implements GitHub {
       this.dropped -= 1;
       throw new Disconnected("error connecting to api.github.com");
     }
-    return this.checkList.map((check) => ({ ...check }));
+    const gate =
+      this.checkList.length && this.gateStatus ? [this.gateStatus] : [];
+    return [...this.checkList, ...gate].map((check) => ({ ...check }));
+  }
+
+  gateRun(): GateRun | undefined {
+    if (this.gateRunFails) throw this.gateRunFails;
+    return this.newestGateRun;
   }
 
   contents(): PrContents {

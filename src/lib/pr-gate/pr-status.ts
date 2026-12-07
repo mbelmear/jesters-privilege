@@ -1,7 +1,9 @@
 // npm run pr-status: wait for a PR's head to finish CI and get its preview,
 // then report every check, the preview built from that head, and whether it
-// merges cleanly with main. Read-only.
+// merges cleanly with main. A head without the `PR gate` status fails, since
+// main's ruleset requires it. Read-only.
 import { anyFailed, failedCheckReport } from "./failed-checks";
+import { gateMissingReport, hasGateStatus, waitForGate } from "./gate-status";
 import type { MergesCleanly } from "./git";
 import type { Check, CheckState, PullRequest } from "./github";
 import {
@@ -40,7 +42,7 @@ const asGhTable = (a: Check, b: Check) =>
 // As Go compares strings, which gh does: capitals sort before lower case.
 const byByte = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** Returns the exit code: 0 when every check passed and it merges cleanly. */
+/** Returns the exit code: 0 when every check passed, `PR gate` among them, and it merges cleanly. */
 export async function prStatus(pr: number, gate: Gate): Promise<number> {
   try {
     return await report(pr, gate);
@@ -71,7 +73,8 @@ export type HeadStatus = { passed: boolean; preview?: Preview };
 
 /**
  * Waits for `head`'s checks and preview, reporting each, then whether it
- * merges cleanly. Passed when every check passed and it merges cleanly.
+ * merges cleanly. Passed when every check passed, `PR gate` among them, and
+ * it merges cleanly.
  */
 export async function waitForHead(
   pr: number,
@@ -90,15 +93,18 @@ export async function waitForHead(
     return { passed: false };
   }
 
-  const checks = await finishedChecks(pr, gate);
-  if (!checks.length) {
+  const finished = await finishedChecks(pr, gate);
+  if (!finished.length) {
     gate.err(
       `No checks reported on #${pr} yet; wait for CI to start, then run this again.`
     );
     return { passed: false };
   }
-  const passed = !anyFailed(checks);
-  if (!passed) failedCheckReport(checks, github).forEach(gate.err);
+  const checks = await waitForGate(pr, finished, gate);
+  const gateSet = hasGateStatus(checks);
+  const passed = gateSet && !anyFailed(checks);
+  if (!gateSet) gate.err(gateMissingReport(pr, head, github));
+  failedCheckReport(checks, github).forEach(gate.err);
   for (const check of [...checks].sort(asGhTable)) {
     out(`${check.name}\t${check.state}`);
   }

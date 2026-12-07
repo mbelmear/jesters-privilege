@@ -41,6 +41,7 @@ describe("mark-ready", () => {
     expect(t.err).toEqual([
       `#7 at ${t.head.slice(0, 7)}`,
       "Lint workflows\tpass",
+      "PR gate\tpass",
       "Preview URL\tpass",
       "Preview: https://pr-7.example.workers.dev",
       "Merges cleanly with main: yes",

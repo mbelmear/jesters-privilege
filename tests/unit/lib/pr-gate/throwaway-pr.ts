@@ -3,7 +3,6 @@
 // that commit as the PR's head, open, with every check passed and its preview
 // skipped, unless a test says otherwise. Importing it removes each one after
 // every test.
-import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,22 +10,9 @@ import { FakeGitHub } from "@/lib/pr-gate/fake-github";
 import { fakeClock } from "@/lib/pr-gate/waits";
 import { localGit } from "../../../../scripts/pr-gate-git";
 import { scriptsDir } from "../../../paths";
+import { env, git } from "../../../throwaway-repo";
 
-// Git run from a hook inherits GIT_DIR and GIT_INDEX_FILE, which point every
-// git command at the real repository (merge-holds-branch.test.ts), so every
-// git here drops them.
-export const env = { ...process.env };
-for (const name of Object.keys(env)) {
-  if (name.startsWith("GIT_")) delete env[name];
-}
-
-export const git = (cwd: string, ...args: string[]) =>
-  execFileSync("git", args, {
-    cwd,
-    env,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  }).trim();
+export { env, git };
 
 const roots: string[] = [];
 afterEach(() => {

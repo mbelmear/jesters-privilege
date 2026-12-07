@@ -27,6 +27,7 @@ describe("pr-status", () => {
     expect(t.out).toEqual([
       `#7 at ${t.head.slice(0, 7)}`,
       "Lint workflows\tpass",
+      "PR gate\tpass",
       "Preview URL\tskipping",
       "Preview: none, its job was skipped",
       "Merges cleanly with main: yes",
@@ -253,6 +254,67 @@ describe("pr-status", () => {
     );
   });
 
+  // #309's gate never started, so its head had no status. GitHub blocked the
+  // merge, and pr-status, reading only the checks there were, passed it.
+  describe("no PR gate status", () => {
+    const missing = (t: ReturnType<typeof setup>) =>
+      `PR gate has set no status on ${t.head.slice(0, 7)}, so GitHub won't merge #7.`;
+    const RUN = "https://github.com/o/r/actions/runs/5";
+
+    it("fails after two minutes, linking the run that never started", async () => {
+      const t = setup();
+      t.github.gateStatus = undefined;
+      t.github.newestGateRun = { state: "startup_failure", link: RUN };
+
+      expect(await t.run()).toBe(1);
+      expect(t.err).toEqual([
+        `${missing(t)} Its newest run (startup_failure) never started; its page says why, under Annotations: ${RUN}`,
+      ]);
+      expect(t.out).toContain("Lint workflows\tpass");
+      expect(t.clock.slept).toEqual(Array(12).fill(10));
+    });
+
+    it("waits for one that is on its way", async () => {
+      const t = setup();
+      const set = t.github.gateStatus;
+      t.github.gateStatus = undefined;
+      t.clock.onSleep = () => {
+        if (t.clock.slept.length === 3) t.github.gateStatus = set;
+      };
+
+      expect(await t.run()).toBe(0);
+      expect(t.err).toEqual([]);
+      expect(t.out).toContain("PR gate\tpass");
+      expect(t.clock.slept).toEqual([10, 10, 10]);
+    });
+
+    it("links a run that did start", async () => {
+      const t = setup();
+      t.github.gateStatus = undefined;
+      t.github.newestGateRun = { state: "in_progress", link: RUN };
+
+      expect(await t.run()).toBe(1);
+      expect(t.err).toEqual([
+        `${missing(t)} Its newest run (in_progress): ${RUN}`,
+      ]);
+    });
+
+    it("says when no run started, or the runs can't be read", async () => {
+      const none = setup();
+      none.github.gateStatus = undefined;
+      const unread = setup();
+      unread.github.gateStatus = undefined;
+      unread.github.gateRunFails = new Error("HTTP 502");
+
+      expect(await none.run()).toBe(1);
+      expect(none.err).toEqual([`${missing(none)} No run of it started.`]);
+      expect(await unread.run()).toBe(1);
+      expect(unread.err).toEqual([
+        `${missing(unread)} Couldn't read its runs.`,
+      ]);
+    });
+  });
+
   it("fails on a cancelled check, naming where to rerun it", async () => {
     const t = setup();
     t.github.checkList.push({
@@ -283,10 +345,11 @@ describe("pr-status", () => {
 
     expect(await t.run()).toBe(1);
     // By byte, as gh compares: capitals before lower case, so "actionlint" last.
-    expect(t.out.slice(1, 8)).toEqual([
+    expect(t.out.slice(1, 9)).toEqual([
       "Unit tests\tfail",
       "Build\tpass",
       "Lint workflows\tpass",
+      "PR gate\tpass",
       "Preview the failure report\tpass",
       "actionlint\tpass",
       "Feed check\tskipping",
