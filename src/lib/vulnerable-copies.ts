@@ -32,22 +32,31 @@ function lockedCopies(lockfile: string, side: string): LockedCopy[] {
 }
 
 /**
- * The packages the head locks a version of that the base doesn't, new ones
- * included. A copy that only moves within node_modules isn't an update.
+ * The packages the head locks more copies of some version of than the base
+ * does, new packages included. Counting copies tells one moved to a version
+ * already elsewhere in the lockfile, an update, from one that only moved
+ * within node_modules.
  */
 export function updatedPackages(base: string, head: string): string[] {
   const id = ({ name, version }: LockedCopy) => `${name}@${version}`;
-  const before = new Set(lockedCopies(base, "base").map(id));
-  const updated = lockedCopies(head, "head").filter(
-    (copy) => !before.has(id(copy))
-  );
-  return [...new Set(updated.map((copy) => copy.name))];
+  const unmatched = new Map<string, number>();
+  for (const copy of lockedCopies(base, "base")) {
+    unmatched.set(id(copy), (unmatched.get(id(copy)) ?? 0) + 1);
+  }
+  const updated = new Set<string>();
+  for (const copy of lockedCopies(head, "head")) {
+    const left = unmatched.get(id(copy)) ?? 0;
+    if (left === 0) updated.add(copy.name);
+    else unmatched.set(id(copy), left - 1);
+  }
+  return [...updated];
 }
 
 // Each vulnerable path with its package's own advisories. `via` holds an
 // advisory as an object, and as a bare name a dependency that has one; a
 // package with only names is vulnerable through those, which have entries of
-// their own.
+// their own. npm lists both kinds of copy under one entry, so a path here can
+// be outside the advisory's range; the range is given so a reader can tell.
 function auditedPaths(audit: string): Map<string, string[]> {
   const parsed: unknown = JSON.parse(audit);
   if (!isRecord(parsed) || !isRecord(parsed.vulnerabilities)) {
@@ -66,10 +75,16 @@ function auditedPaths(audit: string): Map<string, string[]> {
     const advisories = entry.via
       .filter((via) => typeof via !== "string")
       .map((via) => {
-        if (!isRecord(via) || typeof via.url !== "string") {
-          throw new Error(`npm audit gives an advisory on ${name} no url.`);
+        if (
+          !isRecord(via) ||
+          typeof via.url !== "string" ||
+          typeof via.range !== "string"
+        ) {
+          throw new Error(
+            `npm audit gives an advisory on ${name} no url or range.`
+          );
         }
-        return via.url;
+        return `${via.url} (affects ${via.range})`;
       });
     if (advisories.length === 0) continue;
     for (const node of entry.nodes) {

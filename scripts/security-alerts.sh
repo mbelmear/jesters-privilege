@@ -8,7 +8,6 @@
 set -euo pipefail
 
 # name_alerts <state> <what to call it> <what to do>
-# One state a call: GitHub answers state=auto_dismissed,open with an empty list.
 name_alerts() {
   local alerts_api="repos/{owner}/{repo}/dependabot/alerts?state=$1"
   local called=$2 advice=$3
@@ -32,4 +31,4 @@ name_alerts() {
 
 name_alerts open open "Tell the user"
 name_alerts auto_dismissed "automatically dismissed" \
-  "A Dependabot rule dismissed it, not a person. Tell the user, unless an open issue covers it"
+  "Dismissed by a Dependabot rule, not a person. Tell the user, unless an open issue covers it"

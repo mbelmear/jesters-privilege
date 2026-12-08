@@ -71,8 +71,6 @@ jq -r "$2" "${root}/$state"
 }
 
 describe("security-alerts", () => {
-  // One call for each state: GitHub answered ?state=auto_dismissed,open with
-  // an empty list on 2026-12-08, while alert 16 was auto-dismissed.
   it("asks for the open alerts, then the automatically dismissed ones", () => {
     // Made up.
     const result = runHook([]);
@@ -120,7 +118,7 @@ describe("security-alerts", () => {
       expect.stringMatching(
         /^1 open Dependabot alert: minimatch \(medium\)\. /
       ),
-      "1 automatically dismissed Dependabot alert: ws (high). A Dependabot rule dismissed it, not a person. Tell the user, unless an open issue covers it; gh api 'repos/{owner}/{repo}/dependabot/alerts?state=auto_dismissed' has the advisories, and docs/testing.md (Dependency advisories) says how to fix one.",
+      "1 automatically dismissed Dependabot alert: ws (high). Dismissed by a Dependabot rule, not a person. Tell the user, unless an open issue covers it; gh api 'repos/{owner}/{repo}/dependabot/alerts?state=auto_dismissed' has the advisories, and docs/testing.md (Dependency advisories) says how to fix one.",
       "",
     ]);
     expect(result.status).toBe(0);
