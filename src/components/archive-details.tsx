@@ -1,15 +1,15 @@
 import { FinishedMark } from "@/components/finished-mark";
-import type { EpisodePage } from "@/lib/content";
 import type { Episode } from "@/lib/feed";
 import {
   formatListeningTime,
   formatPublishDate,
   publishDateAttribute,
+  type TimeUnits,
 } from "@/lib/format-episode";
 
 type Props = {
   episode: Episode;
-  units: EpisodePage["units"];
+  units: TimeUnits;
   finished: string;
 };
 

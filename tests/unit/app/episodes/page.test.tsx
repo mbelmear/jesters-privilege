@@ -39,10 +39,16 @@ function latestDetails() {
   return line;
 }
 
-// The text of each part of a line that assistive technology reads.
+// The text of each part of a line that assistive technology reads, bare text
+// between its elements included.
 const spoken = (line: HTMLElement) =>
-  [...line.children]
-    .filter((part) => part.getAttribute("aria-hidden") !== "true")
+  [...line.childNodes]
+    .filter(
+      (part) =>
+        !(
+          part instanceof Element && part.getAttribute("aria-hidden") === "true"
+        )
+    )
     .map((part) => part.textContent);
 
 describe("Episodes", () => {
@@ -148,11 +154,9 @@ describe("Episodes", () => {
     expect(
       items.map((item) => within(item).queryByText("Finished") !== null)
     ).toEqual([false, false, true, false, false]);
-    expect(
-      within(
-        screen.getByRole("region", { name: "Latest Episode" })
-      ).queryByText("Finished")
-    ).toBeNull();
+    // The history is loaded but lacks the featured Episode, so its details end
+    // at the length, with no separator after it.
+    expect(latestDetails()).toHaveTextContent(/^Jan 14, 2027·43 min$/);
   });
 
   it("marks the featured Episode once it's heard to the end", async () => {
@@ -177,11 +181,6 @@ describe("Episodes", () => {
     // The separators and the check are decorative, so "Finished" is read once.
     expect(spoken(details)).toEqual(["Jan 14, 2027", "43 min", "Finished"]);
     expect(details.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
-  });
-
-  it("ends an unfinished featured Episode's details at its length", async () => {
-    await renderEpisodes();
-    expect(latestDetails()).toHaveTextContent(/^Jan 14, 2027·43 min$/);
   });
 
   // Its own draft, so the test holds whatever the Jesters have approved.
