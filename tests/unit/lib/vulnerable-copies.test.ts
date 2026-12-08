@@ -170,6 +170,11 @@ describe("vulnerableCopies", () => {
       /minimatch a path/,
     ],
     [
+      "an advisory with no url",
+      { via: [{ range: "*" }], nodes: [GLOB] },
+      /minimatch no url or range/,
+    ],
+    [
       "an advisory with no range",
       { via: [{ url: "u" }], nodes: [GLOB] },
       /minimatch no url or range/,

@@ -35,7 +35,8 @@ function lockedCopies(lockfile: string, side: string): LockedCopy[] {
  * The packages the head locks more copies of some version of than the base
  * does, new packages included. Counting copies tells one moved to a version
  * already elsewhere in the lockfile, an update, from one that only moved
- * within node_modules.
+ * within node_modules. A copy that goes isn't counted, or a pull request that
+ * drops a dependency would answer for the copies others still need.
  */
 export function updatedPackages(base: string, head: string): string[] {
   const id = ({ name, version }: LockedCopy) => `${name}@${version}`;
