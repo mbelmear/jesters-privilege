@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
+import { ArchiveDetails } from "@/components/archive-details";
 import { DraftRibbon } from "@/components/draft-ribbon";
 import { EpisodeArchive } from "@/components/episode-archive";
-import { FinishedMark } from "@/components/finished-mark";
 import { LatestEpisode } from "@/components/latest-episode";
 import { content } from "@/content";
 import { feed, getEpisodes } from "@/content/feed";
@@ -47,11 +47,12 @@ export default async function Episodes() {
         copy={home.latestEpisode}
         comingSoon={microcopy.comingSoon}
         playerCopy={shell.player}
-        mark={
+        details={
           archive && (
-            <FinishedMark
-              guid={archive.latest.guid}
-              label={episodes.finished}
+            <ArchiveDetails
+              episode={archive.latest}
+              units={home.latestEpisode.units}
+              finished={episodes.finished}
             />
           )
         }

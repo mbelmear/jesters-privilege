@@ -31,6 +31,20 @@ const rows = (name: string) =>
     .getAllByRole("heading", { level: 3 })
     .map((heading) => heading.textContent);
 
+// The featured card's line of date and length.
+function latestDetails() {
+  const card = screen.getByRole("region", { name: "Latest Episode" });
+  const line = within(card).getByText("Jan 14, 2027").closest("p");
+  if (!line) throw new Error("The featured date is in no paragraph");
+  return line;
+}
+
+// The text of each part of a line that assistive technology reads.
+const spoken = (line: HTMLElement) =>
+  [...line.children]
+    .filter((part) => part.getAttribute("aria-hidden") !== "true")
+    .map((part) => part.textContent);
+
 describe("Episodes", () => {
   it("names the archive in its top-level heading and the tab", async () => {
     await renderEpisodes();
@@ -158,11 +172,16 @@ describe("Episodes", () => {
     await renderEpisodes((page) => (
       <PlayerContext value={player}>{page}</PlayerContext>
     ));
-    expect(
-      within(screen.getByRole("region", { name: "Latest Episode" })).getByText(
-        "Finished"
-      )
-    ).toBeInTheDocument();
+    const details = latestDetails();
+    expect(details).toHaveTextContent("Jan 14, 2027·43 min·Finished");
+    // The separators and the check are decorative, so "Finished" is read once.
+    expect(spoken(details)).toEqual(["Jan 14, 2027", "43 min", "Finished"]);
+    expect(details.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("ends an unfinished featured Episode's details at its length", async () => {
+    await renderEpisodes();
+    expect(latestDetails()).toHaveTextContent(/^Jan 14, 2027·43 min$/);
   });
 
   // Its own draft, so the test holds whatever the Jesters have approved.

@@ -16,9 +16,10 @@ type Props = {
   copy: Home["latestEpisode"];
   comingSoon: Copy;
   playerCopy: PlayerCopy;
-  // Shown after the length, such as the archive's check for an Episode heard
-  // to the end. Passed in, so only the page that shows it ships its code.
-  mark?: ReactNode;
+  // Shown in place of the plain date and length: the Episodes page's, with its
+  // check for an Episode heard to the end. Passed in, so only the page that
+  // shows it ships its code.
+  details?: ReactNode;
   // Shown under Play: the Episode's Listen links on the home page, which the
   // Episodes page's featured card leaves out (docs/spec.md, Pages).
   listenLinks?: ReactNode;
@@ -35,7 +36,7 @@ export function LatestEpisode({
   copy,
   comingSoon,
   playerCopy,
-  mark,
+  details,
   listenLinks,
 }: Props) {
   const headingId = useId();
@@ -55,7 +56,7 @@ export function LatestEpisode({
           episode={episode}
           copy={copy}
           playerCopy={playerCopy}
-          mark={mark}
+          details={details}
           listenLinks={listenLinks}
         />
       ) : (
@@ -71,13 +72,13 @@ function EpisodeCard({
   episode,
   copy,
   playerCopy,
-  mark,
+  details,
   listenLinks,
 }: {
   episode: Episode;
   copy: Home["latestEpisode"];
   playerCopy: PlayerCopy;
-  mark: ReactNode;
+  details: ReactNode;
   listenLinks: ReactNode;
 }) {
   const href = episodePath(episode);
@@ -107,11 +108,12 @@ function EpisodeCard({
             {episode.title}
           </Link>
         </h3>
-        <p className="font-ui text-sm font-semibold text-muted-foreground">
-          {formatPublishDate(episode.publishedAt)} ·{" "}
-          {formatListeningTime(episode.durationSeconds, copy.units)}
-          {mark}
-        </p>
+        {details ?? (
+          <p className="font-ui text-sm font-semibold text-muted-foreground">
+            {formatPublishDate(episode.publishedAt)} ·{" "}
+            {formatListeningTime(episode.durationSeconds, copy.units)}
+          </p>
+        )}
         <p className="line-clamp-3">{episode.excerpt}</p>
         <div className="mt-2 flex flex-col items-start gap-2">
           <PlayEpisodeButton
