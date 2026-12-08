@@ -1,4 +1,4 @@
-// Fails when a package this branch updates still has a vulnerable copy in
+// Fails when a package this branch updates or adds has a vulnerable copy in
 // package-lock.json, naming each one. An advisory on a package the branch
 // leaves alone doesn't fail it. The logic is src/lib/vulnerable-copies.ts.
 // Usage: npm run vulnerable-copies -- [base-ref] (default: where HEAD left origin/main)
@@ -30,16 +30,16 @@ const head = readFileSync("package-lock.json", "utf8");
 const updated = updatedPackages(git("show", `${base}:package-lock.json`), head);
 
 if (updated.length === 0) {
-  console.log(`No package has a new version since ${base}.`);
+  console.log(`No package updated or added since ${base}.`);
 } else {
   const left = vulnerableCopies(updated, head, npmAudit());
   for (const { name, version, path, advisories } of left) {
     console.log(
-      `::error::This branch updates ${name} but leaves ${name} ${version} at ${path}, which npm audit finds vulnerable: ${advisories.join(", ")}. docs/testing.md (Dependency advisories) says how to fix it.`
+      `::error::This branch updates or adds ${name}, and npm audit finds its copy at ${path} (${version}) vulnerable: ${advisories.join(", ")}. docs/testing.md (Dependency advisories) says how to fix it.`
     );
   }
   console.log(
-    `Packages with a new version since ${base}: ${updated.join(", ")}. Vulnerable copies of them: ${left.length}.`
+    `Packages updated or added since ${base}: ${updated.join(", ")}. Vulnerable copies of them: ${left.length}.`
   );
   if (left.length > 0) process.exitCode = 1;
 }

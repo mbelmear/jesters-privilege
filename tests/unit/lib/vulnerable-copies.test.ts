@@ -6,8 +6,8 @@ const lockfile = (copies: Record<string, object>) =>
     packages: { "": { name: "jesters-privilege" }, ...copies },
   });
 
-// Recorded: package-lock.json's minimatch copies before and after #313
-// (b4b5df3), cut to their versions.
+// Recorded: package-lock.json's minimatch copies and top-level ws before and
+// after #313 (b4b5df3), cut to their versions.
 const TS_MORPH = "node_modules/@ts-morph/common/node_modules/minimatch";
 const ESTREE =
   "node_modules/@typescript-eslint/typescript-estree/node_modules/minimatch";
@@ -19,7 +19,7 @@ const before313 = lockfile({
   [GLOB]: { version: "11.0.9" },
   "node_modules/minimatch": { version: "3.1.5" },
   [TEST_EXCLUDE]: { version: "11.0.9" },
-  "node_modules/ws": { version: "8.21.0" },
+  "node_modules/ws": { version: "8.22.0" },
 });
 const after313 = lockfile({
   [TS_MORPH]: { version: "11.0.10" },
@@ -27,7 +27,7 @@ const after313 = lockfile({
   [GLOB]: { version: "11.0.9" },
   "node_modules/minimatch": { version: "3.1.5" },
   [TEST_EXCLUDE]: { version: "11.0.10" },
-  "node_modules/ws": { version: "8.21.0" },
+  "node_modules/ws": { version: "8.22.0" },
 });
 
 // Recorded: npm 11.20.0, npm audit --json --package-lock-only on #313's
@@ -36,11 +36,21 @@ const after313 = lockfile({
 const audit313 = JSON.stringify({
   vulnerabilities: {
     minimatch: {
-      via: [{ url: "https://github.com/advisories/GHSA-3924-r96c-gp9w" }],
+      via: [
+        {
+          url: "https://github.com/advisories/GHSA-3924-r96c-gp9w",
+          range: ">=11.0.6 <=11.0.9",
+        },
+      ],
       nodes: [GLOB],
     },
     ws: {
-      via: [{ url: "https://github.com/advisories/GHSA-37g9-w4hg-h9qr" }],
+      via: [
+        {
+          url: "https://github.com/advisories/GHSA-37g9-w4hg-h9qr",
+          range: ">=8.0.0 <8.23.0",
+        },
+      ],
       nodes: ["node_modules/ws"],
     },
   },
@@ -49,6 +59,20 @@ const audit313 = JSON.stringify({
 describe("updatedPackages", () => {
   it("names a package the head has a new version of", () => {
     expect(updatedPackages(before313, after313)).toEqual(["minimatch"]);
+  });
+
+  // Comparing only which versions each side has passed this unaudited (#320's
+  // review).
+  it("counts a copy moved to a version the base already has elsewhere", () => {
+    const copies = (second: string) =>
+      lockfile({
+        [TS_MORPH]: { version: "11.0.10" },
+        [ESTREE]: { version: second },
+        [GLOB]: { version: "11.0.9" },
+      });
+    expect(updatedPackages(copies("11.0.9"), copies("11.0.10"))).toEqual([
+      "minimatch",
+    ]);
   });
 
   it("counts a package the pull request adds", () => {
@@ -100,7 +124,9 @@ describe("vulnerableCopies", () => {
         path: GLOB,
         name: "minimatch",
         version: "11.0.9",
-        advisories: ["https://github.com/advisories/GHSA-3924-r96c-gp9w"],
+        advisories: [
+          "https://github.com/advisories/GHSA-3924-r96c-gp9w (affects >=11.0.6 <=11.0.9)",
+        ],
       },
     ]);
   });
@@ -140,17 +166,17 @@ describe("vulnerableCopies", () => {
     ["no nodes", { via: [] }, /entry for minimatch/],
     [
       "a path that isn't text",
-      { via: [{ url: "u" }], nodes: [1] },
+      { via: [{ url: "u", range: "*" }], nodes: [1] },
       /minimatch a path/,
     ],
     [
-      "an advisory with no url",
-      { via: [{}], nodes: [GLOB] },
-      /minimatch no url/,
+      "an advisory with no range",
+      { via: [{ url: "u" }], nodes: [GLOB] },
+      /minimatch no url or range/,
     ],
     [
       "a copy the lockfile lacks",
-      { via: [{ url: "u" }], nodes: ["node_modules/gone"] },
+      { via: [{ url: "u", range: "*" }], nodes: ["node_modules/gone"] },
       /node_modules\/gone, which the lockfile lacks/,
     ],
   ])("refuses an audit entry with %s", (_, entry, message) => {
