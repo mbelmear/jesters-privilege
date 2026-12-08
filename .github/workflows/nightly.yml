@@ -17,6 +17,7 @@ on:
       - src/lib/near-timeout.ts
       - src/lib/flaky-tests.ts
       - src/lib/test-name.ts
+      - src/lib/terminal-color.ts
       - scripts/email-routing-check.ts
       - src/lib/email-routing-check.ts
       - src/lib/email-destination.ts

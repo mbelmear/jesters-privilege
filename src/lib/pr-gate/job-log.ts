@@ -1,4 +1,5 @@
 // A check's job log, as the PR gate reads it.
+import { TERMINAL_COLOR } from "@/lib/terminal-color";
 import type { Check, GitHub } from "./github";
 
 // https://github.com/<owner>/<repo>/actions/runs/<run>/job/<job>
@@ -19,7 +20,7 @@ export function jobLines(
   try {
     return github
       .jobLog(job[1] ?? "", job[2] ?? "")
-      .replace(/\u001b\[[0-9;]*m/g, "")
+      .replace(TERMINAL_COLOR, "")
       .split("\n")
       .map((line) => line.replace(/^[0-9T:.-]+Z /, ""));
   } catch {

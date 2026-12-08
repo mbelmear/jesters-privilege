@@ -60,31 +60,36 @@ export async function pushedHead(
   return shown;
 }
 
-/**
- * The checks on `head`. gh reads those of whatever head the PR has now, so the
- * head is read after them, and a push since refuses: #323's report gave one
- * commit another's checks. A dropped connection reads as undefined, so a poll
- * asks again.
- */
-function readChecks(
-  pr: number,
-  head: string,
-  github: GitHub
-): Check[] | undefined {
+/** Refuses once the PR's head is no longer `head`. Throws Disconnected if it can't tell. */
+function refuseMoved(pr: number, head: string, github: GitHub) {
+  const now = github.head(pr);
+  if (now === head) return;
+  throw new Refusal(
+    `#${pr} moved from ${short(head)} to ${short(now)} during the wait; run this again.`
+  );
+}
+
+/** What `read` gives, or undefined on a dropped connection, so a poll asks again. */
+function unlessDropped<T>(read: () => T): T | undefined {
   try {
-    const checks = github.checks(pr);
-    const now = github.head(pr);
-    if (now !== head) {
-      throw new Refusal(
-        `#${pr} moved from ${short(head)} to ${short(now)} while its checks ran; run this again.`
-      );
-    }
-    return checks;
+    return read();
   } catch (error) {
     if (error instanceof Disconnected) return undefined;
     throw error;
   }
 }
+
+/**
+ * The checks on `head`. gh reads those of whatever head the PR has now, so the
+ * head is read after them, and a push since refuses: #323's report gave one
+ * commit another's checks.
+ */
+const readChecks = (pr: number, head: string, github: GitHub) =>
+  unlessDropped(() => {
+    const checks = github.checks(pr);
+    refuseMoved(pr, head, github);
+    return checks;
+  });
 
 /**
  * The checks on `head`, the PR's, once they've appeared and none is pending;
@@ -139,11 +144,14 @@ export async function preview(
   ) {
     return { skipped: true };
   }
-  const built = await poll(WAITS.preview, clock, () => {
-    const comment = deployComment(pr, github);
-    if (!comment.includes(`Built from ${head}`)) return undefined;
-    return { url: comment.match(/https:\/\/[a-z0-9.-]+\.workers\.dev/)?.[0] };
-  });
+  const built = await poll(WAITS.preview, clock, () =>
+    unlessDropped(() => {
+      const comment = deployComment(pr, github);
+      refuseMoved(pr, head, github);
+      if (!comment.includes(`Built from ${head}`)) return undefined;
+      return { url: comment.match(/https:\/\/[a-z0-9.-]+\.workers\.dev/)?.[0] };
+    })
+  );
   return { skipped: false, url: built?.url };
 }
 

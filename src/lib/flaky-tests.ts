@@ -2,10 +2,10 @@
 // run green: 2 of 16 green runs checked in #312's retro had one, and nobody
 // had seen either (#324). tests/e2e/flaky-reporter.ts names each in the log,
 // which pr-status and the Nightly issue read it from.
+import { TERMINAL_COLOR } from "./terminal-color";
 import { testName, type NamedTest } from "./test-name";
 
 const FLAKY = "Passed on a retry";
-const COLOR = /\u001b\[[0-9;]*m/g;
 // The runner prints ::warning:: and ::error:: lines this way.
 const NAMED = new RegExp(`##\\[(?:warning|error)\\](${FLAKY}: .+?)\\s*$`);
 
@@ -14,7 +14,7 @@ export function flakyLine({
   error,
   ...test
 }: NamedTest & { error: string }): string {
-  const [first = ""] = error.replace(COLOR, "").trim().split("\n");
+  const [first = ""] = error.replace(TERMINAL_COLOR, "").trim().split("\n");
   return `${FLAKY}: ${testName(test)}${first && `: ${first}`}`;
 }
 

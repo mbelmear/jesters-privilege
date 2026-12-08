@@ -261,19 +261,21 @@ describe("mark-ready", () => {
 
     expect(await t.run()).toBe(1);
     expect(t.err.slice(-2)).toEqual([
-      `#7 moved from ${t.head.slice(0, 7)} to ccccccc while its checks ran; run this again.`,
+      `#7 moved from ${t.head.slice(0, 7)} to ccccccc during the wait; run this again.`,
       "Refusing to label #7: pr-status didn't pass (see above).",
     ]);
     expect(t.github.labels).toEqual([]);
   });
 
-  it("refuses a head that moved after its checks finished", async () => {
+  it("refuses a head that moved after the wait", async () => {
     const t = setup();
-    // Made up: the head pushed while it waits for the preview's comment.
-    t.github.commentBodies = [passedAt(t.head)];
-    t.clock.onSleep = () => {
-      t.github.commentBodies.push(previewOf(t.head));
-      t.github.pr.head = "c".repeat(40);
+    // Made up: the head pushed during the last look at main, after the wait.
+    const { mergesCleanly } = t.gate.git;
+    let looks = 0;
+    t.gate.git.mergesCleanly = (head) => {
+      looks += 1;
+      if (looks === 2) t.github.pr.head = "c".repeat(40);
+      return mergesCleanly(head);
     };
 
     expect(await t.run()).toBe(1);

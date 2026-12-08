@@ -8,6 +8,7 @@ import type {
   TestResult,
 } from "@playwright/test/reporter";
 import { nearTimeout, nearTimeoutLine } from "@/lib/near-timeout";
+import { annotate } from "./annotate";
 import { namedTest } from "./named-test";
 
 export default class NearTimeoutReporter implements Reporter {
@@ -32,11 +33,7 @@ export default class NearTimeoutReporter implements Reporter {
   }
 
   async onEnd() {
-    const fails = process.env.NEAR_TIMEOUT_FAILS === "true";
-    for (const line of this.lines) {
-      console.log(`::${fails ? "error" : "warning"}::${line}`);
-    }
-    if (fails && this.lines.length) return { status: "failed" as const };
+    return annotate(this.lines, process.env.NEAR_TIMEOUT_FAILS === "true");
   }
 
   printsToStdio() {

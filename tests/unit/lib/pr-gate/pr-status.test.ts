@@ -1,8 +1,9 @@
 /**
  * @jest-environment node
  */
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { BROWSER_JOB } from "@/lib/pr-gate/flaky-checks";
 import { prStatus } from "@/lib/pr-gate/pr-status";
 import { git, previewOf, throwawayPr } from "./throwaway-pr";
 
@@ -112,6 +113,32 @@ describe("pr-status", () => {
       expect(t.err).toEqual([]);
     });
 
+    it("is named when another test fails its job", async () => {
+      const t = setup();
+      // Made up: the check, its log and main's run of it.
+      t.github.checkList.push({
+        name: "Playwright (Chromium, WebKit)",
+        state: "fail",
+        link: "https://github.com/o/r/actions/runs/4/job/45",
+      });
+      t.github.main["Playwright (Chromium, WebKit)"] = "success";
+      t.github.logs["45"] = `##[error]the cause\n##[warning]${FLAKY}\n`;
+
+      expect(await t.run()).toBe(1);
+      expect(t.out).toContain(FLAKY);
+    });
+
+    // A renamed job would silently stop being read.
+    it("is looked for in each of CI's browser jobs", () => {
+      const ci = readFileSync(".github/workflows/ci.yml", "utf8");
+      const browserJobs = ci
+        .split(/^(?= {2}[\w-]+:$)/m)
+        .filter((job) => job.includes("npm run test:e2e"))
+        .map((job) => /^ {4}name: (.+)$/m.exec(job)?.[1] ?? "");
+      expect(browserJobs).toHaveLength(2);
+      for (const name of browserJobs) expect(name).toMatch(BROWSER_JOB);
+    });
+
     it("isn't reported when every test passed first time", async () => {
       const t = setup();
       passed(t);
@@ -137,8 +164,8 @@ describe("pr-status", () => {
   // whose Playwright passed; 58da93f's was cancelled.
   describe("a push during the wait", () => {
     const moved = (t: ReturnType<typeof setup>) =>
-      `#7 moved from ${t.head.slice(0, 7)} to ccccccc while its checks ran; run this again.`;
-    // Made up: the pending check, and the head pushed.
+      `#7 moved from ${t.head.slice(0, 7)} to ccccccc during the wait; run this again.`;
+    // Made up: the head pushed, and every check here.
     const push = (t: ReturnType<typeof setup>, then: () => void) => {
       t.github.checkList[0] = {
         name: "Lint workflows",
@@ -180,6 +207,7 @@ describe("pr-status", () => {
     it("stops while waiting for the PR gate status", async () => {
       const t = setup();
       t.github.gateStatus = undefined;
+      // Made up.
       t.clock.onSleep = () => {
         t.github.pr.head = "c".repeat(40);
       };
@@ -187,6 +215,34 @@ describe("pr-status", () => {
       expect(await t.run()).toBe(1);
       expect(t.err).toEqual([moved(t)]);
       expect(t.clock.slept).toEqual([10]);
+    });
+
+    it("stops while waiting for the preview", async () => {
+      const t = setup();
+      // Made up.
+      t.github.checkList = [{ name: "Preview URL", state: "pass", link: "" }];
+      t.clock.onSleep = () => {
+        t.github.pr.head = "c".repeat(40);
+      };
+
+      expect(await t.run()).toBe(1);
+      expect(t.err).toEqual([moved(t)]);
+      expect(t.clock.slept).toEqual([10]);
+    });
+
+    it("asks for the preview again when the head can't be read", async () => {
+      const t = setup();
+      // Made up: the check, and the connection dropping once checks are read.
+      t.github.checkList = [{ name: "Preview URL", state: "pass", link: "" }];
+      t.clock.onSleep = () => {
+        if (t.clock.slept.length > 1) return;
+        t.github.commentBodies = [previewOf(t.head)];
+        t.github.droppedHeads = 2;
+      };
+
+      expect(await t.run()).toBe(0);
+      expect(t.out).toContain("Preview: https://pr-7.example.workers.dev");
+      expect(t.clock.slept).toEqual([10, 10, 10]);
     });
 
     it("reads the head again through a dropped connection", async () => {

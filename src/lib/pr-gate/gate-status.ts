@@ -26,7 +26,7 @@ export async function waitForGate(
     // The first try takes the checks already read; each after reads them again.
     const read = first ? finished : await finishedChecks(pr, head, reader);
     first = false;
-    // None if the connection dropped: keep those read before.
+    // None if the connection dropped, or GitHub listed none: keep those read before.
     if (read.length) checks = read;
     return hasGateStatus(checks) || undefined;
   });

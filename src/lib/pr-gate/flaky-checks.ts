@@ -1,18 +1,21 @@
-// The browser tests that passed only on a retry, which leave their check green.
+// The browser tests that passed only on a retry, which don't fail their check.
 import { flakyTests } from "@/lib/flaky-tests";
 import type { Check, GitHub } from "./github";
 import { jobLines } from "./job-log";
 
 // CI's browser jobs, by their `name:` in .github/workflows/ci.yml.
-const BROWSER_JOB = /^Playwright\b/;
+export const BROWSER_JOB = /^Playwright\b/;
 
 /** The report's lines: each such test, and any log that couldn't be read. */
-export function retriedTestReport(
+export function flakyTestReport(
   checks: readonly Check[],
   github: GitHub
 ): string[] {
   return checks
-    .filter(({ name, state }) => state === "pass" && BROWSER_JOB.test(name))
+    .filter(
+      ({ name, state }) =>
+        (state === "pass" || state === "fail") && BROWSER_JOB.test(name)
+    )
     .flatMap((check) => {
       const lines = jobLines(check, github);
       if (lines === "no job") return [];

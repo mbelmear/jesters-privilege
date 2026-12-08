@@ -3,13 +3,13 @@
 import { EMAIL_ROUTING_FAILURE } from "./email-routing-check";
 import { flakyTests } from "./flaky-tests";
 import { NEAR_TIMEOUT } from "./near-timeout";
+import { TERMINAL_COLOR } from "./terminal-color";
 
 export const NIGHTLY_ISSUE_TITLE = "Nightly is failing";
 
 /** The zizmor job's `name:` in .github/workflows/nightly.yml, as GitHub's API lists it. */
 export const ZIZMOR_JOB = "zizmor (online)";
 
-export const TERMINAL_COLOR = /\u001b\[[0-9;]*m/g;
 // The heading of Playwright's closing summary. Failures' details come first,
 // and they name a test that passed on a retry too, so only this is read.
 const FAILED_HEADING = /\s\d+ failed\s*$/;

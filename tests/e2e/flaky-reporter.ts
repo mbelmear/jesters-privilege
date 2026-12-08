@@ -4,6 +4,7 @@
 // report files it.
 import type { FullConfig, Reporter, Suite } from "@playwright/test/reporter";
 import { flakyLine } from "@/lib/flaky-tests";
+import { annotate } from "./annotate";
 import { namedTest } from "./named-test";
 
 export default class FlakyReporter implements Reporter {
@@ -18,18 +19,14 @@ export default class FlakyReporter implements Reporter {
         .map((test) =>
           flakyLine({
             ...namedTest(config, test),
-            error: test.results[0]?.error?.message ?? "",
+            error:
+              test.results.find(({ error }) => error)?.error?.message ?? "",
           })
         );
   }
 
   async onEnd() {
-    const fails = process.env.FLAKY_FAILS === "true";
-    const lines = this.lines();
-    for (const line of lines) {
-      console.log(`::${fails ? "error" : "warning"}::${line}`);
-    }
-    if (fails && lines.length) return { status: "failed" as const };
+    return annotate(this.lines(), process.env.FLAKY_FAILS === "true");
   }
 
   printsToStdio() {

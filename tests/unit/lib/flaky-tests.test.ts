@@ -47,6 +47,7 @@ describe("flakyTests", () => {
   );
 
   it("finds none in a log without one", () => {
+    // Recorded 2026-12-08, from run 48163461084, cut short.
     expect(flakyTests("##[warning]Node.js 20 is deprecated.")).toEqual([]);
   });
 });

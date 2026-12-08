@@ -7,7 +7,7 @@ import { anyFailed, failedCheckReport } from "./failed-checks";
 import { gateMissingReport, hasGateStatus, waitForGate } from "./gate-status";
 import type { MergesCleanly } from "./git";
 import type { Check, CheckState, PullRequest } from "./github";
-import { retriedTestReport } from "./retried-tests";
+import { flakyTestReport } from "./flaky-checks";
 import {
   finishedChecks,
   preview,
@@ -110,7 +110,7 @@ export async function waitForHead(
   for (const check of [...checks].sort(asGhTable)) {
     out(`${check.name}\t${check.state}`);
   }
-  retriedTestReport(checks, github).forEach(out);
+  flakyTestReport(checks, github).forEach(out);
 
   const built = await preview(pr, head, checks, gate);
   out(
