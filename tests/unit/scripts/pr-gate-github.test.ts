@@ -52,6 +52,29 @@ describe("the gh GitHub", () => {
     ]);
   });
 
+  it("reads the head alone, saying a dropped connection apart", () => {
+    answer = () =>
+      recorded("2026-12-08", "774be7bb4b260fbb48573e80b7ca96d28e945c95\n");
+    expect(ghGitHub.head(323)).toBe("774be7bb4b260fbb48573e80b7ca96d28e945c95");
+    expect(calls()).toEqual([
+      ["pr", "view", "323", "--json=headRefOid", "--jq=.headRefOid"],
+    ]);
+
+    // Made up, in gh's wording.
+    answer = () => {
+      throw exited(1, "error connecting to api.github.com\n");
+    };
+    expect(() => ghGitHub.head(323)).toThrow(Disconnected);
+
+    // Made up.
+    answer = () => {
+      throw exited(1, "HTTP 502\n");
+    };
+    expect(() => ghGitHub.head(323)).toThrow(
+      "gh pr view 323 --json=headRefOid: HTTP 502"
+    );
+  });
+
   describe("checks", () => {
     // Recorded: PR #256, cut to two rows.
     const SAMPLE =

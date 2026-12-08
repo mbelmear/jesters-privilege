@@ -15,6 +15,9 @@ on:
       - scripts/failed-run.ts
       - src/lib/nightly-report.ts
       - src/lib/near-timeout.ts
+      - src/lib/flaky-tests.ts
+      - src/lib/test-name.ts
+      - src/lib/terminal-color.ts
       - scripts/email-routing-check.ts
       - src/lib/email-routing-check.ts
       - src/lib/email-destination.ts
@@ -50,10 +53,12 @@ jobs:
           pactl load-module module-null-sink sink_name=silence
           pactl set-default-sink silence
       # A test that passes near its timeout fails the run, so the report
-      # below names it before a slower runner times it out (#199).
+      # below names it before a slower runner times it out (#199). So does one
+      # that passes only on a retry, which leaves a pull request's CI green (#324).
       - run: npm run test:e2e:firefox
         env:
           NEAR_TIMEOUT_FAILS: "true"
+          FLAKY_FAILS: "true"
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

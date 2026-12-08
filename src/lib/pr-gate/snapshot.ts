@@ -60,10 +60,30 @@ export async function pushedHead(
   return shown;
 }
 
-/** A dropped connection reads as undefined, so a poll asks again. */
-function readChecks(pr: number, github: GitHub): Check[] | undefined {
+/** Refuses once the PR's head is no longer `head`. Throws the read's own error if it can't tell. */
+function refuseMoved(pr: number, head: string, github: GitHub) {
+  const now = github.head(pr);
+  if (now === head) return;
+  throw new Refusal(
+    `#${pr} moved from ${short(head)} to ${short(now)} during the wait; run this again.`
+  );
+}
+
+/**
+ * The checks on `head`. gh reads those of whatever head the PR has now, so the
+ * head is read after them, and a push since refuses: #323's report gave one
+ * commit another's checks. A dropped connection reads as undefined, so a poll
+ * asks again.
+ */
+function readChecks(
+  pr: number,
+  head: string,
+  github: GitHub
+): Check[] | undefined {
   try {
-    return github.checks(pr);
+    const checks = github.checks(pr);
+    refuseMoved(pr, head, github);
+    return checks;
   } catch (error) {
     if (error instanceof Disconnected) return undefined;
     throw error;
@@ -71,22 +91,23 @@ function readChecks(pr: number, github: GitHub): Check[] | undefined {
 }
 
 /**
- * The PR's checks once they've appeared and none is pending; none if none
- * appeared. gh alone stops at the first failure while others run, so this
- * waits for every one.
+ * The checks on `head`, the PR's, once they've appeared and none is pending;
+ * none if none appeared. gh alone stops at the first failure while others run,
+ * so this waits for every one.
  */
 export async function finishedChecks(
   pr: number,
+  head: string,
   { github, clock }: Reader
 ): Promise<Check[]> {
   const appeared = await poll(WAITS.checksAppear, clock, () => {
-    const checks = readChecks(pr, github);
+    const checks = readChecks(pr, head, github);
     return checks?.length ? checks : undefined;
   });
   if (appeared === undefined) return [];
   const finished = await poll(WAITS.pendingChecks, clock, async () => {
     const checks = await poll(WAITS.disconnected, clock, () =>
-      readChecks(pr, github)
+      readChecks(pr, head, github)
     );
     if (checks === undefined) {
       throw new Refusal(
@@ -123,26 +144,26 @@ export async function preview(
     return { skipped: true };
   }
   const built = await poll(WAITS.preview, clock, () => {
-    const comment = deployComment(pr, github);
-    if (!comment.includes(`Built from ${head}`)) return undefined;
-    return { url: comment.match(/https:\/\/[a-z0-9.-]+\.workers\.dev/)?.[0] };
+    try {
+      refuseMoved(pr, head, github);
+      const comment = deployComment(pr, github);
+      if (!comment.includes(`Built from ${head}`)) return undefined;
+      return { url: comment.match(/https:\/\/[a-z0-9.-]+\.workers\.dev/)?.[0] };
+    } catch (error) {
+      if (error instanceof Refusal) throw error;
+      // Any failed read asks again.
+      return undefined;
+    }
   });
   return { skipped: false, url: built?.url };
 }
 
-/** The deploy workflow's comment, or "" until there is one; a failed read asks again. */
-function deployComment(pr: number, github: GitHub): string {
-  try {
-    return (
-      github
-        .comments(pr)
-        .map(({ body }) => body)
-        .findLast((body) => body.startsWith("<!-- deploy-preview -->")) ?? ""
-    );
-  } catch {
-    return "";
-  }
-}
+/** The deploy workflow's comment, or "" until there is one. */
+const deployComment = (pr: number, github: GitHub) =>
+  github
+    .comments(pr)
+    .map(({ body }) => body)
+    .findLast((body) => body.startsWith("<!-- deploy-preview -->")) ?? "";
 
 /** The preview's URL, if one was built from the head. */
 export const builtUrl = (built: Preview | undefined) =>

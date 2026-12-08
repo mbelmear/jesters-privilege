@@ -1,14 +1,15 @@
 // What a failed scheduled Nightly tells the tracker (scripts/report-nightly.ts):
 // nobody reads a red run in the Actions tab, so it opens an issue.
 import { EMAIL_ROUTING_FAILURE } from "./email-routing-check";
+import { flakyTests } from "./flaky-tests";
 import { NEAR_TIMEOUT } from "./near-timeout";
+import { TERMINAL_COLOR } from "./terminal-color";
 
 export const NIGHTLY_ISSUE_TITLE = "Nightly is failing";
 
 /** The zizmor job's `name:` in .github/workflows/nightly.yml, as GitHub's API lists it. */
 export const ZIZMOR_JOB = "zizmor (online)";
 
-export const TERMINAL_COLOR = /\u001b\[[0-9;]*m/g;
 // The heading of Playwright's closing summary. Failures' details come first,
 // and they name a test that passed on a retry too, so only this is read.
 const FAILED_HEADING = /\s\d+ failed\s*$/;
@@ -68,8 +69,9 @@ export function nightlyReport(
     return error ? `${test}: ${error}` : test;
   });
   const nearTimeout = errorsStarting(NEAR_TIMEOUT, log);
+  const flaky = flakyTests(log.replace(TERMINAL_COLOR, ""));
   const emailRouting = errorsStarting(EMAIL_ROUTING_FAILURE, log);
-  const named = [...tests, ...nearTimeout, ...emailRouting];
+  const named = [...tests, ...nearTimeout, ...flaky, ...emailRouting];
   const zizmor = failedJobNames.includes(ZIZMOR_JOB);
   // zizmor's job has no tests, so it never needs the "No test is named" line.
   const otherJobs = failedJobNames.filter((name) => name !== ZIZMOR_JOB);
@@ -101,6 +103,11 @@ export function nightlyReport(
     ...(nearTimeout.length
       ? [
           "A test near its timeout passed this time and fails on a slower runner. CODING_STANDARDS.md, Browser tests, says how to give it the time it needs.",
+        ]
+      : []),
+    ...(flaky.length
+      ? [
+          "A test that passed on a retry fails now and then, and a pull request's CI stays green over it: file a ticket for its cause, or fix it here.",
         ]
       : []),
     ...(emailRouting.length

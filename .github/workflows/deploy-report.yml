@@ -21,7 +21,7 @@ on:
       - scripts/report-deploy.ts
       - scripts/failed-run.ts
       - src/lib/deploy-report.ts
-      - src/lib/nightly-report.ts
+      - src/lib/terminal-color.ts
 
 permissions:
   contents: read

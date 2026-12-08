@@ -2,7 +2,7 @@
 // (scripts/report-deploy.ts). It names a failed smoke check or a step's
 // `::error::`. Other steps, such as the build, fail with only an exit code, so
 // the report sends the reader to the run.
-import { TERMINAL_COLOR } from "./nightly-report";
+import { TERMINAL_COLOR } from "./terminal-color";
 
 export const DEPLOY_ISSUE_TITLE = "Production deploy is failing";
 export const FEED_CHECK_ISSUE_TITLE = "Feed check is failing";

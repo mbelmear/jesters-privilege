@@ -1,8 +1,9 @@
 /**
  * @jest-environment node
  */
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { BROWSER_JOB } from "@/lib/pr-gate/flaky-checks";
 import { prStatus } from "@/lib/pr-gate/pr-status";
 import { git, previewOf, throwawayPr } from "./throwaway-pr";
 
@@ -86,6 +87,187 @@ describe("pr-status", () => {
       "Couldn't reach GitHub to read #7's checks after 30 tries. Run this again once it's back.",
     ]);
     expect(t.clock.slept.filter((s) => s === 60)).toHaveLength(30);
+  });
+
+  // CI retries a failed browser test, so a flaky one leaves its check green:
+  // #323's last run had one, and was reported as simply passing.
+  describe("a browser test that passed on a retry", () => {
+    const FLAKY =
+      "Passed on a retry: [webkit-desktop] tests/e2e/seo.spec.ts:47:5 › every page: Timed out";
+    // Made up: the check.
+    const passed = (t: ReturnType<typeof setup>) =>
+      t.github.checkList.push({
+        name: "Playwright (Chromium, WebKit)",
+        state: "pass",
+        link: "https://github.com/o/r/actions/runs/4/job/45",
+      });
+
+    it("is named, and passes", async () => {
+      const t = setup();
+      passed(t);
+      // Made up, in the form the jobs API serves.
+      t.github.logs["45"] = `2026-12-08T21:28:39.6Z ##[warning]${FLAKY}\n`;
+
+      expect(await t.run()).toBe(0);
+      expect(t.out).toContain(FLAKY);
+      expect(t.err).toEqual([]);
+    });
+
+    it("is named when another test fails its job", async () => {
+      const t = setup();
+      // Made up: the check, its log and main's run of it.
+      t.github.checkList.push({
+        name: "Playwright (Chromium, WebKit)",
+        state: "fail",
+        link: "https://github.com/o/r/actions/runs/4/job/45",
+      });
+      t.github.main["Playwright (Chromium, WebKit)"] = "success";
+      t.github.logs["45"] = `##[error]the cause\n##[warning]${FLAKY}\n`;
+
+      expect(await t.run()).toBe(1);
+      expect(t.out).toContain(FLAKY);
+    });
+
+    it("leaves a failed job's unreadable log to the failure's own report", async () => {
+      const t = setup();
+      // Made up.
+      t.github.checkList.push({
+        name: "Playwright (Chromium, WebKit)",
+        state: "fail",
+        link: "https://github.com/o/r/actions/runs/4/job/45",
+      });
+
+      expect(await t.run()).toBe(1);
+      expect(t.err).toContain(
+        "Couldn't read Playwright (Chromium, WebKit)'s log: https://github.com/o/r/actions/runs/4/job/45"
+      );
+      expect(t.out.join("\n")).not.toContain("Couldn't read");
+    });
+
+    // A renamed job would silently stop being read.
+    it("is looked for in each of CI's browser jobs", () => {
+      const ci = readFileSync(".github/workflows/ci.yml", "utf8");
+      const browserJobs = ci
+        .split(/^(?= {2}[\w-]+:$)/m)
+        .filter((job) => job.includes("npm run test:e2e"))
+        .map((job) => /^ {4}name: (.+)$/m.exec(job)?.[1] ?? "");
+      expect(browserJobs).toHaveLength(2);
+      for (const name of browserJobs) expect(name).toMatch(BROWSER_JOB);
+    });
+
+    it("isn't reported when every test passed first time", async () => {
+      const t = setup();
+      passed(t);
+      // Made up.
+      t.github.logs["45"] = "2026-12-08T21:28:39.6Z   827 passed (9.0m)\n";
+
+      expect(await t.run()).toBe(0);
+      expect(t.out.join("\n")).not.toContain("retry");
+    });
+
+    it("says when the log can't be read, and still passes", async () => {
+      const t = setup();
+      passed(t);
+
+      expect(await t.run()).toBe(0);
+      expect(t.out).toContain(
+        "Couldn't read Playwright (Chromium, WebKit)'s log for tests that passed on a retry: https://github.com/o/r/actions/runs/4/job/45"
+      );
+    });
+  });
+
+  // #323's report named 58da93f over the checks of the commit pushed after it,
+  // whose Playwright passed; 58da93f's was cancelled.
+  describe("a push during the wait", () => {
+    const moved = (t: ReturnType<typeof setup>) =>
+      `#7 moved from ${t.head.slice(0, 7)} to ccccccc during the wait; run this again.`;
+    // Made up: the head pushed, and every check here.
+    const push = (t: ReturnType<typeof setup>, then: () => void) => {
+      t.github.checkList[0] = {
+        name: "Lint workflows",
+        state: "pending",
+        link: "",
+      };
+      t.clock.onSleep = () => {
+        t.github.pr.head = "c".repeat(40);
+        then();
+      };
+    };
+
+    it("stops, reporting none of the new head's checks", async () => {
+      const t = setup();
+      push(t, () => {
+        t.github.checkList[0] = {
+          name: "Lint workflows",
+          state: "pass",
+          link: "",
+        };
+      });
+
+      expect(await t.run()).toBe(1);
+      expect(t.err).toEqual([moved(t)]);
+      expect(t.out).toEqual([`#7 at ${t.head.slice(0, 7)}`]);
+      expect(t.clock.slept).toEqual([60]);
+    });
+
+    it("says so when the new head has no checks yet", async () => {
+      const t = setup();
+      push(t, () => {
+        t.github.checkList = [];
+      });
+
+      expect(await t.run()).toBe(1);
+      expect(t.err).toEqual([moved(t)]);
+    });
+
+    it("stops while waiting for the PR gate status", async () => {
+      const t = setup();
+      t.github.gateStatus = undefined;
+      // Made up.
+      t.clock.onSleep = () => {
+        t.github.pr.head = "c".repeat(40);
+      };
+
+      expect(await t.run()).toBe(1);
+      expect(t.err).toEqual([moved(t)]);
+      expect(t.clock.slept).toEqual([10]);
+    });
+
+    it("stops while waiting for the preview", async () => {
+      const t = setup();
+      // Made up.
+      t.github.checkList = [{ name: "Preview URL", state: "pass", link: "" }];
+      t.clock.onSleep = () => {
+        t.github.pr.head = "c".repeat(40);
+      };
+
+      expect(await t.run()).toBe(1);
+      expect(t.err).toEqual([moved(t)]);
+      expect(t.clock.slept).toEqual([10]);
+    });
+
+    it("asks for the preview again when the head can't be read", async () => {
+      const t = setup();
+      // Made up: the check, and GitHub failing once checks are read.
+      t.github.checkList = [{ name: "Preview URL", state: "pass", link: "" }];
+      t.clock.onSleep = () => {
+        t.github.commentBodies = [previewOf(t.head)];
+        t.github.headFails =
+          t.clock.slept.length < 3 ? new Error("HTTP 502") : undefined;
+      };
+
+      expect(await t.run()).toBe(0);
+      expect(t.out).toContain("Preview: https://pr-7.example.workers.dev");
+      expect(t.clock.slept).toEqual([10, 10, 10]);
+    });
+
+    it("reads the head again through a dropped connection", async () => {
+      const t = setup();
+      t.github.droppedHeads = 2;
+
+      expect(await t.run()).toBe(0);
+      expect(t.out).toContain("Lint workflows\tpass");
+    });
   });
 
   it("waits for GitHub to show the commit checked out here, then refuses", async () => {

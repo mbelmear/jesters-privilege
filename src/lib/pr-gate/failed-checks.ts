@@ -4,6 +4,7 @@
 // check says whose failure it likely is: if main does too, CI itself is likely
 // broken rather than the PR (#200; #196's runner image failed every PR at once).
 import type { Check, GitHub } from "./github";
+import { jobLines } from "./job-log";
 
 /** Whether the checks failed: any failed, or was cancelled, which gh alone counts as passing. */
 export const anyFailed = (checks: readonly Check[]) =>
@@ -26,25 +27,12 @@ export function failedCheckReport(
   ];
 }
 
-// https://github.com/<owner>/<repo>/actions/runs/<run>/job/<job>
-const JOB_LINK =
-  /^https:\/\/github\.com\/([^/]+\/[^/]+)\/actions\/runs\/\d+\/job\/(\d+)/;
-
-/** The job's log from its first error on: the jobs API serves a finished job's log while the rest of its run goes on. */
-function jobErrors({ name, link }: Check, github: GitHub): string[] {
-  const job = JOB_LINK.exec(link);
-  if (!job) return [];
-  let log: string;
-  try {
-    log = github.jobLog(job[1] ?? "", job[2] ?? "");
-  } catch {
-    return [`Couldn't read ${name}'s log: ${link}`];
-  }
-  // Without the colours and the timestamps the runner adds.
-  const lines = log
-    .replace(/\u001b\[[0-9;]*m/g, "")
-    .split("\n")
-    .map((line) => line.replace(/^[0-9T:.-]+Z /, ""));
+/** The job's log from its first error on. */
+function jobErrors(check: Check, github: GitHub): string[] {
+  const { name, link } = check;
+  const lines = jobLines(check, github);
+  if (lines === "no job") return [];
+  if (lines === "unreadable") return [`Couldn't read ${name}'s log: ${link}`];
   const first = lines.findIndex((line) => line.includes("##[error]"));
   if (first === -1) {
     return [`${name} failed, with no ##[error] line in its log: ${link}`];

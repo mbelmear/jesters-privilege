@@ -155,6 +155,23 @@ describe("nightlyReport", () => {
     expect(report).not.toContain("No test is named");
   });
 
+  // tests/e2e/flaky-reporter.ts's ::error:: line, made up in the same form.
+  it("names a test that passed on a retry, and what to do about it", () => {
+    const flaky =
+      "Passed on a retry: [firefox-phone] tests/e2e/seo.spec.ts:47:5 › every page: Timed out";
+    const report = nightlyReport(
+      RUN,
+      `2026-12-09T09:08:00.1000000Z ##[error]${flaky}`
+    );
+    expect(report).toContain(`- ${flaky}`);
+    expect(report).toContain("file a ticket for its cause");
+    expect(report).not.toContain("No test is named");
+  });
+
+  it("leaves the retry advice out when no test needed one", () => {
+    expect(nightlyReport(RUN, LOG)).not.toContain("passed on a retry");
+  });
+
   it("leaves the timeout advice out when only tests failed", () => {
     expect(nightlyReport(RUN, LOG)).not.toContain("CODING_STANDARDS.md");
   });
