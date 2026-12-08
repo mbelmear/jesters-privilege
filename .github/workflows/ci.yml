@@ -37,14 +37,20 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      # A pull request checks out as its merge into the base, so the first
+      # parent, which vulnerable-copies reads, is the base.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: ./.github/actions/setup
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test:coverage
+      # Here, not in a job of its own, because main's ruleset requires this one.
+      - if: github.event_name == 'pull_request'
+        run: npm run vulnerable-copies -- HEAD^1
 
   # Is this pull request only docs/** and top-level Markdown, which nothing built
   # or browser-tested reads? The jobs below skip if so. They skip by `if:`,
