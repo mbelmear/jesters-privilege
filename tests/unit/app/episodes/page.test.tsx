@@ -183,6 +183,13 @@ describe("Episodes", () => {
     expect(details.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
   });
 
+  // With no player, as in the built page, before this device's history is read.
+  it("shows no Finished mark until the device's history is read", async () => {
+    await renderEpisodes();
+    expect(latestDetails()).toHaveTextContent(/^Jan 14, 2027·43 min$/);
+    expect(screen.queryByText("Finished")).toBeNull();
+  });
+
   // Its own draft, so the test holds whatever the Jesters have approved.
   it("marks draft copy with the DRAFT ribbon on a preview", async () => {
     const draft = jest.replaceProperty<{ intro: Copy }, "intro">(
