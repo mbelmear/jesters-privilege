@@ -7,6 +7,11 @@ name: PR gate
 # src/lib/pr-gate/check.ts). It runs main's code, never the PR's, and main's
 # copy of this file: a PR's own pull_request run would take the PR's copy, so
 # a PR could rewrite its gate to pass. See docs/testing.md, Merging.
+#
+# The events below must match the repo's Actions policy for this file, which
+# GitHub requires before pull_request_target may start anything (#310). One
+# added here alone won't start it: Michael adds it to the policy too
+# (docs/testing.md, The gate's Actions policy).
 
 # zizmor warns of both triggers because their runs hold a write token and are
 # often made to run the PR's code. This one checks out main, keeps no
