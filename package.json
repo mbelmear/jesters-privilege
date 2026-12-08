@@ -51,6 +51,7 @@
     "report-nightly": "tsx scripts/report-nightly.ts",
     "report-deploy": "tsx scripts/report-deploy.ts",
     "dropped-tests": "tsx scripts/dropped-tests.ts",
+    "vulnerable-copies": "tsx scripts/vulnerable-copies.ts",
     "email-routing-check": "tsx scripts/email-routing-check.ts"
   },
   "dependencies": {
