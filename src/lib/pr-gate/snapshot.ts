@@ -60,7 +60,7 @@ export async function pushedHead(
   return shown;
 }
 
-/** Refuses once the PR's head is no longer `head`. Throws Disconnected if it can't tell. */
+/** Refuses once the PR's head is no longer `head`. Throws the read's own error if it can't tell. */
 function refuseMoved(pr: number, head: string, github: GitHub) {
   const now = github.head(pr);
   if (now === head) return;

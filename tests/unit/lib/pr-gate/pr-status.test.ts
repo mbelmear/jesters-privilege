@@ -138,9 +138,10 @@ describe("pr-status", () => {
       });
 
       expect(await t.run()).toBe(1);
-      expect([...t.out, ...t.err].join("\n").match(/Couldn't read/g)).toEqual([
-        "Couldn't read",
-      ]);
+      expect(t.err).toContain(
+        "Couldn't read Playwright (Chromium, WebKit)'s log: https://github.com/o/r/actions/runs/4/job/45"
+      );
+      expect(t.out.join("\n")).not.toContain("Couldn't read");
     });
 
     // A renamed job would silently stop being read.
