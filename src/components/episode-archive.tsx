@@ -1,16 +1,11 @@
 import Link from "next/link";
 import { useId } from "react";
-import { FinishedMark } from "@/components/finished-mark";
+import { ArchiveDetails } from "@/components/archive-details";
 import { PlayEpisodeButton } from "@/components/play-episode-button";
 import type { ArchiveYear } from "@/lib/archive";
 import type { EpisodePage, PlayerCopy } from "@/lib/content";
 import { episodePath, type Episode } from "@/lib/feed";
-import {
-  episodeLabel,
-  formatListeningTime,
-  formatPublishDate,
-  publishDateAttribute,
-} from "@/lib/format-episode";
+import { episodeLabel } from "@/lib/format-episode";
 import { playableEpisode } from "@/lib/player";
 
 type Props = {
@@ -91,16 +86,11 @@ function EpisodeRow({
             {episode.title}
           </Link>
         </h3>
-        <p className="flex flex-wrap gap-x-2 font-ui text-sm font-semibold text-muted-foreground">
-          <time dateTime={publishDateAttribute(episode.publishedAt)}>
-            {formatPublishDate(episode.publishedAt)}
-          </time>
-          <span aria-hidden="true">·</span>
-          <span>
-            {formatListeningTime(episode.durationSeconds, copy.units)}
-          </span>
-          <FinishedMark guid={episode.guid} label={finished} />
-        </p>
+        <ArchiveDetails
+          episode={episode}
+          units={copy.units}
+          finished={finished}
+        />
         {/* Two lines, set inline: a two-line clamp class would join the
             stylesheet every page loads (CODING_STANDARDS.md, Performance). */}
         <p className="line-clamp-3" style={{ WebkitLineClamp: 2 }}>

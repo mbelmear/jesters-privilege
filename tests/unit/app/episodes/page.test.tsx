@@ -31,6 +31,26 @@ const rows = (name: string) =>
     .getAllByRole("heading", { level: 3 })
     .map((heading) => heading.textContent);
 
+// The featured card's line of date and length.
+function latestDetails() {
+  const card = screen.getByRole("region", { name: "Latest Episode" });
+  const line = within(card).getByText("Jan 14, 2027").closest("p");
+  if (!line) throw new Error("The featured date is in no paragraph");
+  return line;
+}
+
+// The text of each part of a line that assistive technology reads, bare text
+// between its elements included.
+const spoken = (line: HTMLElement) =>
+  [...line.childNodes]
+    .filter(
+      (part) =>
+        !(
+          part instanceof Element && part.getAttribute("aria-hidden") === "true"
+        )
+    )
+    .map((part) => part.textContent);
+
 describe("Episodes", () => {
   it("names the archive in its top-level heading and the tab", async () => {
     await renderEpisodes();
@@ -134,11 +154,9 @@ describe("Episodes", () => {
     expect(
       items.map((item) => within(item).queryByText("Finished") !== null)
     ).toEqual([false, false, true, false, false]);
-    expect(
-      within(
-        screen.getByRole("region", { name: "Latest Episode" })
-      ).queryByText("Finished")
-    ).toBeNull();
+    // The history is loaded but lacks the featured Episode, so its details end
+    // at the length, with no separator after it.
+    expect(latestDetails()).toHaveTextContent(/^Jan 14, 2027·43 min$/);
   });
 
   it("marks the featured Episode once it's heard to the end", async () => {
@@ -158,11 +176,18 @@ describe("Episodes", () => {
     await renderEpisodes((page) => (
       <PlayerContext value={player}>{page}</PlayerContext>
     ));
-    expect(
-      within(screen.getByRole("region", { name: "Latest Episode" })).getByText(
-        "Finished"
-      )
-    ).toBeInTheDocument();
+    const details = latestDetails();
+    expect(details).toHaveTextContent("Jan 14, 2027·43 min·Finished");
+    // The separators and the check are decorative, so "Finished" is read once.
+    expect(spoken(details)).toEqual(["Jan 14, 2027", "43 min", "Finished"]);
+    expect(details.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  // With no player, as in the built page, before this device's history is read.
+  it("shows no Finished mark until the device's history is read", async () => {
+    await renderEpisodes();
+    expect(latestDetails()).toHaveTextContent(/^Jan 14, 2027·43 min$/);
+    expect(screen.queryByText("Finished")).toBeNull();
   });
 
   // Its own draft, so the test holds whatever the Jesters have approved.

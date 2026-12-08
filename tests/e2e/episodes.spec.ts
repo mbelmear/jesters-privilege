@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   expectPlaying,
   playerBar,
@@ -15,6 +15,59 @@ const row = (page: Page, title: string) =>
   page.getByRole("listitem").filter({
     has: page.getByRole("heading", { level: 3, name: title }),
   });
+
+/** This device heard these Episodes to the end on an earlier visit. */
+const rememberFinished = (page: Page, ...ids: string[]) =>
+  page.addInitScript((ids) => {
+    const finished = ids.map((id) => `https://api.spreaker.com/episode/${id}`);
+    localStorage.setItem(
+      "player",
+      JSON.stringify({ positions: {}, finished, lastPlayed: null })
+    );
+  }, ids);
+
+const latest = (page: Page) =>
+  page.getByRole("region", { name: "Latest Episode" });
+
+/**
+ * Where a finished Episode's date, length, check and label sit, in pixels.
+ * The date, length and label are measured from their text, whatever markup
+ * holds them; the check is found by its icon's class.
+ */
+async function detailsLayout(episode: Locator) {
+  await expect(episode.getByText("Finished")).toBeVisible();
+  return episode.evaluate(async (element) => {
+    await document.fonts.ready;
+    const textRect = (pattern: RegExp) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        const match = pattern.exec(node.textContent ?? "");
+        if (!match) continue;
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        return range.getBoundingClientRect();
+      }
+      throw new Error(`No text matches ${pattern}`);
+    };
+    const date = textRect(/[A-Z][a-z]{2} \d{1,2}, \d{4}/);
+    const length = textRect(/(\d+ hr )?\d+ min/);
+    const label = textRect(/Finished/);
+    const check = element
+      .querySelector("svg.lucide-check")
+      ?.getBoundingClientRect();
+    if (!check) throw new Error("No check beside the label");
+    return {
+      dateToLength: length.left - date.right,
+      lengthToLabel: label.left - length.right,
+      labelDrop: label.top - length.top,
+      checkToLabel: label.left - check.right,
+      checkOffCenter:
+        check.top + check.height / 2 - (label.top + label.height / 2),
+    };
+  });
+}
 
 test.describe("Episodes", () => {
   test("is reached from the navigation", async ({ page }) => {
@@ -68,20 +121,45 @@ test.describe("Episodes", () => {
   });
 
   test("marks an Episode heard to the end on this device", async ({ page }) => {
-    // This device heard Episode 2 to the end on an earlier visit.
-    await page.addInitScript(() => {
-      const guid = "https://api.spreaker.com/episode/70000003";
-      localStorage.setItem(
-        "player",
-        JSON.stringify({ positions: {}, finished: [guid], lastPlayed: null })
-      );
-    });
+    // Episode 2.
+    await rememberFinished(page, "70000003");
     await page.goto(PAGE);
     await expect(row(page, "The Holy Fool")).toContainText("Finished");
     // Episode 3 wasn't heard, so the same check finds no mark there.
     await expect(row(page, "Mockery and the Prophets")).not.toContainText(
       "Finished"
     );
+  });
+
+  test.describe("with the latest Episode and Episode 3 finished", () => {
+    test.beforeEach(async ({ page }) => {
+      await rememberFinished(page, "70000006", "70000004");
+    });
+
+    test("spaces and aligns the featured card's details as a row's", async ({
+      page,
+    }) => {
+      await page.goto(PAGE);
+      const card = await detailsLayout(latest(page));
+      const inRow = await detailsLayout(row(page, "Mockery and the Prophets"));
+      for (const key of ["dateToLength", "lengthToLabel", "labelDrop"] as const)
+        expect(card[key], key).toBeCloseTo(inRow[key], 0);
+    });
+
+    test("keeps the check beside its label when the details wrap", async ({
+      page,
+    }) => {
+      // The fixture's details still fit on one line at 300 px.
+      await page.setViewportSize({ width: 240, height: 800 });
+      await page.goto(PAGE);
+      const { labelDrop, checkToLabel, checkOffCenter } = await detailsLayout(
+        latest(page)
+      );
+      // The label is on a later line than the length, so the details did wrap.
+      expect(labelDrop).toBeGreaterThan(10);
+      expect(checkToLabel).toBeCloseTo(4, 0);
+      expect(Math.abs(checkOffCenter)).toBeLessThan(2);
+    });
   });
 
   test("has no horizontal scroll", async ({ page }) => {
