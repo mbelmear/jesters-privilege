@@ -1,7 +1,6 @@
 // Names each test that passed using most of its time (src/lib/near-timeout.ts),
 // as a ::warning:: on a pull request. Nightly sets NEAR_TIMEOUT_FAILS, so there
 // it's an ::error:: that fails the run, and the failure report files it (#199).
-import path from "node:path";
 import type {
   FullConfig,
   Reporter,
@@ -9,13 +8,14 @@ import type {
   TestResult,
 } from "@playwright/test/reporter";
 import { nearTimeout, nearTimeoutLine } from "@/lib/near-timeout";
+import { namedTest } from "./named-test";
 
 export default class NearTimeoutReporter implements Reporter {
-  private root = "";
+  private config?: FullConfig;
   private lines: string[] = [];
 
   onBegin(config: FullConfig) {
-    this.root = path.dirname(config.configFile ?? process.cwd());
+    this.config = config;
   }
 
   onTestEnd(test: TestCase, result: TestResult) {
@@ -25,17 +25,9 @@ export default class NearTimeoutReporter implements Reporter {
       duration: result.duration,
       timeout: test.timeout,
     };
-    if (!nearTimeout(attempt)) return;
+    if (!this.config || !nearTimeout(attempt)) return;
     this.lines.push(
-      nearTimeoutLine({
-        ...attempt,
-        project: test.parent.project()?.name ?? "",
-        file: path.relative(this.root, test.location.file),
-        line: test.location.line,
-        column: test.location.column,
-        // Past the root, project and file suites.
-        titles: test.titlePath().slice(3),
-      })
+      nearTimeoutLine({ ...attempt, ...namedTest(this.config, test) })
     );
   }
 

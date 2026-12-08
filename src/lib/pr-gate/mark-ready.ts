@@ -74,11 +74,7 @@ async function label(pr: number, gate: MarkReadyGate) {
     throw refusing(ACTION, pr, "no preview built from its head yet.");
   }
   if (github.pullRequest(pr).head !== head) {
-    throw refusing(
-      ACTION,
-      pr,
-      "its head moved while checks ran; run it again."
-    );
+    throw refusing(ACTION, pr, "its head moved while it waited; run it again.");
   }
   github.addLabel(pr, "ready-for-human");
 }

@@ -1,11 +1,13 @@
 // npm run pr-status: wait for a PR's head to finish CI and get its preview,
-// then report every check, the preview built from that head, and whether it
-// merges cleanly with main. A head without the `PR gate` status fails, since
+// then report every check, each browser test that passed only on a retry, the
+// preview built from that head, and whether it merges cleanly with main. A push
+// during the wait stops it. A head without the `PR gate` status fails, since
 // main's ruleset requires it. Read-only.
 import { anyFailed, failedCheckReport } from "./failed-checks";
 import { gateMissingReport, hasGateStatus, waitForGate } from "./gate-status";
 import type { MergesCleanly } from "./git";
 import type { Check, CheckState, PullRequest } from "./github";
+import { retriedTestReport } from "./retried-tests";
 import {
   finishedChecks,
   preview,
@@ -93,14 +95,14 @@ export async function waitForHead(
     return { passed: false };
   }
 
-  const finished = await finishedChecks(pr, gate);
+  const finished = await finishedChecks(pr, head, gate);
   if (!finished.length) {
     gate.err(
       `No checks reported on #${pr} yet; wait for CI to start, then run this again.`
     );
     return { passed: false };
   }
-  const checks = await waitForGate(pr, finished, gate);
+  const checks = await waitForGate(pr, head, finished, gate);
   const gateSet = hasGateStatus(checks);
   const passed = gateSet && !anyFailed(checks);
   if (!gateSet) gate.err(gateMissingReport(pr, head, github));
@@ -108,6 +110,7 @@ export async function waitForHead(
   for (const check of [...checks].sort(asGhTable)) {
     out(`${check.name}\t${check.state}`);
   }
+  retriedTestReport(checks, github).forEach(out);
 
   const built = await preview(pr, head, checks, gate);
   out(

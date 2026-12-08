@@ -80,6 +80,8 @@ export type GateRun = {
 
 export interface GitHub {
   pullRequest(pr: number): PullRequest;
+  /** The PR's head alone, for a poll: a dropped connection throws Disconnected. */
+  head(pr: number): string;
   /** Every check on the PR's head; none before CI starts. */
   checks(pr: number): Check[];
   contents(pr: number): PrContents;

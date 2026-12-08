@@ -1,7 +1,8 @@
 // Wait for a pull request's current head to finish CI and get its preview,
-// then report: every check, the preview URL built from that head, and whether
-// the PR merges cleanly with main. Exits 1 if a check fails, the `PR gate`
-// status is missing, it conflicts, or it can't tell. Read-only. The logic is
+// then report: every check, each browser test that passed only on a retry, the
+// preview URL built from that head, and whether the PR merges cleanly with main.
+// Exits 1 if a check fails, the `PR gate` status is missing, the head moves
+// during the wait, it conflicts, or it can't tell. Read-only. The logic is
 // src/lib/pr-gate/pr-status.ts.
 // Usage: npm run pr-status -- <pr-number>
 import { join } from "node:path";

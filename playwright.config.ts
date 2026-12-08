@@ -37,6 +37,7 @@ export default defineConfig({
         ["github"],
         ["html", { open: "never" }],
         ["./tests/e2e/near-timeout-reporter.ts"],
+        ["./tests/e2e/flaky-reporter.ts"],
       ]
     : "list",
   use: {

@@ -16,6 +16,7 @@ export const hasGateStatus = (checks: readonly Check[]) =>
  */
 export async function waitForGate(
   pr: number,
+  head: string,
   finished: Check[],
   reader: Reader
 ): Promise<Check[]> {
@@ -23,10 +24,9 @@ export async function waitForGate(
   let first = true;
   await poll(WAITS.gateStatus, reader.clock, async () => {
     // The first try takes the checks already read; each after reads them again.
-    const read = first ? finished : await finishedChecks(pr, reader);
+    const read = first ? finished : await finishedChecks(pr, head, reader);
     first = false;
-    // None if the connection dropped, or a new push has no checks yet: keep
-    // those read before.
+    // None if the connection dropped: keep those read before.
     if (read.length) checks = read;
     return hasGateStatus(checks) || undefined;
   });

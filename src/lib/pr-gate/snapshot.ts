@@ -60,10 +60,26 @@ export async function pushedHead(
   return shown;
 }
 
-/** A dropped connection reads as undefined, so a poll asks again. */
-function readChecks(pr: number, github: GitHub): Check[] | undefined {
+/**
+ * The checks on `head`. gh reads those of whatever head the PR has now, so the
+ * head is read after them, and a push since refuses: #323's report gave one
+ * commit another's checks. A dropped connection reads as undefined, so a poll
+ * asks again.
+ */
+function readChecks(
+  pr: number,
+  head: string,
+  github: GitHub
+): Check[] | undefined {
   try {
-    return github.checks(pr);
+    const checks = github.checks(pr);
+    const now = github.head(pr);
+    if (now !== head) {
+      throw new Refusal(
+        `#${pr} moved from ${short(head)} to ${short(now)} while its checks ran; run this again.`
+      );
+    }
+    return checks;
   } catch (error) {
     if (error instanceof Disconnected) return undefined;
     throw error;
@@ -71,22 +87,23 @@ function readChecks(pr: number, github: GitHub): Check[] | undefined {
 }
 
 /**
- * The PR's checks once they've appeared and none is pending; none if none
- * appeared. gh alone stops at the first failure while others run, so this
- * waits for every one.
+ * The checks on `head`, the PR's, once they've appeared and none is pending;
+ * none if none appeared. gh alone stops at the first failure while others run,
+ * so this waits for every one.
  */
 export async function finishedChecks(
   pr: number,
+  head: string,
   { github, clock }: Reader
 ): Promise<Check[]> {
   const appeared = await poll(WAITS.checksAppear, clock, () => {
-    const checks = readChecks(pr, github);
+    const checks = readChecks(pr, head, github);
     return checks?.length ? checks : undefined;
   });
   if (appeared === undefined) return [];
   const finished = await poll(WAITS.pendingChecks, clock, async () => {
     const checks = await poll(WAITS.disconnected, clock, () =>
-      readChecks(pr, github)
+      readChecks(pr, head, github)
     );
     if (checks === undefined) {
       throw new Refusal(

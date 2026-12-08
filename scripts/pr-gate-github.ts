@@ -23,6 +23,12 @@ const printed = (error: unknown, stream: "stdout" | "stderr") =>
     ? String(Reflect.get(error, stream) ?? "")
     : "";
 
+/** Throws Disconnected if gh's error says it couldn't reach GitHub, so a poll asks again. */
+function throwIfDropped(error: unknown) {
+  const stderr = printed(error, "stderr");
+  if (DROPPED.test(stderr)) throw new Disconnected(stderr.trim());
+}
+
 /** A quiet read's error, saying gh's own error, which it kept from printing. */
 const quietError = (command: string, error: unknown) =>
   new Error(
@@ -106,6 +112,21 @@ export const ghGitHub: GitHub = {
     return { state, branch, head };
   },
 
+  head(pr) {
+    try {
+      return ghQuiet(
+        "pr",
+        "view",
+        String(pr),
+        "--json=headRefOid",
+        "--jq=.headRefOid"
+      ).trim();
+    } catch (error) {
+      throwIfDropped(error);
+      throw quietError(`gh pr view ${pr} --json=headRefOid`, error);
+    }
+  },
+
   checks(pr) {
     let rows: string;
     try {
@@ -117,9 +138,8 @@ export const ghGitHub: GitHub = {
         "--jq=.[] | [.name, .bucket, .link] | @tsv"
       );
     } catch (error) {
-      const stderr = printed(error, "stderr");
-      if (DROPPED.test(stderr)) throw new Disconnected(stderr.trim());
-      if (stderr.includes("no checks reported")) return [];
+      throwIfDropped(error);
+      if (printed(error, "stderr").includes("no checks reported")) return [];
       // gh exits 8 while any is pending and 1 once any failed, having printed them.
       rows = printed(error, "stdout");
       if (!rows.trim()) throw quietError(`gh pr checks ${pr}`, error);

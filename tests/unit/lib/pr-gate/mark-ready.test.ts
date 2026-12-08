@@ -260,8 +260,25 @@ describe("mark-ready", () => {
     };
 
     expect(await t.run()).toBe(1);
+    expect(t.err.slice(-2)).toEqual([
+      `#7 moved from ${t.head.slice(0, 7)} to ccccccc while its checks ran; run this again.`,
+      "Refusing to label #7: pr-status didn't pass (see above).",
+    ]);
+    expect(t.github.labels).toEqual([]);
+  });
+
+  it("refuses a head that moved after its checks finished", async () => {
+    const t = setup();
+    // Made up: the head pushed while it waits for the preview's comment.
+    t.github.commentBodies = [passedAt(t.head)];
+    t.clock.onSleep = () => {
+      t.github.commentBodies.push(previewOf(t.head));
+      t.github.pr.head = "c".repeat(40);
+    };
+
+    expect(await t.run()).toBe(1);
     expect(t.err.at(-1)).toBe(
-      "Refusing to label #7: its head moved while checks ran; run it again."
+      "Refusing to label #7: its head moved while it waited; run it again."
     );
     expect(t.github.labels).toEqual([]);
   });

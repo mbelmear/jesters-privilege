@@ -51,11 +51,22 @@ export class FakeGitHub implements GitHub {
   main: Record<string, string> = {};
   /** How many reads of the checks drop their connection before one connects. */
   dropped = 0;
+  /** As `dropped`, for reads of the head alone. */
+  droppedHeads = 0;
 
   constructor(public pr: PullRequest) {}
 
   pullRequest(): PullRequest {
     return { ...this.pr };
+  }
+
+  head(): string {
+    if (this.droppedHeads > 0) {
+      this.droppedHeads -= 1;
+      // Made up, in gh's wording.
+      throw new Disconnected("error connecting to api.github.com");
+    }
+    return this.pr.head;
   }
 
   checks(): Check[] {

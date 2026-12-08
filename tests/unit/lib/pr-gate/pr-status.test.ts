@@ -88,6 +88,116 @@ describe("pr-status", () => {
     expect(t.clock.slept.filter((s) => s === 60)).toHaveLength(30);
   });
 
+  // CI retries a failed browser test, so a flaky one leaves its check green:
+  // #323's last run had one, and was reported as simply passing.
+  describe("a browser test that passed on a retry", () => {
+    const FLAKY =
+      "Passed on a retry: [webkit-desktop] tests/e2e/seo.spec.ts:47:5 › every page: Timed out";
+    // Made up: the check.
+    const passed = (t: ReturnType<typeof setup>) =>
+      t.github.checkList.push({
+        name: "Playwright (Chromium, WebKit)",
+        state: "pass",
+        link: "https://github.com/o/r/actions/runs/4/job/45",
+      });
+
+    it("is named, and passes", async () => {
+      const t = setup();
+      passed(t);
+      // Made up, in the form the jobs API serves.
+      t.github.logs["45"] = `2026-12-08T21:28:39.6Z ##[warning]${FLAKY}\n`;
+
+      expect(await t.run()).toBe(0);
+      expect(t.out).toContain(FLAKY);
+      expect(t.err).toEqual([]);
+    });
+
+    it("isn't reported when every test passed first time", async () => {
+      const t = setup();
+      passed(t);
+      // Made up.
+      t.github.logs["45"] = "2026-12-08T21:28:39.6Z   827 passed (9.0m)\n";
+
+      expect(await t.run()).toBe(0);
+      expect(t.out.join("\n")).not.toContain("retry");
+    });
+
+    it("says when the log can't be read, and still passes", async () => {
+      const t = setup();
+      passed(t);
+
+      expect(await t.run()).toBe(0);
+      expect(t.out).toContain(
+        "Couldn't read Playwright (Chromium, WebKit)'s log for tests that passed on a retry: https://github.com/o/r/actions/runs/4/job/45"
+      );
+    });
+  });
+
+  // #323's report named 58da93f over the checks of the commit pushed after it,
+  // whose Playwright passed; 58da93f's was cancelled.
+  describe("a push during the wait", () => {
+    const moved = (t: ReturnType<typeof setup>) =>
+      `#7 moved from ${t.head.slice(0, 7)} to ccccccc while its checks ran; run this again.`;
+    // Made up: the pending check, and the head pushed.
+    const push = (t: ReturnType<typeof setup>, then: () => void) => {
+      t.github.checkList[0] = {
+        name: "Lint workflows",
+        state: "pending",
+        link: "",
+      };
+      t.clock.onSleep = () => {
+        t.github.pr.head = "c".repeat(40);
+        then();
+      };
+    };
+
+    it("stops, reporting none of the new head's checks", async () => {
+      const t = setup();
+      push(t, () => {
+        t.github.checkList[0] = {
+          name: "Lint workflows",
+          state: "pass",
+          link: "",
+        };
+      });
+
+      expect(await t.run()).toBe(1);
+      expect(t.err).toEqual([moved(t)]);
+      expect(t.out).toEqual([`#7 at ${t.head.slice(0, 7)}`]);
+      expect(t.clock.slept).toEqual([60]);
+    });
+
+    it("says so when the new head has no checks yet", async () => {
+      const t = setup();
+      push(t, () => {
+        t.github.checkList = [];
+      });
+
+      expect(await t.run()).toBe(1);
+      expect(t.err).toEqual([moved(t)]);
+    });
+
+    it("stops while waiting for the PR gate status", async () => {
+      const t = setup();
+      t.github.gateStatus = undefined;
+      t.clock.onSleep = () => {
+        t.github.pr.head = "c".repeat(40);
+      };
+
+      expect(await t.run()).toBe(1);
+      expect(t.err).toEqual([moved(t)]);
+      expect(t.clock.slept).toEqual([10]);
+    });
+
+    it("reads the head again through a dropped connection", async () => {
+      const t = setup();
+      t.github.droppedHeads = 2;
+
+      expect(await t.run()).toBe(0);
+      expect(t.out).toContain("Lint workflows\tpass");
+    });
+  });
+
   it("waits for GitHub to show the commit checked out here, then refuses", async () => {
     const t = setup();
     writeFileSync(join(t.dir, "ticket.md"), "more\n");
