@@ -69,27 +69,26 @@ function refuseMoved(pr: number, head: string, github: GitHub) {
   );
 }
 
-/** What `read` gives, or undefined on a dropped connection, so a poll asks again. */
-function unlessDropped<T>(read: () => T): T | undefined {
+/**
+ * The checks on `head`. gh reads those of whatever head the PR has now, so the
+ * head is read after them, and a push since refuses: #323's report gave one
+ * commit another's checks. A dropped connection reads as undefined, so a poll
+ * asks again.
+ */
+function readChecks(
+  pr: number,
+  head: string,
+  github: GitHub
+): Check[] | undefined {
   try {
-    return read();
+    const checks = github.checks(pr);
+    refuseMoved(pr, head, github);
+    return checks;
   } catch (error) {
     if (error instanceof Disconnected) return undefined;
     throw error;
   }
 }
-
-/**
- * The checks on `head`. gh reads those of whatever head the PR has now, so the
- * head is read after them, and a push since refuses: #323's report gave one
- * commit another's checks.
- */
-const readChecks = (pr: number, head: string, github: GitHub) =>
-  unlessDropped(() => {
-    const checks = github.checks(pr);
-    refuseMoved(pr, head, github);
-    return checks;
-  });
 
 /**
  * The checks on `head`, the PR's, once they've appeared and none is pending;
@@ -144,30 +143,27 @@ export async function preview(
   ) {
     return { skipped: true };
   }
-  const built = await poll(WAITS.preview, clock, () =>
-    unlessDropped(() => {
-      const comment = deployComment(pr, github);
+  const built = await poll(WAITS.preview, clock, () => {
+    try {
       refuseMoved(pr, head, github);
+      const comment = deployComment(pr, github);
       if (!comment.includes(`Built from ${head}`)) return undefined;
       return { url: comment.match(/https:\/\/[a-z0-9.-]+\.workers\.dev/)?.[0] };
-    })
-  );
+    } catch (error) {
+      if (error instanceof Refusal) throw error;
+      // Any failed read asks again.
+      return undefined;
+    }
+  });
   return { skipped: false, url: built?.url };
 }
 
-/** The deploy workflow's comment, or "" until there is one; a failed read asks again. */
-function deployComment(pr: number, github: GitHub): string {
-  try {
-    return (
-      github
-        .comments(pr)
-        .map(({ body }) => body)
-        .findLast((body) => body.startsWith("<!-- deploy-preview -->")) ?? ""
-    );
-  } catch {
-    return "";
-  }
-}
+/** The deploy workflow's comment, or "" until there is one. */
+const deployComment = (pr: number, github: GitHub) =>
+  github
+    .comments(pr)
+    .map(({ body }) => body)
+    .findLast((body) => body.startsWith("<!-- deploy-preview -->")) ?? "";
 
 /** The preview's URL, if one was built from the head. */
 export const builtUrl = (built: Preview | undefined) =>

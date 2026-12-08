@@ -280,7 +280,7 @@ describe("mark-ready", () => {
 
     expect(await t.run()).toBe(1);
     expect(t.err.at(-1)).toBe(
-      "Refusing to label #7: its head moved while it waited; run it again."
+      "Refusing to label #7: its head moved after the wait; run it again."
     );
     expect(t.github.labels).toEqual([]);
   });

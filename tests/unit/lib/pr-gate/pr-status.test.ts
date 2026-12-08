@@ -128,6 +128,21 @@ describe("pr-status", () => {
       expect(t.out).toContain(FLAKY);
     });
 
+    it("leaves a failed job's unreadable log to the failure's own report", async () => {
+      const t = setup();
+      // Made up.
+      t.github.checkList.push({
+        name: "Playwright (Chromium, WebKit)",
+        state: "fail",
+        link: "https://github.com/o/r/actions/runs/4/job/45",
+      });
+
+      expect(await t.run()).toBe(1);
+      expect([...t.out, ...t.err].join("\n").match(/Couldn't read/g)).toEqual([
+        "Couldn't read",
+      ]);
+    });
+
     // A renamed job would silently stop being read.
     it("is looked for in each of CI's browser jobs", () => {
       const ci = readFileSync(".github/workflows/ci.yml", "utf8");
@@ -232,12 +247,12 @@ describe("pr-status", () => {
 
     it("asks for the preview again when the head can't be read", async () => {
       const t = setup();
-      // Made up: the check, and the connection dropping once checks are read.
+      // Made up: the check, and GitHub failing once checks are read.
       t.github.checkList = [{ name: "Preview URL", state: "pass", link: "" }];
       t.clock.onSleep = () => {
-        if (t.clock.slept.length > 1) return;
         t.github.commentBodies = [previewOf(t.head)];
-        t.github.droppedHeads = 2;
+        t.github.headFails =
+          t.clock.slept.length < 3 ? new Error("HTTP 502") : undefined;
       };
 
       expect(await t.run()).toBe(0);

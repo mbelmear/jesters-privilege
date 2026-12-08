@@ -53,6 +53,8 @@ export class FakeGitHub implements GitHub {
   dropped = 0;
   /** As `dropped`, for reads of the head alone. */
   droppedHeads = 0;
+  /** A read of the head alone throws this, if set. */
+  headFails?: Error;
 
   constructor(public pr: PullRequest) {}
 
@@ -61,6 +63,7 @@ export class FakeGitHub implements GitHub {
   }
 
   head(): string {
+    if (this.headFails) throw this.headFails;
     if (this.droppedHeads > 0) {
       this.droppedHeads -= 1;
       // Made up, in gh's wording.
