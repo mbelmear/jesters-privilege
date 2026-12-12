@@ -512,6 +512,16 @@ describe("pr-status", () => {
       expect(t.clock.slept).toEqual([10, 10, 10]);
     });
 
+    it("doesn't wait on a pass set before the review, which a review can't take back", async () => {
+      const t = setup();
+      reviewedAfter(t);
+      // Made up.
+      t.github.gateStatus = { name: "PR gate", state: "pass", link: "" };
+
+      expect(await t.run()).toBe(0);
+      expect(t.clock.slept).toEqual([]);
+    });
+
     it("fails after two minutes when no newer status comes", async () => {
       const t = setup();
       reviewedAfter(t);
