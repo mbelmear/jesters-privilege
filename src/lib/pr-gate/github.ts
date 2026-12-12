@@ -35,7 +35,13 @@ export type PrContents = {
   files: string[];
 };
 
-export type Check = { name: string; state: CheckState; link: string };
+export type Check = {
+  name: string;
+  state: CheckState;
+  link: string;
+  /** A status's one line, such as why the gate refused; a job has none. */
+  description?: string;
+};
 
 /**
  * How a comment's author is associated with the repository, as GitHub's API
@@ -57,7 +63,12 @@ export type Association = (typeof ASSOCIATIONS)[number];
  * A PR comment, with its author's association: OWNER, MEMBER and COLLABORATOR
  * have write access; anyone can comment on a public repo, as the rest.
  */
-export type Comment = { body: string; association: Association };
+export type Comment = {
+  body: string;
+  association: Association;
+  /** When it was posted, as GitHub's ISO 8601 time. */
+  createdAt: string;
+};
 
 /** A commit status, which a required status check reads by its context. */
 export type CommitStatus = {
@@ -96,6 +107,8 @@ export interface GitHub {
    * head. A run a comment started is on main's head, so it isn't found here.
    */
   gateRun(head: string): GateRun | undefined;
+  /** When the `PR gate` status on this head was last set, as GitHub's ISO 8601 time; none if it has none. */
+  gateStatusSetAt(head: string): string | undefined;
   /** A job's log, as the jobs API serves it. */
   jobLog(repo: string, job: string): string;
   /**

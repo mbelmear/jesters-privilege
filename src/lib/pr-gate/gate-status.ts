@@ -1,26 +1,77 @@
 // Whether the `PR gate` status is on a PR's head. The checks GitHub lists are
 // only those that started, so a gate that never ran is missing from them, not
 // failed: GitHub refused to start #309's, and pr-status passed a PR GitHub
-// wouldn't merge.
+// wouldn't merge. A failed status set before the latest review is stale too:
+// #327's pr-status read the one from when it opened, while the run the review
+// started was still queued.
 import { GATE_STATUS, type Check, type GateRun, type GitHub } from "./github";
+import { lastReviewedAt } from "./review";
 import { finishedChecks, short, type Reader } from "./snapshot";
 import { poll, WAITS } from "./waits";
 
 export const hasGateStatus = (checks: readonly Check[]) =>
   checks.some((check) => check.name === GATE_STATUS);
 
+/** How the `PR gate` status stands against the newest passed review that counts. */
+export type GateAge = "current" | "stale" | { unreadable: string };
+
 /**
- * The finished checks, read again until the status is among them: a review
- * just recorded or a push sets it in about a minute. As last read if it never
- * comes.
+ * "stale" when the `PR gate` status among the checks failed before the newest
+ * passed review that counts was posted: the review's comment started a gate
+ * run, whose status is still to come. A pass stands, as a later review can't
+ * take it back. Unreadable, with the read's error, when GitHub couldn't say.
+ */
+export function gateAge(
+  pr: number,
+  head: string,
+  checks: readonly Check[],
+  github: GitHub
+): GateAge {
+  const gate = checks.find((check) => check.name === GATE_STATUS);
+  if (gate?.state !== "fail") return "current";
+  let reviewedAt: string | undefined;
+  let setAt: string | undefined;
+  try {
+    reviewedAt = lastReviewedAt(github.comments(pr));
+    setAt = github.gateStatusSetAt(head);
+  } catch (error) {
+    return {
+      unreadable: error instanceof Error ? error.message : String(error),
+    };
+  }
+  if (!reviewedAt || !setAt) return "current";
+  return Date.parse(setAt) < Date.parse(reviewedAt) ? "stale" : "current";
+}
+
+// How long the wait for a status lasts, from its first read to its last.
+const GATE_WAIT = `${((WAITS.gateStatus.tries - 1) * WAITS.gateStatus.seconds) / 60} minutes`;
+
+/** What to say when, after the wait, the status is stale or its age can't be read. */
+export function staleGateReport(age: GateAge): string[] {
+  if (age === "current") return [];
+  if (age === "stale") {
+    return [
+      `${GATE_STATUS}'s status predates the latest passed review, and none newer came in ${GATE_WAIT}; once the gate's run for that review ends, run this again.`,
+    ];
+  }
+  return [
+    `Couldn't read whether ${GATE_STATUS}'s status predates the latest passed review: ${age.unreadable}`,
+  ];
+}
+
+/**
+ * The finished checks, read again until the status is among them and current:
+ * a review just recorded or a push sets it in about a minute. As last read,
+ * with its age, if it never comes.
  */
 export async function waitForGate(
   pr: number,
   head: string,
   finished: Check[],
   reader: Reader
-): Promise<Check[]> {
+): Promise<{ checks: Check[]; age: GateAge }> {
   let checks = finished;
+  let age: GateAge = "current";
   let first = true;
   await poll(WAITS.gateStatus, reader.clock, async () => {
     // The first try takes the checks already read; each after reads them again.
@@ -28,9 +79,11 @@ export async function waitForGate(
     first = false;
     // None if the connection dropped, or GitHub listed none: keep those read before.
     if (read.length) checks = read;
-    return hasGateStatus(checks) || undefined;
+    if (!hasGateStatus(checks)) return undefined;
+    age = gateAge(pr, head, checks, reader.github);
+    return age === "current" || undefined;
   });
-  return checks;
+  return { checks, age };
 }
 
 /** Why the status is missing, as far as the workflow's runs say. */
