@@ -22,18 +22,18 @@ const WRITERS: ReadonlySet<Association> = new Set([
 const fromWriters = (comments: readonly Comment[]) =>
   comments.filter(({ association }) => WRITERS.has(association));
 
+/** Each commit a "Code review: passed at <sha>" line in the comment names. */
+const reviewedIn = (body: string) =>
+  body.split("\n").flatMap((line) => PASSED.exec(line)?.[1] ?? []);
+
 /** When the newest comment with a passed review that counts was posted. */
 export const lastReviewedAt = (comments: readonly Comment[]) =>
-  fromWriters(comments).findLast(({ body }) =>
-    body.split("\n").some((line) => PASSED.test(line))
-  )?.createdAt;
+  fromWriters(comments).findLast(({ body }) => reviewedIn(body).length)
+    ?.createdAt;
 
 /** The commit the newest "Code review: passed at <sha>" line names, in any comment. */
 export function lastReviewed(comments: readonly string[]): string | undefined {
-  return comments
-    .flatMap((body) => body.split("\n"))
-    .flatMap((line) => PASSED.exec(line)?.[1] ?? [])
-    .at(-1);
+  return comments.flatMap(reviewedIn).at(-1);
 }
 
 /**

@@ -258,12 +258,18 @@ export const ghGitHub: GitHub = {
   },
 
   gateStatusSetAt(head) {
-    // The combined status keeps each context's newest.
-    const setAt = ghQuiet(
-      "api",
-      `repos/{owner}/{repo}/commits/${head}/status`,
-      `--jq=.statuses[] | select(.context == "${GATE_STATUS}") | .updated_at`
-    ).trim();
+    const path = `repos/{owner}/{repo}/commits/${head}/status`;
+    let setAt: string;
+    try {
+      // The combined status keeps each context's newest.
+      setAt = ghQuiet(
+        "api",
+        path,
+        `--jq=.statuses[] | select(.context == "${GATE_STATUS}") | .updated_at`
+      ).trim();
+    } catch (error) {
+      throw quietError(`gh api ${path}`, error);
+    }
     return setAt || undefined;
   },
 

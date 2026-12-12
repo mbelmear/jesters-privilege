@@ -13,57 +13,65 @@ export const hasGateStatus = (checks: readonly Check[]) =>
   checks.some((check) => check.name === GATE_STATUS);
 
 /**
- * Whether the `PR gate` status among the checks failed before the newest
- * passed review that counts was posted: that review's comment started a gate
- * run, whose status is still to come. A pass stands, as a later review can't
- * take it back. "unreadable" if GitHub couldn't say.
+ * How the `PR gate` status among the checks stands against the newest passed
+ * review that counts. "stale" when a status that isn't a pass was set before
+ * that review was posted: the review's comment started a gate run, whose
+ * status is still to come. A pass stands, as a later review can't take it
+ * back. Unreadable, with the read's error, when GitHub couldn't say.
  */
-export function staleGate(
+export type GateAge = "current" | "stale" | { unreadable: string };
+
+export function gateAge(
   pr: number,
   head: string,
   checks: readonly Check[],
   github: GitHub
-): boolean | "unreadable" {
+): GateAge {
   const gate = checks.find((check) => check.name === GATE_STATUS);
-  if (!gate || gate.state === "pass") return false;
+  if (!gate || gate.state === "pass") return "current";
   let reviewedAt: string | undefined;
   let setAt: string | undefined;
   try {
     reviewedAt = lastReviewedAt(github.comments(pr));
     setAt = github.gateStatusSetAt(head);
-  } catch {
-    return "unreadable";
+  } catch (error) {
+    return {
+      unreadable: error instanceof Error ? error.message : String(error),
+    };
   }
-  if (!reviewedAt || !setAt) return false;
-  return Date.parse(setAt) < Date.parse(reviewedAt);
+  if (!reviewedAt || !setAt) return "current";
+  return Date.parse(setAt) < Date.parse(reviewedAt) ? "stale" : "current";
 }
 
-/** What to say when the status is stale or can't be told apart after the wait. */
-export function staleGateReport(stale: boolean | "unreadable"): string[] {
-  if (stale === "unreadable") {
+// How long the wait for a status lasts, from its first read to its last.
+const GATE_WAIT = `${((WAITS.gateStatus.tries - 1) * WAITS.gateStatus.seconds) / 60} minutes`;
+
+/** What to say when, after the wait, the status is stale or its age can't be read. */
+export function staleGateReport(age: GateAge): string[] {
+  if (age === "current") return [];
+  if (age === "stale") {
     return [
-      `Couldn't read whether ${GATE_STATUS}'s status predates the latest passed review.`,
+      `${GATE_STATUS}'s status predates the latest passed review, and none newer came in ${GATE_WAIT}; once the gate's run for that review ends, run this again.`,
     ];
   }
-  return stale
-    ? [
-        `${GATE_STATUS}'s status predates the latest passed review, and none newer came in two minutes; once the gate's run for that review ends, run this again.`,
-      ]
-    : [];
+  return [
+    `Couldn't read whether ${GATE_STATUS}'s status predates the latest passed review: ${age.unreadable}`,
+  ];
 }
 
 /**
- * The finished checks, read again until the status is among them and isn't
- * stale: a review just recorded or a push sets it in about a minute. As last
- * read if it never comes.
+ * The finished checks, read again until the status is among them and current:
+ * a review just recorded or a push sets it in about a minute. As last read,
+ * with its age, if it never comes.
  */
 export async function waitForGate(
   pr: number,
   head: string,
   finished: Check[],
   reader: Reader
-): Promise<Check[]> {
+): Promise<{ checks: Check[]; age: GateAge }> {
   let checks = finished;
+  let age: GateAge = "current";
   let first = true;
   await poll(WAITS.gateStatus, reader.clock, async () => {
     // The first try takes the checks already read; each after reads them again.
@@ -72,9 +80,10 @@ export async function waitForGate(
     // None if the connection dropped, or GitHub listed none: keep those read before.
     if (read.length) checks = read;
     if (!hasGateStatus(checks)) return undefined;
-    return staleGate(pr, head, checks, reader.github) === false || undefined;
+    age = gateAge(pr, head, checks, reader.github);
+    return age === "current" || undefined;
   });
-  return checks;
+  return { checks, age };
 }
 
 /** Why the status is missing, as far as the workflow's runs say. */

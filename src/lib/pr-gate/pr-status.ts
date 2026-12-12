@@ -8,7 +8,6 @@ import { anyFailed, failedCheckReport } from "./failed-checks";
 import {
   gateMissingReport,
   hasGateStatus,
-  staleGate,
   staleGateReport,
   waitForGate,
 } from "./gate-status";
@@ -109,12 +108,12 @@ export async function waitForHead(
     );
     return { passed: false };
   }
-  const checks = await waitForGate(pr, head, finished, gate);
+  const { checks, age } = await waitForGate(pr, head, finished, gate);
   const gateSet = hasGateStatus(checks);
   const passed = gateSet && !anyFailed(checks);
   if (!gateSet) gate.err(gateMissingReport(pr, head, github));
   failedCheckReport(checks, github).forEach(gate.err);
-  staleGateReport(staleGate(pr, head, checks, github)).forEach(gate.err);
+  staleGateReport(age).forEach(gate.err);
   for (const check of [...checks].sort(asGhTable)) {
     out(`${check.name}\t${check.state}`);
   }

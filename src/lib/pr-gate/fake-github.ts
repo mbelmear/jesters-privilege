@@ -105,6 +105,7 @@ export class FakeGitHub implements GitHub {
     return this.commentBodies.map((body) => ({
       body,
       association: this.associations[body] ?? "OWNER",
+      // Made up: before the gate status's default.
       createdAt: this.commentTimes[body] ?? "2026-01-01T00:00:00Z",
     }));
   }

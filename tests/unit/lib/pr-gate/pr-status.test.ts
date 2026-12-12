@@ -488,7 +488,8 @@ describe("pr-status", () => {
     // set a new status 29 seconds later.
     const reviewedAfter = (t: ReturnType<typeof setup>) => {
       refused(t);
-      // Recorded: #327's status and review times (2026-12-12).
+      // Recorded: #327's status and review times (2026-12-12). Made up: the
+      // review's body, naming this head.
       t.github.gateStatusTime = "2026-12-12T23:01:54Z";
       t.github.commentBodies.push(passedAt(t.head));
       t.github.commentTimes[passedAt(t.head)] = "2026-12-12T23:07:57Z";
@@ -518,7 +519,7 @@ describe("pr-status", () => {
       expect(await t.run()).toBe(1);
       expect(t.err).toEqual([
         `PR gate: ${REFUSAL}`,
-        "PR gate's status predates the latest passed review, and none newer came in two minutes; once the gate's run for that review ends, run this again.",
+        "PR gate's status predates the latest passed review, and none newer came in 2 minutes; once the gate's run for that review ends, run this again.",
       ]);
       expect(t.clock.slept).toEqual(Array(12).fill(10));
     });
@@ -532,13 +533,16 @@ describe("pr-status", () => {
       expect(await t.run()).toBe(1);
       expect(t.err).toEqual([
         `PR gate: ${REFUSAL}`,
-        "Couldn't read whether PR gate's status predates the latest passed review.",
+        "Couldn't read whether PR gate's status predates the latest passed review: HTTP 502",
       ]);
+      // A failed read asks again, as a dropped connection does.
+      expect(t.clock.slept).toEqual(Array(12).fill(10));
     });
 
     it("doesn't wait on a review from an account without write access", async () => {
       const t = setup();
       reviewedAfter(t);
+      // Made up: anyone can comment on a public repo.
       t.github.associations[passedAt(t.head)] = "NONE";
 
       expect(await t.run()).toBe(1);

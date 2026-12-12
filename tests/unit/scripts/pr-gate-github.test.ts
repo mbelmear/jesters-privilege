@@ -76,13 +76,12 @@ describe("the gh GitHub", () => {
   });
 
   describe("checks", () => {
-    // Recorded: PR #256, cut to two rows, before the description was read;
-    // a job's is empty, so a row now only gains a trailing tab.
+    // Recorded: PR #256, cut to two rows.
     const SAMPLE =
-      "Playwright (Chromium, WebKit)\tpass\thttps://github.com/mbelmear/jesters-privilege/actions/runs/44780476936/job/136442437798\nPreview URL\tskipping\t\n";
+      "Playwright (Chromium, WebKit)\tpass\thttps://github.com/mbelmear/jesters-privilege/actions/runs/44780476936/job/136442437798\t\nPreview URL\tpass\thttps://github.com/mbelmear/jesters-privilege/actions/runs/44780476877/job/136441635231\t\n";
 
     it("reads each check's name, bucket and link", () => {
-      answer = () => recorded("2026-11-20", SAMPLE);
+      answer = () => recorded("2026-12-12", SAMPLE);
 
       expect(ghGitHub.checks(256)).toEqual([
         {
@@ -90,7 +89,11 @@ describe("the gh GitHub", () => {
           state: "pass",
           link: "https://github.com/mbelmear/jesters-privilege/actions/runs/44780476936/job/136442437798",
         },
-        { name: "Preview URL", state: "skipping", link: "" },
+        {
+          name: "Preview URL",
+          state: "pass",
+          link: "https://github.com/mbelmear/jesters-privilege/actions/runs/44780476877/job/136441635231",
+        },
       ]);
       expect(calls()).toEqual([
         [
@@ -509,6 +512,18 @@ describe("the gh GitHub", () => {
           '--jq=.statuses[] | select(.context == "PR gate") | .updated_at',
         ],
       ]);
+    });
+
+    it("says gh's error when it can't read the status", () => {
+      // Recorded: gh api repos/{owner}/{repo}/commits/no-such-ref/status (gh 2.103.3).
+      answer = () => {
+        throw exited(1, "gh: Ref not found (HTTP 404)\n");
+      };
+
+      // Kept from printing, as it's polled, so the error thrown says it.
+      expect(() => ghGitHub.gateStatusSetAt("no-such-ref")).toThrow(
+        "gh api repos/{owner}/{repo}/commits/no-such-ref/status: gh: Ref not found (HTTP 404)"
+      );
     });
 
     it("is none on a head with no gate status", () => {
