@@ -134,8 +134,8 @@ export const ghGitHub: GitHub = {
         "pr",
         "checks",
         String(pr),
-        "--json=name,bucket,link",
-        "--jq=.[] | [.name, .bucket, .link] | @tsv"
+        "--json=name,bucket,link,description",
+        "--jq=.[] | [.name, .bucket, .link, .description] | @tsv"
       );
     } catch (error) {
       throwIfDropped(error);
@@ -144,14 +144,19 @@ export const ghGitHub: GitHub = {
       rows = printed(error, "stdout");
       if (!rows.trim()) throw quietError(`gh pr checks ${pr}`, error);
     }
-    return tabbed(rows).map(([name = "", bucket = "", link = ""]): Check => {
-      if (!isCheckState(bucket)) {
-        throw new Error(
-          `gh pr checks gave ${name} an unknown state: ${bucket}`
-        );
+    return tabbed(rows).map(
+      ([name = "", bucket = "", link = "", description = ""]): Check => {
+        if (!isCheckState(bucket)) {
+          throw new Error(
+            `gh pr checks gave ${name} an unknown state: ${bucket}`
+          );
+        }
+        // A job's is empty.
+        return description
+          ? { name, state: bucket, link, description }
+          : { name, state: bucket, link };
       }
-      return { name, state: bucket, link };
-    });
+    );
   },
 
   contents(pr): PrContents {
@@ -200,7 +205,7 @@ export const ghGitHub: GitHub = {
         "view",
         String(pr),
         "--json=comments",
-        "--jq=[.comments[] | {body, association: .authorAssociation}]"
+        "--jq=[.comments[] | {body, association: .authorAssociation, createdAt}]"
       );
     } catch (error) {
       throw quietError(`gh pr view ${pr} --json=comments`, error);
@@ -213,6 +218,7 @@ export const ghGitHub: GitHub = {
     return json.map((comment) => ({
       body: field(comment, "body", isString),
       association: field(comment, "association", isAssociation),
+      createdAt: field(comment, "createdAt", isString),
     }));
   },
 
@@ -249,6 +255,16 @@ export const ghGitHub: GitHub = {
     if (!run) return undefined;
     const [state = "", link = ""] = run;
     return { state, link };
+  },
+
+  gateStatusSetAt(head) {
+    // The combined status keeps each context's newest.
+    const setAt = ghQuiet(
+      "api",
+      `repos/{owner}/{repo}/commits/${head}/status`,
+      `--jq=.statuses[] | select(.context == "${GATE_STATUS}") | .updated_at`
+    ).trim();
+    return setAt || undefined;
   },
 
   jobLog(repo, job) {

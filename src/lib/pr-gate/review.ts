@@ -4,7 +4,7 @@
 // merges of main keeps its review, recorded as a comment on that head for the
 // post-merge audit (scripts/audit-merge.sh), which reads the line through
 // scripts/last-reviewed-sha.sh; a test holds the two to the same reading.
-import type { Association } from "./github";
+import type { Association, Comment } from "./github";
 import type { Gate } from "./pr-status";
 import { refusing, type Action } from "./snapshot";
 
@@ -17,6 +17,16 @@ const WRITERS: ReadonlySet<Association> = new Set([
   "MEMBER",
   "COLLABORATOR",
 ]);
+
+/** The comments from accounts with write access, the only ones whose reviews count. */
+const fromWriters = (comments: readonly Comment[]) =>
+  comments.filter(({ association }) => WRITERS.has(association));
+
+/** When the newest comment with a passed review that counts was posted. */
+export const lastReviewedAt = (comments: readonly Comment[]) =>
+  fromWriters(comments).findLast(({ body }) =>
+    body.split("\n").some((line) => PASSED.test(line))
+  )?.createdAt;
 
 /** The commit the newest "Code review: passed at <sha>" line names, in any comment. */
 export function lastReviewed(comments: readonly string[]): string | undefined {
@@ -46,11 +56,7 @@ export function requireReview(
   fetchFailed: FetchFailed = "check what's here"
 ) {
   const comments = github.comments(pr);
-  const reviewed = lastReviewed(
-    comments
-      .filter(({ association }) => WRITERS.has(association))
-      .map(({ body }) => body)
-  );
+  const reviewed = lastReviewed(fromWriters(comments).map(({ body }) => body));
   if (reviewed === head) return;
   if (reviewed) {
     // Unfetched, a merge of newer main looks like commits of the PR's own,

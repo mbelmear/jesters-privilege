@@ -3,7 +3,7 @@
 // to find a missing library without it). Whether main's head fails the same
 // check says whose failure it likely is: if main does too, CI itself is likely
 // broken rather than the PR (#200; #196's runner image failed every PR at once).
-import type { Check, GitHub } from "./github";
+import { GATE_STATUS, type Check, type GitHub } from "./github";
 import { jobLines } from "./job-log";
 
 /** Whether the checks failed: any failed, or was cancelled, which gh alone counts as passing. */
@@ -23,9 +23,16 @@ export function failedCheckReport(
         `${check.name} was cancelled. Rerun it from its run: ${check.link}`
     ),
     ...fails.flatMap((check) => jobErrors(check, github)),
-    ...fails.map((check) => `${check.name}: ${onMain(check.name, github)}`),
+    ...fails.map((check) => `${check.name}: ${whose(check, github)}`),
   ];
 }
+
+// Main is never a PR, so how main ran the gate says nothing; its status's
+// line says why it refused.
+const whose = (check: Check, github: GitHub) =>
+  check.name === GATE_STATUS
+    ? check.description || `it set no reason: ${check.link}`
+    : onMain(check.name, github);
 
 /** The job's log from its first error on. */
 function jobErrors(check: Check, github: GitHub): string[] {

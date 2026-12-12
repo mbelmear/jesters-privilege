@@ -2,9 +2,16 @@
 // then report every check, each browser test that passed only on a retry, the
 // preview built from that head, and whether it merges cleanly with main. A push
 // during the wait stops it. A head without the `PR gate` status fails, since
-// main's ruleset requires it. Read-only.
+// main's ruleset requires it, after waiting for it, and for a newer one when
+// a failed status predates the latest passed review. Read-only.
 import { anyFailed, failedCheckReport } from "./failed-checks";
-import { gateMissingReport, hasGateStatus, waitForGate } from "./gate-status";
+import {
+  gateMissingReport,
+  hasGateStatus,
+  staleGate,
+  staleGateReport,
+  waitForGate,
+} from "./gate-status";
 import type { MergesCleanly } from "./git";
 import type { Check, CheckState, PullRequest } from "./github";
 import { flakyTestReport } from "./flaky-checks";
@@ -107,6 +114,7 @@ export async function waitForHead(
   const passed = gateSet && !anyFailed(checks);
   if (!gateSet) gate.err(gateMissingReport(pr, head, github));
   failedCheckReport(checks, github).forEach(gate.err);
+  staleGateReport(staleGate(pr, head, checks, github)).forEach(gate.err);
   for (const check of [...checks].sort(asGhTable)) {
     out(`${check.name}\t${check.state}`);
   }

@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { BROWSER_JOB } from "@/lib/pr-gate/flaky-checks";
 import { prStatus } from "@/lib/pr-gate/pr-status";
-import { git, previewOf, throwawayPr } from "./throwaway-pr";
+import { git, passedAt, previewOf, throwawayPr } from "./throwaway-pr";
 
 function setup() {
   const t = throwawayPr("pr-status-");
@@ -443,6 +443,108 @@ describe("pr-status", () => {
         expect(t.err.at(-1)).toBe(`Lint workflows: ${said}`);
       }
     );
+  });
+
+  // #327's report compared its failed gate with main, which is never a PR, so
+  // it said nothing of why the gate refused.
+  describe("a failed PR gate", () => {
+    const REFUSAL =
+      "Refusing to merge #7: head is abc, but the last passed review is at no commit.";
+    // Made up: the gate's status, in the form check.ts sets it.
+    const refused = (t: ReturnType<typeof setup>) => {
+      t.github.gateStatus = {
+        name: "PR gate",
+        state: "fail",
+        link: "https://github.com/o/r/actions/runs/5",
+        description: REFUSAL,
+      };
+    };
+
+    it("says the gate's own reason, not how main ran it", async () => {
+      const t = setup();
+      refused(t);
+
+      expect(await t.run()).toBe(1);
+      expect(t.err).toEqual([`PR gate: ${REFUSAL}`]);
+      expect(t.clock.slept).toEqual([]);
+    });
+
+    it("links its run when it gave no reason", async () => {
+      const t = setup();
+      // Made up.
+      t.github.gateStatus = {
+        name: "PR gate",
+        state: "fail",
+        link: "https://github.com/o/r/actions/runs/5",
+      };
+
+      expect(await t.run()).toBe(1);
+      expect(t.err).toEqual([
+        "PR gate: it set no reason: https://github.com/o/r/actions/runs/5",
+      ]);
+    });
+
+    // #327's: the status from when it opened, then the review, whose gate run
+    // set a new status 29 seconds later.
+    const reviewedAfter = (t: ReturnType<typeof setup>) => {
+      refused(t);
+      // Recorded: #327's status and review times (2026-12-12).
+      t.github.gateStatusTime = "2026-12-12T23:01:54Z";
+      t.github.commentBodies.push(passedAt(t.head));
+      t.github.commentTimes[passedAt(t.head)] = "2026-12-12T23:07:57Z";
+    };
+
+    it("waits for the status the latest passed review's run sets", async () => {
+      const t = setup();
+      reviewedAfter(t);
+      t.clock.onSleep = () => {
+        if (t.clock.slept.length === 3) {
+          // Recorded: #327's (2026-12-12).
+          t.github.gateStatus = { name: "PR gate", state: "pass", link: "" };
+          t.github.gateStatusTime = "2026-12-12T23:08:26Z";
+        }
+      };
+
+      expect(await t.run()).toBe(0);
+      expect(t.err).toEqual([]);
+      expect(t.out).toContain("PR gate\tpass");
+      expect(t.clock.slept).toEqual([10, 10, 10]);
+    });
+
+    it("fails after two minutes when no newer status comes", async () => {
+      const t = setup();
+      reviewedAfter(t);
+
+      expect(await t.run()).toBe(1);
+      expect(t.err).toEqual([
+        `PR gate: ${REFUSAL}`,
+        "PR gate's status predates the latest passed review, and none newer came in two minutes; once the gate's run for that review ends, run this again.",
+      ]);
+      expect(t.clock.slept).toEqual(Array(12).fill(10));
+    });
+
+    it("says when it can't read the reviews", async () => {
+      const t = setup();
+      reviewedAfter(t);
+      // Made up.
+      t.github.commentsFail = new Error("HTTP 502");
+
+      expect(await t.run()).toBe(1);
+      expect(t.err).toEqual([
+        `PR gate: ${REFUSAL}`,
+        "Couldn't read whether PR gate's status predates the latest passed review.",
+      ]);
+    });
+
+    it("doesn't wait on a review from an account without write access", async () => {
+      const t = setup();
+      reviewedAfter(t);
+      t.github.associations[passedAt(t.head)] = "NONE";
+
+      expect(await t.run()).toBe(1);
+      expect(t.err).toEqual([`PR gate: ${REFUSAL}`]);
+      expect(t.clock.slept).toEqual([]);
+    });
   });
 
   // #309's gate never started, so its head had no status. GitHub blocked the
