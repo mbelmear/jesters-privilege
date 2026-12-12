@@ -12,15 +12,15 @@ import { poll, WAITS } from "./waits";
 export const hasGateStatus = (checks: readonly Check[]) =>
   checks.some((check) => check.name === GATE_STATUS);
 
-/**
- * How the `PR gate` status among the checks stands against the newest passed
- * review that counts. "stale" when a status that isn't a pass was set before
- * that review was posted: the review's comment started a gate run, whose
- * status is still to come. A pass stands, as a later review can't take it
- * back. Unreadable, with the read's error, when GitHub couldn't say.
- */
+/** How the `PR gate` status stands against the newest passed review that counts. */
 export type GateAge = "current" | "stale" | { unreadable: string };
 
+/**
+ * "stale" when the `PR gate` status among the checks failed before the newest
+ * passed review that counts was posted: the review's comment started a gate
+ * run, whose status is still to come. A pass stands, as a later review can't
+ * take it back. Unreadable, with the read's error, when GitHub couldn't say.
+ */
 export function gateAge(
   pr: number,
   head: string,
@@ -28,7 +28,7 @@ export function gateAge(
   github: GitHub
 ): GateAge {
   const gate = checks.find((check) => check.name === GATE_STATUS);
-  if (!gate || gate.state === "pass") return "current";
+  if (gate?.state !== "fail") return "current";
   let reviewedAt: string | undefined;
   let setAt: string | undefined;
   try {

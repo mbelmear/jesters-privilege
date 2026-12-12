@@ -515,7 +515,7 @@ describe("the gh GitHub", () => {
     });
 
     it("says gh's error when it can't read the status", () => {
-      // Recorded: gh api repos/{owner}/{repo}/commits/no-such-ref/status (gh 2.103.3).
+      // Recorded: gh api repos/{owner}/{repo}/commits/no-such-ref/status (gh 2.103.3, 2026-12-12).
       answer = () => {
         throw exited(1, "gh: Ref not found (HTTP 404)\n");
       };
