@@ -122,8 +122,10 @@ jobs:
       - uses: ./.github/actions/playwright-browsers
         with:
           browsers: chromium webkit
-      - run: npm run test:e2e
-      - if: failure()
+      - id: e2e
+        run: npm run test:e2e
+      # A flaky test leaves the run green, so keep its report then too (#324).
+      - if: failure() || steps.e2e.outputs.flaky == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
@@ -181,8 +183,10 @@ jobs:
       - uses: ./.github/actions/playwright-browsers
         with:
           browsers: chromium webkit
-      - run: npm run test:e2e:empty-feed
-      - if: failure()
+      - id: e2e
+        run: npm run test:e2e:empty-feed
+      # As in e2e: keep a flaky run's report too (#324).
+      - if: failure() || steps.e2e.outputs.flaky == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-empty-feed
