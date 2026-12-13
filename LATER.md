@@ -13,3 +13,5 @@ Good ideas deliberately left out of v1.
 - **Proofread Transcripts.** Review the machine Transcripts of key Episodes.
 - **Newsletter and merch.**
 - **Run CI on ubuntu-26.04.** Every job is pinned to `ubuntu-24.04` (#196). Move once Playwright ships WebKit for Ubuntu 26.04, in a PR whose Playwright jobs pass on it, and key `transcribe.yml`'s `whisper-cli` cache on `ImageOS` too: it keys on `runner.os` alone, as the browsers did.
+- **A flaky-test history.** A script, or an option on `npm run ci-times`, listing each browser test that passed only on a retry across the last N CI runs, with the page it stalled on. Counting #324's flakes meant downloading 40 runs' full logs and searching them by hand. The flaky reporter's `Passed on a retry` warnings are annotations, which the API can serve without the logs.
+- **Build main for a reproduction.** `npm run worktree` makes a ticket branch. Reproducing a flake on main (#322's triage) took a hand-made detached worktree in the scratchpad, with Node 24 found under `~/.nvm`. One line in `docs/testing.md` naming the way, or a `--detach` option, if this keeps coming up.
