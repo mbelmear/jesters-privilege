@@ -42,4 +42,4 @@ of=""
 # than the limit is the whole history.
 none_passed_note=""
 [[ "$passed" == true ]] || ((merges < limit)) || none_passed_note=", and none of the $limit runs read passed"
-echo "Merge audit didn't pass on ${of}the last $merges $noun to main$none_passed_note. It fails a merge with neither a passed review recorded at its head nor the ready-for-human label (docs/testing.md, Merging). Tell the user before merging anything else; gh run list --workflow merge-audit.yml shows which."
+echo "Merge audit didn't pass on ${of}the last $merges $noun to main$none_passed_note. It fails a merge with neither a passed review recorded at its head nor the ready-for-human label (docs/merging.md). Tell the user before merging anything else; gh run list --workflow merge-audit.yml shows which."

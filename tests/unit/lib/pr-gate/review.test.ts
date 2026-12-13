@@ -71,7 +71,7 @@ describe("the review rule", () => {
 
     expect(t.run(head)).toEqual([
       `Refusing to merge #7: head is ${head}, but the last passed review is at ${t.head}.`,
-      `Review it (docs/testing.md, Merging) with ${t.head} as the fixed point, then: npm run review-passed -- 7 ${head}`,
+      `Review it (docs/merging.md) with ${t.head} as the fixed point, then: npm run review-passed -- 7 ${head}`,
     ]);
     expect(t.github.commentBodies).toEqual([passedAt(t.head)]);
   });
@@ -90,7 +90,7 @@ describe("the review rule", () => {
 
     expect(t.run(t.head)).toEqual([
       `Refusing to merge #7: head is ${t.head}, but the last passed review is at no commit.`,
-      `Review it (docs/testing.md, Merging) with origin/main as the fixed point, then: npm run review-passed -- 7 ${t.head}`,
+      `Review it (docs/merging.md) with origin/main as the fixed point, then: npm run review-passed -- 7 ${t.head}`,
     ]);
   });
 

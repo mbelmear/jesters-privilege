@@ -89,7 +89,8 @@ How each test layer works and how to run it locally: [`docs/testing.md`](docs/te
 | [`docs/spec.md`](docs/spec.md)                 | What the site does, page by page, and why                       |
 | [`docs/adr/`](docs/adr/)                       | Architecture decisions that are hard to reverse                 |
 | [`docs/deploy.md`](docs/deploy.md)             | Deploys, the feed check, Transcripts, Submit, rolling back      |
-| [`docs/testing.md`](docs/testing.md)           | Each test layer, CI, and merging                                |
+| [`docs/testing.md`](docs/testing.md)           | Each test layer and CI                                          |
+| [`docs/merging.md`](docs/merging.md)           | Review, the PR gate, and merging a pull request                 |
 | [`CODING_STANDARDS.md`](CODING_STANDARDS.md)   | How code here is written                                        |
 | [`GLOSSARY.md`](GLOSSARY.md)                   | The project's vocabulary                                        |
 | [`AGENTS.md`](AGENTS.md)                       | The working rules coding agents follow                          |

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Check that a commit on main arrived the agreed way (docs/testing.md, Merging):
+# Check that a commit on main arrived the agreed way (docs/merging.md):
 #   - a visual PR, labeled ready-for-human (merged by a Jester; agents merge
 #     with the same GitHub login, so the label is the only signal; mark-ready
 #     adds it only to a reviewed head, but a push after labelling goes

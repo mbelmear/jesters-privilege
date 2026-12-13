@@ -60,7 +60,7 @@ describe("the PR gate check", () => {
     });
     expect(t.err).toEqual([
       `Refusing to merge #7: head is ${t.head}, but the last passed review is at no commit.`,
-      `Review it (docs/testing.md, Merging) with origin/main as the fixed point, then: npm run review-passed -- 7 ${t.head}`,
+      `Review it (docs/merging.md) with origin/main as the fixed point, then: npm run review-passed -- 7 ${t.head}`,
     ]);
   });
 
