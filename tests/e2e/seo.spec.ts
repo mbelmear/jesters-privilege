@@ -4,9 +4,14 @@ import { indexable, pages } from "./built-pages";
 // What search engines and link previews read from the built site, on every
 // page in out/.
 
+// These tests read only what's in a page's HTML, so they wait for the
+// document, not its load event: WebKit in CI sometimes never fires load on a
+// page it has fully drawn, and a test that visits every page timed out (#324).
+const STATIC_HTML = { waitUntil: "domcontentloaded" } as const;
+
 // What a page's head says about it; null for a tag it lacks.
 async function head(page: Page, path: string) {
-  await page.goto(path);
+  await page.goto(path, STATIC_HTML);
   return page.evaluate(() => {
     const attribute = (selector: string, name: string) =>
       document.head.querySelector(selector)?.getAttribute(name) ?? null;
@@ -100,7 +105,7 @@ test("structured data describes the series on the home page and each Episode on 
   page,
 }) => {
   const structuredData = async (path: string) => {
-    await page.goto(path);
+    await page.goto(path, STATIC_HTML);
     const scripts = await page
       .locator('script[type="application/ld+json"]')
       .allTextContents();
@@ -134,7 +139,7 @@ test.describe("Web Analytics", () => {
 
   test("counts nothing on a build that isn't production", async ({ page }) => {
     for (const path of ["/", "/about"]) {
-      await page.goto(path);
+      await page.goto(path, STATIC_HTML);
       await expect(beacon(page), path).toHaveCount(0);
     }
   });
