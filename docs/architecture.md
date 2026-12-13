@@ -61,6 +61,36 @@ flowchart LR
 
 ## From feed to live site
 
+No one presses a button when an Episode comes out. The Jesters publish it on Spreaker, and within about 1¼ hours the site lists it, then its Transcript once Whisper has made it ([ADR 0004](adr/0004-feed-check-started-by-cloudflare-cron.md)). Each arrow below is a step in `src/worker/index.ts` (`scheduled`), `.github/workflows/deploy.yml` (the `feed-check`, `deploy` and `start-transcribe` jobs) or `.github/workflows/transcribe.yml` (its Start Deploy step):
+
+```mermaid
+sequenceDiagram
+  participant Spreaker as Spreaker feed
+  participant Worker as Site Worker
+  participant Deploy as Deploy
+  participant Transcribe as Transcribe
+  participant Branch as transcripts branch
+  participant Site as Live site
+
+  Note over Spreaker: The Jesters publish an Episode
+  Worker->>Deploy: Hourly Cron Trigger starts a run with feed-check on<br/>("Feed check started by the Worker")
+  Deploy->>Spreaker: Feed check reads the feed
+  Deploy->>Site: and the live /build-manifest.json
+  Note over Deploy: The newest Episode isn't live:<br/>rebuild and new-episode
+  Deploy->>Site: Deploy to production ships the Episode
+  Deploy->>Transcribe: Start Transcribe (from-feed-check)
+  Transcribe->>Spreaker: Downloads the Episode's audio
+  Transcribe->>Branch: Pushes the Episode's .vtt
+  Transcribe->>Deploy: Start Deploy (feed-check off)
+  Deploy->>Branch: The build reads the Transcript
+  Deploy->>Site: Deploy to production ships it
+  Note over Site: /build-manifest.json lists the Transcript
+```
+
+The first real one, on 2026-12-04, took 14:00 to 14:25 UTC: the Worker's feed check and deploy (run 47349313375), Transcribe (47349752413), and the Transcript's deploy (47353585019).
+
+GitHub's own schedules are the backstop: Deploy's at 17 past every second hour, Transcribe's at 47 past. GitHub runs them when it can, not as often as their `cron` asks; in late November that was about twice a day ([`deploy.md`](deploy.md), Triggers). A scheduled Deploy checks the feed as the Worker's runs do, and also fails, opening an issue, when the Worker hasn't started a feed check for 3 hours, as when its token has expired (`checkFeedChecksStarted` in `src/lib/feed-check-start.ts`). The run Transcribe starts has the feed check off, so it always deploys and never starts Transcribe again.
+
 A build runs `npm run build`, which is three steps:
 
 1. **`npm run images`** (`scripts/images.ts`) makes every image the content shows in each width `next/image` may ask for, in AVIF and WebP, plus phone crops around each painting's focal point. A static export has no image server, so `next.config.ts` points `next/image` at these files through a custom loader (`src/lib/image-loader.ts`). Unchanged images are skipped.
@@ -77,11 +107,11 @@ Which feed a build reads is the `FEED` environment value (`src/lib/feed-source.t
 
 ### The feed check
 
-`.github/workflows/deploy.yml` runs the feed check (`scripts/feed-check.ts`, logic in `src/lib/feed-check.ts`) every hour, started by the Worker's Cron Trigger ([ADR 0004](adr/0004-feed-check-started-by-cloudflare-cron.md)), and every 2 hours on GitHub's schedule, which is the backstop. It builds the record a fresh build would publish and compares it with the live site's `/build-manifest.json` (`src/lib/build-manifest.ts`): the newest Episode's GUID, which Episodes each app lists, and which Episodes have a Transcript. Only when one differs does it rebuild and deploy, so one new Episode costs one deploy, and a new Episode is live within about 1¼ hours. GitHub runs its schedule far less often than it asks, so the scheduled run also fails when the Worker hasn't started a feed check for 3 hours, as when its token has expired. [`deploy.md`](deploy.md) has every trigger and failure mode.
+The feed check (`scripts/feed-check.ts`, logic in `src/lib/feed-check.ts`) builds the record a fresh build would publish and compares it with the live site's `/build-manifest.json` (`src/lib/build-manifest.ts`): the newest Episode's GUID, which Episodes each app lists, and which Episodes have a Transcript. Only when one differs does it rebuild and deploy, so one new Episode costs one deploy. [`deploy.md`](deploy.md) has every trigger and failure mode.
 
 ### Transcripts
 
-Spreaker makes no Transcripts, so the site makes its own ([ADR 0003](adr/0003-site-makes-its-own-transcripts.md)). Once a feed check deploys a new Episode, Deploy starts `.github/workflows/transcribe.yml`, which finds Episodes in their first week with neither a feed-linked Transcript nor a saved one, transcribes each once with whisper.cpp, and pushes `<episode-guid>.vtt` to the `transcripts` branch. Builds read that branch, and a run that pushed one then starts Deploy itself, so the Transcript is live within minutes; Transcribe's own schedule retries what a failed run missed, and the feed check catches any Transcript a failed deploy left out. Because an Episode with a saved file is never transcribed again, a hand fix to its file sticks. An older Episode with nothing saved fails a scheduled run rather than spend an hour of Whisper on it; a run started by hand remakes it ([`deploy.md`](deploy.md), Transcripts).
+Spreaker makes no Transcripts, so the site makes its own ([ADR 0003](adr/0003-site-makes-its-own-transcripts.md)). Transcribe takes the Episodes in their first week (`NEW_FOR_DAYS` in `src/lib/transcribe.ts`) with neither a feed-linked Transcript nor a saved one, transcribes each once with whisper.cpp, and saves it as `<episode-guid>.vtt` on the `transcripts` branch, which builds read. Transcribe's own schedule retries what a failed run missed, and the feed check catches any Transcript a failed deploy left out. Because an Episode with a saved file is never transcribed again, a hand fix to its file sticks. An older Episode with nothing saved fails a run that the schedule or Deploy started rather than spend an hour of Whisper on it; a run started by hand remakes it ([`deploy.md`](deploy.md), Transcripts).
 
 On the page, the Transcript module (`src/lib/transcript.ts`) groups WebVTT cues into timestamped paragraphs. The full text is always in the HTML for search engines; tapping a timestamp seeks the player.
 
@@ -118,7 +148,40 @@ docs/           Spec, ADRs, deploy, testing, and this guide
 
 **Content.** Every sentence a visitor reads is in `src/content/`, typed by `src/lib/content.ts` and validated when the build loads it (`src/content/index.ts`). Copy still awaiting the Jesters' words is marked `draft: true`: previews show a DRAFT ribbon on pages that use it, and `npm run launch-check` fails while any would go live. A Jester changes a bio, a link, or a Fool's story by editing one content file.
 
-**The player.** The player lives in the root layout, so audio keeps playing across client-side navigation. One player store (`src/lib/player.ts`) owns playback: the current Episode, position, speed, and finished Episodes. Archive rows, Episode pages, the Transcript and the player bar send it commands and render its state. It drives the browser only through thin adapters for the `<audio>` element, the Media Session API (lock-screen controls) and `localStorage` (`src/lib/player-browser.ts`), so it is tested against fakes. Positions are saved per device, which is how a return visit offers to resume.
+**The player.** The player lives in the root layout, so audio keeps playing across client-side navigation. One player store (`src/lib/player.ts`) owns playback: the current Episode, position, speed, and finished Episodes. Archive rows, Episode pages, the Transcript and the player bar send it commands and render its state. It drives the browser only through thin adapters for the `<audio>` element, the Media Session API (lock-screen controls) and `localStorage` (`src/lib/player-browser.ts`), so it is tested against fakes.
+
+The store is in one of four modes (`PlayerState` in `src/lib/player.ts`). Commands come from the site; events come back from the `<audio>` element through its adapter (`onAudio`):
+
+```mermaid
+stateDiagram-v2
+  [*] --> empty
+  empty --> playing: play(episode)
+  empty --> paused: load(episode, at), from a Moment link
+  paused --> playing: resume, toggle or play
+  failed --> playing: resume, toggle or play reloads the audio there
+  playing --> paused: the audio pauses
+  playing --> paused: the audio ends, and the Episode is finished
+  playing --> paused: the browser refuses to play
+  playing --> failed: the audio errors, or can't be played
+  playing --> empty: close
+  paused --> empty: close
+  failed --> empty: close
+
+  state playing {
+    state "buffering: false" as running
+    state "buffering: true" as waiting
+    [*] --> running
+    running --> waiting: the audio waits for the network
+    waiting --> running: the audio plays on
+  }
+
+  note right of empty
+    resumeOffer: the Episode last played on this device,
+    if partly heard, until this visit loads one
+  end note
+```
+
+Playing another Episode from any mode loads it and plays it from the start, or from `at` (`play`). Pausing, an error, a seek and closing save the position on this device, and playing saves it every 5 seconds, so a later visit offers to resume it (`resumeOffer`, from 10 seconds in). An Episode heard to the end joins `finished` with no position saved, and playing it again starts it over. One opened from a Moment link saves nothing until it plays.
 
 **Design system.** Colors, fonts, radii, shadows and motion presets are design tokens in `src/app/globals.css`, redefined once for dark mode; lint rejects literal colors anywhere in `src/`. The theme follows the system setting, with a toggle, and is applied before first paint. Three typefaces (Gloock, Source Serif 4, Barlow Semi Condensed) are self-hosted as split subsets so most pages fetch only the small half (`scripts/fonts.ts`). Motion respects reduced motion. `/styleguide` shows every token and component in light and dark.
 
