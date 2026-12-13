@@ -663,6 +663,7 @@ describe("pr-status", () => {
   // cancelled the first. The second set the status.
   it("passes a gate job a newer gate run cancelled, once the PR gate status passed", async () => {
     const t = setup();
+    // Made up: the link; the job's name and state as #330's run listed them.
     t.github.checkList.push({
       name: "Set the PR gate status",
       state: "cancel",
@@ -682,6 +683,7 @@ describe("pr-status", () => {
       state: "fail",
       link: "https://github.com/o/r/actions/runs/5",
     };
+    // Made up.
     t.github.checkList.push({
       name: "Set the PR gate status",
       state: "cancel",
