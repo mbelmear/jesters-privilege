@@ -61,7 +61,7 @@ flowchart LR
 
 ## From feed to live site
 
-No one presses a button when an Episode comes out. The Jesters publish it on Spreaker, and within about 1¼ hours the site lists it, then its Transcript once Whisper has made it ([ADR 0004](adr/0004-feed-check-started-by-cloudflare-cron.md)). Each arrow below is a step in `src/worker/index.ts` (`scheduled`), `.github/workflows/deploy.yml` (the `feed-check`, `deploy` and `start-transcribe` jobs) or `.github/workflows/transcribe.yml` (its Start Deploy step):
+No one presses a button when an Episode comes out. The Jesters publish it on Spreaker, and within about 1¼ hours the site lists it, then its Transcript once Whisper has made it ([ADR 0004](adr/0004-feed-check-started-by-cloudflare-cron.md)). Each arrow below is a step in the Worker (`scheduled` in `src/worker/index.ts`, on the hourly Cron Trigger in `wrangler.jsonc`'s `triggers`), `.github/workflows/deploy.yml` (the `feed-check`, `deploy` and `start-transcribe` jobs) or `.github/workflows/transcribe.yml` (its Transcribe step, which runs `scripts/transcribe.ts`, then Push to the transcripts branch and Start Deploy):
 
 ```mermaid
 sequenceDiagram
@@ -85,6 +85,7 @@ sequenceDiagram
   Deploy->>Branch: The build reads the Transcript
   Deploy->>Site: Deploy to production ships it
   Note over Site: /build-manifest.json lists the Transcript
+  Note over Deploy,Transcribe: Backstop: GitHub's own schedules, below
 ```
 
 The first real one, on 2026-12-04, took 14:00 to 14:25 UTC: the Worker's feed check and deploy (run 47349313375), Transcribe (47349752413), and the Transcript's deploy (47353585019).
@@ -157,12 +158,11 @@ stateDiagram-v2
   [*] --> empty
   empty --> playing: play(episode)
   empty --> paused: load(episode, at), from a Moment link
-  paused --> playing: resume, toggle or play
+  paused --> playing: resume, toggle or play, or the audio plays
   failed --> playing: resume, toggle or play reloads the audio there
-  playing --> paused: the audio pauses
-  playing --> paused: the audio ends, and the Episode is finished
-  playing --> paused: the browser refuses to play
+  playing --> paused: the audio pauses or ends, or the browser refuses to play
   playing --> failed: the audio errors, or can't be played
+  paused --> failed: the audio errors
   playing --> empty: close
   paused --> empty: close
   failed --> empty: close
@@ -177,11 +177,11 @@ stateDiagram-v2
 
   note right of empty
     resumeOffer: the Episode last played on this device,
-    if partly heard, until this visit loads one
+    if partly heard, until an Episode is loaded
   end note
 ```
 
-Playing another Episode from any mode loads it and plays it from the start, or from `at` (`play`). Pausing, an error, a seek and closing save the position on this device, and playing saves it every 5 seconds, so a later visit offers to resume it (`resumeOffer`, from 10 seconds in). An Episode heard to the end joins `finished` with no position saved, and playing it again starts it over. One opened from a Moment link saves nothing until it plays.
+From any mode, `play` loads another Episode and plays it from the start, or from `at`, and `load` loads one paused. A pause, an error, a seek and `close` save the position on this device, and while playing it is saved each time it moves `SAVE_EVERY_SECONDS` (5), so a return to the site offers to resume it (`resumeOffer`, once it is `RESUME_MIN_SECONDS`, 10, in). An Episode heard to the end joins `finished` with no position saved, and playing it again starts it over. One opened from a Moment link saves nothing until it plays.
 
 **Design system.** Colors, fonts, radii, shadows and motion presets are design tokens in `src/app/globals.css`, redefined once for dark mode; lint rejects literal colors anywhere in `src/`. The theme follows the system setting, with a toggle, and is applied before first paint. Three typefaces (Gloock, Source Serif 4, Barlow Semi Condensed) are self-hosted as split subsets so most pages fetch only the small half (`scripts/fonts.ts`). Motion respects reduced motion. `/styleguide` shows every token and component in light and dark.
 
