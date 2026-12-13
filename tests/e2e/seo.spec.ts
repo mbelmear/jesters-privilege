@@ -6,8 +6,16 @@ import { indexable, pages } from "./built-pages";
 
 // These tests read only what's in a page's HTML, so they wait for the
 // document, not its load event: WebKit in CI sometimes never fires load on a
-// page it has fully drawn, and a test that visits every page timed out (#324).
+// page it has fully drawn, and the two tests that visit every page timed out
+// (#324).
 const STATIC_HTML = { waitUntil: "domcontentloaded" } as const;
+
+// A test that visits every page gets time for each, so it still fits as pages
+// are added. WebKit took up to about 0.25 s a page locally (#324).
+const BASE_MS = 10_000;
+const MS_PER_PAGE = 2_000;
+const timeFor = (paths: readonly string[]) =>
+  test.setTimeout(BASE_MS + paths.length * MS_PER_PAGE);
 
 // What a page's head says about it; null for a tag it lacks.
 async function head(page: Page, path: string) {
@@ -52,6 +60,7 @@ test("the sitemap lists every page search engines may index, and nothing else", 
 test("every indexable page has its own title, description, and canonical address", async ({
   page,
 }) => {
+  timeFor(indexable);
   const heads = [];
   for (const path of indexable)
     heads.push({ path, ...(await head(page, path)) });
@@ -74,6 +83,7 @@ test("every page links its feed and a 1200 × 630 PNG link preview; each Episode
   page,
   request,
 }) => {
+  timeFor(pages);
   const cards = new Map<string, string>();
   for (const path of pages) {
     const { card, feed } = await head(page, path);
@@ -112,6 +122,8 @@ test("structured data describes the series on the home page and each Episode on 
     return scripts.map((text): unknown => JSON.parse(text));
   };
 
+  const episodes = pages.filter((path) => path.startsWith("/episodes/"));
+  timeFor(["/", ...episodes]);
   expect(await structuredData("/")).toEqual([
     expect.objectContaining({
       "@context": "https://schema.org",
@@ -120,7 +132,6 @@ test("structured data describes the series on the home page and each Episode on 
     }),
   ]);
 
-  const episodes = pages.filter((path) => path.startsWith("/episodes/"));
   expect(episodes.length).toBeGreaterThan(0);
   for (const path of episodes) {
     expect(await structuredData(path), path).toEqual([
