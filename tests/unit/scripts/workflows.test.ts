@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { GATE_JOB } from "@/lib/pr-gate/github";
 
 // A job's own `if:` decides whether it runs, but without `!cancelled()` GitHub
 // also skips it when any job before it, however far back, was skipped (#171).
@@ -366,6 +367,18 @@ describe("Nightly's failure report", () => {
     expect([...(report?.needs ?? [])].sort()).toEqual(
       scheduled.map((job) => job.name).sort()
     );
+  });
+});
+
+// pr-status knows the gate's job by the name GitHub lists, to pass one a newer
+// run cancelled (#330), so a rename would fail every such PR again.
+describe("GATE_JOB", () => {
+  it("is the PR gate workflow's job name", () => {
+    const workflow = readFileSync(".github/workflows/pr-gate.yml", "utf8");
+    const name = /^ {2}check:\n(?: {4}#.*\n)* {4}name: (.+)$/m.exec(
+      workflow
+    )?.[1];
+    expect(name).toBe(GATE_JOB);
   });
 });
 

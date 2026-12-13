@@ -82,6 +82,9 @@ export type CommitStatus = {
 /** The status's context, which main's ruleset requires by this name. */
 export const GATE_STATUS = "PR gate";
 
+/** The PR gate workflow's job, which sets GATE_STATUS. */
+export const GATE_JOB = "Set the PR gate status";
+
 /** A run of the PR gate workflow. */
 export type GateRun = {
   /** Its conclusion, such as "success" or "startup_failure", or its status until it has one. */

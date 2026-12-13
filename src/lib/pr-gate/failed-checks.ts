@@ -3,19 +3,32 @@
 // to find a missing library without it). Whether main's head fails the same
 // check says whose failure it likely is: if main does too, CI itself is likely
 // broken rather than the PR (#200; #196's runner image failed every PR at once).
-import { GATE_STATUS, type Check, type GitHub } from "./github";
+import { GATE_JOB, GATE_STATUS, type Check, type GitHub } from "./github";
 import { jobLines } from "./job-log";
 
-/** Whether the checks failed: any failed, or was cancelled, which gh alone counts as passing. */
+/**
+ * Whether the checks failed: any failed, or was cancelled, which gh alone
+ * counts as passing, unless a newer gate run superseded it.
+ */
 export const anyFailed = (checks: readonly Check[]) =>
-  checks.some((check) => check.state === "fail" || check.state === "cancel");
+  checks.some((check) => check.state === "fail" || needsRerun(check, checks));
+
+const needsRerun = (check: Check, checks: readonly Check[]) =>
+  check.state === "cancel" && !superseded(check, checks);
+
+// The gate workflow cancels a run when a newer one starts for the same PR, as
+// a review-passed comment soon after the PR opens does (#330). Once the
+// status passed, a newer run set it, so the cancelled job needs no rerun.
+const superseded = (check: Check, checks: readonly Check[]) =>
+  check.name === GATE_JOB &&
+  checks.some((other) => other.name === GATE_STATUS && other.state === "pass");
 
 /** The report's lines, for stderr. */
 export function failedCheckReport(
   checks: readonly Check[],
   github: GitHub
 ): string[] {
-  const cancelled = checks.filter((check) => check.state === "cancel");
+  const cancelled = checks.filter((check) => needsRerun(check, checks));
   const fails = checks.filter((check) => check.state === "fail");
   return [
     ...cancelled.map(
