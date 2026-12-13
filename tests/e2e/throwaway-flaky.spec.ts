@@ -5,3 +5,7 @@ import { expect, test } from "@playwright/test";
 test("passes only on a retry", () => {
   expect(test.info().retry).toBeGreaterThan(0);
 });
+
+test("passes only on a retry, empty feed @empty-feed", () => {
+  expect(test.info().retry).toBeGreaterThan(0);
+});
