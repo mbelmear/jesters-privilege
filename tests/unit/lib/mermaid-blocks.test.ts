@@ -98,6 +98,14 @@ describe("diagramFailures", () => {
     ).resolves.toEqual([]);
   });
 
+  it("reads a file with Windows line endings", async () => {
+    const text = ["```mermaid", "flowchart LR", "  broken", "```"].join("\r\n");
+
+    await expect(
+      diagramFailures([{ path: "a.md", text }], parse)
+    ).resolves.toEqual(["a.md:1: Parse error: broken"]);
+  });
+
   it("names a diagram whose fence is never closed, which GitHub shows as code", async () => {
     const text = ["# Guide", "```mermaid", "flowchart LR", "  A --> B"].join(
       "\n"
@@ -105,8 +113,6 @@ describe("diagramFailures", () => {
 
     await expect(
       diagramFailures([{ path: "docs/guide.md", text }], parse)
-    ).resolves.toEqual([
-      "docs/guide.md:2: the ```mermaid fence is never closed",
-    ]);
+    ).resolves.toEqual(["docs/guide.md:2: this mermaid fence is never closed"]);
   });
 });

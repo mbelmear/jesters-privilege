@@ -19,9 +19,7 @@ export async function diagramFailures(
   for (const { path, text } of files) {
     for (const { line, source } of mermaidBlocks(text)) {
       if (source === null) {
-        failures.push(
-          `${path}:${line}: the \`\`\`mermaid fence is never closed`
-        );
+        failures.push(`${path}:${line}: this mermaid fence is never closed`);
         continue;
       }
       try {
@@ -41,7 +39,9 @@ type Block = { line: number; source: string | null };
 // A fenced code block as CommonMark has it: three or more backticks or
 // tildes, indented at most three spaces, then an info string whose first
 // word names the language. It closes on a line of the same character, at
-// least as long, with nothing after it. Deeper indents are code, not fences.
+// least as long, with only spaces after it. Deeper indents are code, not
+// fences. Only fences outside lists and blockquotes are found; a diagram
+// inside one goes unchecked.
 const OPENING = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 const CLOSING = /^ {0,3}(`{3,}|~{3,})\s*$/;
 
@@ -51,7 +51,7 @@ function mermaidBlocks(text: string): Block[] {
   const blocks: Block[] = [];
   // body is null for a fence of another language: its lines are only code.
   let open: Fence | null = null;
-  for (const [index, content] of text.split("\n").entries()) {
+  for (const [index, content] of text.split(/\r?\n/).entries()) {
     if (open === null) {
       const [, marker, info] = OPENING.exec(content) ?? [];
       // A backtick fence's info string can't hold a backtick.
