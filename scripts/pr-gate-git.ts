@@ -61,6 +61,7 @@ export function localGit(
       return result.stdout.trim();
     },
     fetch,
+    has,
     isAncestor,
     sinceReview(reviewed, head) {
       const main = "origin/main";

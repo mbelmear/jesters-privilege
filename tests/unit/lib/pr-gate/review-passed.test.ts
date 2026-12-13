@@ -166,16 +166,18 @@ describe("review-passed", () => {
       expect(t.github.commentBodies).toEqual([]);
     });
 
-    // Taken from review-passed.sh on 2026-11-20: git's line, then the refusal.
-    it("refuses a commit git doesn't know, saying git's error", async () => {
+    // #319's handoff carried a SHA written from memory, which no commit has;
+    // "Review the new commits first" sent the reader after commits that
+    // didn't exist.
+    it("refuses a SHA that names no commit, saying where to copy one", async () => {
       const t = setup();
       const unknown = "1".repeat(40);
 
       expect(await t.run("7", unknown)).toBe(1);
       expect(t.err).toEqual([
-        `fatal: Not a valid commit name ${unknown}`,
-        `Refusing: #7's head is ${t.head}, but the review was of ${unknown}. Review the new commits first.`,
+        `Refusing: no commit here is ${unknown}, even after fetching #7's head ${t.head}. Copy the command from npm run review-command -- 7 rather than typing the SHA.`,
       ]);
+      expect(t.github.commentBodies).toEqual([]);
     });
 
     // As review-passed.sh ended on 2026-11-20 (a failed fetch's lines first),

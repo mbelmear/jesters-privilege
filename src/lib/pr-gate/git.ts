@@ -26,6 +26,8 @@ export interface Git {
   mergesCleanly(head: string): MergesCleanly;
   /** Fetches main and `head` from origin; false if that failed. */
   fetch(head: string): boolean;
+  /** Whether a commit of that name is here. */
+  has(commit: string): boolean;
   /** Whether `ancestor` is part of `commit`'s history. */
   isAncestor(ancestor: string, commit: string): boolean;
   /**

@@ -44,6 +44,13 @@ export async function reviewPassed(
     if (!gate.git.fetch(head)) {
       gate.err(`Couldn't fetch main and ${head}; checking what's here.`);
     }
+    if (!gate.git.has(reviewed)) {
+      // #319's handoff carried a SHA written from memory.
+      gate.err(
+        `Refusing: no commit here is ${reviewed}, even after fetching #${pr}'s head ${head}. Copy the command from npm run review-command -- ${pr} rather than typing the SHA.`
+      );
+      return 1;
+    }
     const since = gate.git.sinceReview(reviewed, head);
     if (since === "merge changes files") {
       // Main's change, or the merge's own, needs the lighter review, not a
