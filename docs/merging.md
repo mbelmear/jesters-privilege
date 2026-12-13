@@ -55,6 +55,8 @@ A figure in a PR body (a test count, a suite total, a timing) is copied from its
 
 Before the first review of a change to how the system behaves, add the claims it retires to `tests/unit/retired-claims.test.ts` (CODING_STANDARDS.md, A doc that says how the system behaves). Search the open issues for them too, which no test reads: `gh issue list --state open --search "<phrase> in:body"`. #302's reviews found its stale wording in #301 and #304.
 
+To move or rename a doc section, add a retired claim for the old pointer first, as #319 did when Merging left `docs/testing.md`: its failure lists every pointer to fix, which beat a round of greps. It can't see a pointer that names only the file, as README's "full rules are in `docs/testing.md`" did, so also search the old file's bare name for claims about the moved topic.
+
 ### Before review: first-screen cost
 
 The gate refuses a PR that changes the header, the footer or the root layout unless its body carries `npm run lighthouse:compare` output (CODING_STANDARDS.md, Performance; `src/lib/pr-gate/first-screen-cost.ts`). So run it before review and add its figures to the body: #233 reached review without it. The pre-commit hook says so when a commit touches one of those files (`scripts/first-screen-reminder.sh`; `scripts/first-screen-files.sh` lists them).
@@ -65,8 +67,10 @@ When a review finds nothing serious (no documented standard broken, nothing miss
 
 An agent doesn't run that itself: auto mode refuses it as self-approval (#218, #219), and refused the project allow rule that would have let it through (#226). Instead the agent hands Michael, in its reply, the commands to run next in a terminal outside the session:
 
-1. `npm run review-passed -- <n> <full SHA>`
+1. `npm run review-passed -- <n> <full SHA>`, copied from what `npm run review-command -- <n>` prints in the PR's worktree once the reviewed head is pushed;
 2. then, for a visual PR, `npm run mark-ready -- <n>`.
+
+`review-command` (`src/lib/pr-gate/review-command.ts`) reads the SHA from the checkout and waits for GitHub to show the same head, refusing outside the PR's branch. #319's handoff carried a full SHA written from memory, which named no commit; `review-passed` now refuses one like it, pointing at `review-command`.
 
 Write them bare, with no leading `!`: on #314 the pasted `! npm run review-passed …` arrived as a chat message. A `review-passed` command that arrives in chat is still Michael's to run, so the agent answers with the bare command again.
 

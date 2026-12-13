@@ -166,16 +166,37 @@ describe("review-passed", () => {
       expect(t.github.commentBodies).toEqual([]);
     });
 
-    // Taken from review-passed.sh on 2026-11-20: git's line, then the refusal.
-    it("refuses a commit git doesn't know, saying git's error", async () => {
+    // #319's handoff carried a SHA written from memory, which no commit has;
+    // "Review the new commits first" sent the reader after commits that
+    // didn't exist.
+    it("refuses a SHA that names no commit, saying where to copy one", async () => {
       const t = setup();
       const unknown = "1".repeat(40);
 
       expect(await t.run("7", unknown)).toBe(1);
       expect(t.err).toEqual([
-        `fatal: Not a valid commit name ${unknown}`,
-        `Refusing: #7's head is ${t.head}, but the review was of ${unknown}. Review the new commits first.`,
+        `Refusing: no commit here is ${unknown}, and #7's head is ${t.head}. Copy the command from npm run review-command -- 7 rather than typing the SHA.`,
       ]);
+      expect(t.github.commentBodies).toEqual([]);
+    });
+
+    it("refuses a SHA that names no commit when the fetch failed too", async () => {
+      const t = setup();
+      const unknown = "1".repeat(40);
+      const nowhere = join(t.dir, "nowhere.git");
+      git(t.dir, "remote", "set-url", "origin", nowhere);
+
+      expect(await t.run("7", unknown)).toBe(1);
+      expect(t.err).toEqual([
+        `fatal: '${nowhere}' does not appear to be a git repository`,
+        "fatal: Could not read from remote repository.",
+        "",
+        "Please make sure you have the correct access rights",
+        "and the repository exists.",
+        `Couldn't fetch main and ${t.head}; checking what's here.`,
+        `Refusing: no commit here is ${unknown}, and #7's head is ${t.head}. Copy the command from npm run review-command -- 7 rather than typing the SHA.`,
+      ]);
+      expect(t.github.commentBodies).toEqual([]);
     });
 
     // As review-passed.sh ended on 2026-11-20 (a failed fetch's lines first),
