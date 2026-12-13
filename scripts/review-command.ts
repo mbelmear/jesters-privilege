@@ -24,8 +24,9 @@ reviewCommand(Number(args[0]), {
 }).then(
   (code) => process.exit(code),
   (error: unknown) => {
-    // A failed read of the PR: a quiet read (pr-gate-github.ts) puts the
-    // command and gh's error on one line.
+    // A failed read of the PR: gh has said its own error (pullRequest in
+    // pr-gate-github.ts reads through gh); any other error is said by its
+    // first line.
     sayUnlessGh(error, (line) => console.error(line));
     process.exit(1);
   }

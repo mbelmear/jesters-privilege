@@ -59,5 +59,6 @@ describe("review-command", () => {
 
     await expect(t.run()).rejects.toBe(error);
     expect(t.out).toEqual([]);
+    expect(t.err).toEqual([]);
   });
 });
