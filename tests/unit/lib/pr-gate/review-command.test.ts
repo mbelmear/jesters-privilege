@@ -2,6 +2,7 @@
  * @jest-environment node
  */
 import { reviewCommand } from "@/lib/pr-gate/review-command";
+import { ghFailed } from "../../../gh-failed";
 import { git, throwawayPr } from "./throwaway-pr";
 
 // #319's handoff carried a SHA written from memory; this prints the command
@@ -39,6 +40,24 @@ describe("review-command", () => {
     expect(t.err).toEqual([
       `#7 is at ${t.head.slice(0, 7)} on GitHub, but ticket here is at ${head.slice(0, 7)}; push or pull until they match.`,
     ]);
+    expect(t.out).toEqual([]);
+  });
+
+  // The script says the error (scripts/review-command.ts), as mark-ready's
+  // and review-passed's do.
+  it("leaves a failed read of the PR to the caller", async () => {
+    const t = setup();
+    // Made up: gh exiting 1 on a 502.
+    const error = ghFailed({
+      command: "gh pr view 7",
+      status: 1,
+      stderr: "HTTP 502: Bad Gateway",
+    });
+    jest.spyOn(t.github, "pullRequest").mockImplementation(() => {
+      throw error;
+    });
+
+    await expect(t.run()).rejects.toBe(error);
     expect(t.out).toEqual([]);
   });
 });

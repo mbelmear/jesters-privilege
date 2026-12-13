@@ -175,7 +175,26 @@ describe("review-passed", () => {
 
       expect(await t.run("7", unknown)).toBe(1);
       expect(t.err).toEqual([
-        `Refusing: no commit here is ${unknown}, even after fetching #7's head ${t.head}. Copy the command from npm run review-command -- 7 rather than typing the SHA.`,
+        `Refusing: no commit here is ${unknown}, and #7's head is ${t.head}. Copy the command from npm run review-command -- 7 rather than typing the SHA.`,
+      ]);
+      expect(t.github.commentBodies).toEqual([]);
+    });
+
+    it("refuses a SHA that names no commit when the fetch failed too", async () => {
+      const t = setup();
+      const unknown = "1".repeat(40);
+      const nowhere = join(t.dir, "nowhere.git");
+      git(t.dir, "remote", "set-url", "origin", nowhere);
+
+      expect(await t.run("7", unknown)).toBe(1);
+      expect(t.err).toEqual([
+        `fatal: '${nowhere}' does not appear to be a git repository`,
+        "fatal: Could not read from remote repository.",
+        "",
+        "Please make sure you have the correct access rights",
+        "and the repository exists.",
+        `Couldn't fetch main and ${t.head}; checking what's here.`,
+        `Refusing: no commit here is ${unknown}, and #7's head is ${t.head}. Copy the command from npm run review-command -- 7 rather than typing the SHA.`,
       ]);
       expect(t.github.commentBodies).toEqual([]);
     });

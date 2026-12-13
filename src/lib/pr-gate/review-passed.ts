@@ -47,7 +47,7 @@ export async function reviewPassed(
     if (!gate.git.has(reviewed)) {
       // #319's handoff carried a SHA written from memory.
       gate.err(
-        `Refusing: no commit here is ${reviewed}, even after fetching #${pr}'s head ${head}. Copy the command from npm run review-command -- ${pr} rather than typing the SHA.`
+        `Refusing: no commit here is ${reviewed}, and #${pr}'s head is ${head}. Copy the command from npm run review-command -- ${pr} rather than typing the SHA.`
       );
       return 1;
     }
