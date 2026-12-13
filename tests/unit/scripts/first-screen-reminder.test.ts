@@ -60,7 +60,7 @@ describe("the pre-commit reminder to measure the first screen", () => {
     expect(result.status).toBe(0);
     expect(result.stderr).toBe(
       "This commit changes src/app/layout.tsx, src/components/site-footer.tsx, on the first screen.\n" +
-        "Run `npm run lighthouse:compare` before review and put its figures in the PR body (docs/testing.md, Merging).\n"
+        "Run `npm run lighthouse:compare` before review and put its figures in the PR body (docs/merging.md).\n"
     );
   });
 });

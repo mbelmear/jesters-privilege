@@ -148,7 +148,7 @@ describe("review-passed", () => {
 
       expect(await t.run("7", t.head)).toBe(1);
       expect(t.err).toEqual([
-        `Refusing: #7's head is ${head}, and a merge since ${t.head} changes the PR's files. Review it with ${t.head} as the fixed point (docs/testing.md, Merging: a merge of main that changes the PR's files), then record that review at ${head}.`,
+        `Refusing: #7's head is ${head}, and a merge since ${t.head} changes the PR's files. Review it with ${t.head} as the fixed point (docs/merging.md: a merge of main that changes the PR's files), then record that review at ${head}.`,
       ]);
       expect(t.github.commentBodies).toEqual([]);
     });
@@ -200,7 +200,7 @@ describe("review-passed", () => {
         "fatal: ambiguous argument 'origin/main': unknown revision or path not in the working tree.",
         "Use '--' to separate paths from revisions, like this:",
         "'git <command> [<revision>...] -- [<file>...]'",
-        `Refusing: #7's head is ${head}, and a merge since ${t.head} changes the PR's files. Review it with ${t.head} as the fixed point (docs/testing.md, Merging: a merge of main that changes the PR's files), then record that review at ${head}.`,
+        `Refusing: #7's head is ${head}, and a merge since ${t.head} changes the PR's files. Review it with ${t.head} as the fixed point (docs/merging.md: a merge of main that changes the PR's files), then record that review at ${head}.`,
       ]);
       expect(t.github.commentBodies).toEqual([]);
     });

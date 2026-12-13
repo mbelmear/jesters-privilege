@@ -69,7 +69,7 @@ describe("merge-audit-streak", () => {
     const result = runHook(["failure", "failure", "failure", "success"]);
 
     expect(result.stdout).toBe(
-      "Merge audit didn't pass on the last 3 merges to main. It fails a merge with neither a passed review recorded at its head nor the ready-for-human label (docs/testing.md, Merging). Tell the user before merging anything else; gh run list --workflow merge-audit.yml shows which.\n"
+      "Merge audit didn't pass on the last 3 merges to main. It fails a merge with neither a passed review recorded at its head nor the ready-for-human label (docs/merging.md). Tell the user before merging anything else; gh run list --workflow merge-audit.yml shows which.\n"
     );
     expect(result.status).toBe(0);
   });

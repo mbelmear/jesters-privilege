@@ -49,7 +49,7 @@ export async function reviewPassed(
       // Main's change, or the merge's own, needs the lighter review, not a
       // hand-diff (#114).
       gate.err(
-        `Refusing: #${pr}'s head is ${head}, and a merge since ${reviewed} changes the PR's files. Review it with ${reviewed} as the fixed point (docs/testing.md, Merging: a merge of main that changes the PR's files), then record that review at ${head}.`
+        `Refusing: #${pr}'s head is ${head}, and a merge since ${reviewed} changes the PR's files. Review it with ${reviewed} as the fixed point (docs/merging.md: a merge of main that changes the PR's files), then record that review at ${head}.`
       );
       return 1;
     }

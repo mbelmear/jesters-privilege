@@ -2,7 +2,7 @@
 # List every file the pull request changed at a reviewed commit that it no
 # longer changes at its head: a fix round put the file back as main has it.
 # A follow-up review skips these files, and the Spec review rechecks the ticket
-# without them (docs/testing.md, Merging).
+# without them (docs/merging.md).
 #
 # Like the PR gate's sinceReview (scripts/pr-gate-git.ts), it compares blobs
 # against each commit's merge-base with main, so a merge of main in between

@@ -86,6 +86,6 @@ export function requireReview(
     action,
     pr,
     `head is ${head}, but the last passed review is at ${reviewed ?? "no commit"}.`,
-    `Review it (docs/testing.md, Merging) with ${since} as the fixed point, then: npm run review-passed -- ${pr} ${head}`
+    `Review it (docs/merging.md) with ${since} as the fixed point, then: npm run review-passed -- ${pr} ${head}`
   );
 }

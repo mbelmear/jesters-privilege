@@ -211,10 +211,10 @@ Every change is a ticket on GitHub Issues, built test-first in its own git workt
 - **A preview** (`deploy.yml`): the PR's build, reading the live feed, uploaded as a preview version of the Worker at its own URL and posted on the PR.
 - **The PR gate** (`.github/workflows/pr-gate.yml`): a required status that stays red until the PR's head has a passed review recorded by an account with write access. It runs main's copy of its code, never the PR's, so a PR can't rewrite its own gate.
 
-`main`'s ruleset requires a pull request, squash merges, every CI check and the PR gate, with no bypass. A visual PR also waits for a Jester's approval on the preview. A push to `main` deploys to production and runs a smoke check against the live site (`scripts/smoke-check.sh`). After the merge, the Merge audit workflow checks the review really happened, and Conflict watch flags waiting visual PRs that no longer merge cleanly. How each test layer runs and the full merge procedure: [`testing.md`](testing.md).
+`main`'s ruleset requires a pull request, squash merges, every CI check and the PR gate, with no bypass. A visual PR also waits for a Jester's approval on the preview. A push to `main` deploys to production and runs a smoke check against the live site (`scripts/smoke-check.sh`). After the merge, the Merge audit workflow checks the review really happened, and Conflict watch flags waiting visual PRs that no longer merge cleanly. How each test layer runs: [`testing.md`](testing.md); the full merge procedure: [`merging.md`](merging.md).
 
 When a feed check, a production deploy, Deploy's Start Transcribe, or Nightly fails, a workflow opens an issue naming the failure, or comments on the one still open (`deploy-report.yml`, `nightly.yml`). The next passing feed check closes its own issue; the others are closed by hand, a failed deploy's or Nightly's once a run passes again and Start Transcribe's once Transcribe has run.
 
 ## Where to read next
 
-The README's [Documentation](../README.md#documentation) table maps every doc; [`testing.md`](testing.md) has the full CI and merge procedure this guide summarizes.
+The README's [Documentation](../README.md#documentation) table maps every doc; [`testing.md`](testing.md) has the full CI procedure this guide summarizes, and [`merging.md`](merging.md) the merge procedure.
