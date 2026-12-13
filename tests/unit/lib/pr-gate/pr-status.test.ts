@@ -658,6 +658,42 @@ describe("pr-status", () => {
     expect(t.out).toContain("Build\tcancel");
   });
 
+  // #330: opening the PR started a gate run, the review-passed comment 27
+  // seconds later started another, and the workflow's concurrency group
+  // cancelled the first. The second set the status.
+  it("passes a gate job a newer gate run cancelled, once the PR gate status passed", async () => {
+    const t = setup();
+    t.github.checkList.push({
+      name: "Set the PR gate status",
+      state: "cancel",
+      link: "https://github.com/o/r/actions/runs/4/job/44",
+    });
+
+    expect(await t.run()).toBe(0);
+    expect(t.err).toEqual([]);
+    expect(t.out).toContain("Set the PR gate status\tcancel");
+  });
+
+  it("still names a cancelled gate job when the PR gate status failed", async () => {
+    const t = setup();
+    // Made up.
+    t.github.gateStatus = {
+      name: "PR gate",
+      state: "fail",
+      link: "https://github.com/o/r/actions/runs/5",
+    };
+    t.github.checkList.push({
+      name: "Set the PR gate status",
+      state: "cancel",
+      link: "https://github.com/o/r/actions/runs/4/job/44",
+    });
+
+    expect(await t.run()).toBe(1);
+    expect(t.err).toContain(
+      "Set the PR gate status was cancelled. Rerun it from its run: https://github.com/o/r/actions/runs/4/job/44"
+    );
+  });
+
   it("prints the checks failed first, then by state and name, as gh's table sorts them", async () => {
     const t = setup();
     // Made up: the checks, and main's run of the failed one.
