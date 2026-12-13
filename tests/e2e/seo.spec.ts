@@ -10,11 +10,12 @@ import { indexable, pages } from "./built-pages";
 // (#324).
 const STATIC_HTML = { waitUntil: "domcontentloaded" } as const;
 
-// A test that visits every page gets time for each, so it still fits as pages
-// are added. WebKit took up to about 0.25 s a page locally (#324).
+// A test that visits the pages found in out/ gets time for each, so it still
+// fits as pages are added. Locally WebKit averaged at most about 0.25 s a page
+// in any of these tests (#324).
 const BASE_MS = 10_000;
 const MS_PER_PAGE = 2_000;
-const timeFor = (paths: readonly string[]) =>
+const allowTimeFor = (paths: readonly string[]) =>
   test.setTimeout(BASE_MS + paths.length * MS_PER_PAGE);
 
 // What a page's head says about it; null for a tag it lacks.
@@ -60,7 +61,7 @@ test("the sitemap lists every page search engines may index, and nothing else", 
 test("every indexable page has its own title, description, and canonical address", async ({
   page,
 }) => {
-  timeFor(indexable);
+  allowTimeFor(indexable);
   const heads = [];
   for (const path of indexable)
     heads.push({ path, ...(await head(page, path)) });
@@ -83,7 +84,7 @@ test("every page links its feed and a 1200 × 630 PNG link preview; each Episode
   page,
   request,
 }) => {
-  timeFor(pages);
+  allowTimeFor(pages);
   const cards = new Map<string, string>();
   for (const path of pages) {
     const { card, feed } = await head(page, path);
@@ -123,7 +124,7 @@ test("structured data describes the series on the home page and each Episode on 
   };
 
   const episodes = pages.filter((path) => path.startsWith("/episodes/"));
-  timeFor(["/", ...episodes]);
+  allowTimeFor(["/", ...episodes]);
   expect(await structuredData("/")).toEqual([
     expect.objectContaining({
       "@context": "https://schema.org",
