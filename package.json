@@ -82,7 +82,7 @@
     "@testing-library/user-event": "^14.6.8",
     "@types/jest": "^30.0.0",
     "@types/jest-axe": "^3.5.9",
-    "@types/jsdom": "^30.0.0",
+    "@types/jsdom": "^21.1.7",
     "@types/node": "^24.19.2",
     "@types/pngjs": "^6.0.5",
     "@types/react": "^19",

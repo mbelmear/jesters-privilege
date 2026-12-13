@@ -38,19 +38,45 @@ export async function diagramFailures(
 // A diagram's source is null when its fence is never closed.
 type Block = { line: number; source: string | null };
 
+// A fenced code block as CommonMark has it: three or more backticks or
+// tildes, indented at most three spaces, then an info string whose first
+// word names the language. It closes on a line of the same character, at
+// least as long, with nothing after it. Deeper indents are code, not fences.
+const OPENING = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+const CLOSING = /^ {0,3}(`{3,}|~{3,})\s*$/;
+
+type Fence = { marker: string; line: number; body: string[] | null };
+
 function mermaidBlocks(text: string): Block[] {
   const blocks: Block[] = [];
-  let open: { line: number; body: string[] } | null = null;
+  // body is null for a fence of another language: its lines are only code.
+  let open: Fence | null = null;
   for (const [index, content] of text.split("\n").entries()) {
     if (open === null) {
-      if (content.trim() === "```mermaid") open = { line: index + 1, body: [] };
-    } else if (content.trim() === "```") {
-      blocks.push({ line: open.line, source: open.body.join("\n") });
+      const [, marker, info] = OPENING.exec(content) ?? [];
+      // A backtick fence's info string can't hold a backtick.
+      if (!marker || (marker.startsWith("`") && info?.includes("`"))) continue;
+      const language = info?.trim().split(/\s+/)[0];
+      open = {
+        marker,
+        line: index + 1,
+        body: language === "mermaid" ? [] : null,
+      };
+      continue;
+    }
+    const [, closing] = CLOSING.exec(content) ?? [];
+    if (
+      closing &&
+      closing[0] === open.marker[0] &&
+      closing.length >= open.marker.length
+    ) {
+      if (open.body)
+        blocks.push({ line: open.line, source: open.body.join("\n") });
       open = null;
     } else {
-      open.body.push(content);
+      open.body?.push(content);
     }
   }
-  if (open !== null) blocks.push({ line: open.line, source: null });
+  if (open?.body) blocks.push({ line: open.line, source: null });
   return blocks;
 }

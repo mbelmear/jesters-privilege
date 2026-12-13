@@ -57,6 +57,47 @@ describe("diagramFailures", () => {
     ]);
   });
 
+  it("finds every fence GitHub draws as Mermaid", async () => {
+    const fenced = (open: string, close: string) => [
+      open,
+      "flowchart LR",
+      "  broken",
+      close,
+    ];
+    const text = [
+      ...fenced("~~~mermaid", "~~~"),
+      ...fenced("``` mermaid", "```"),
+      ...fenced("```mermaid title", "```"),
+      ...fenced("````mermaid", "````"),
+      ...fenced("  ```mermaid", "  ```"),
+      ...fenced("```mermaid", "`````"),
+    ].join("\n");
+
+    await expect(
+      diagramFailures([{ path: "a.md", text }], parse)
+    ).resolves.toEqual(
+      [1, 5, 9, 13, 17, 21].map((line) => `a.md:${line}: Parse error: broken`)
+    );
+  });
+
+  it("leaves a Mermaid fence quoted inside a longer fence, or indented as code, alone", async () => {
+    const text = [
+      "````md",
+      "```mermaid",
+      "  broken",
+      "```",
+      "````",
+      "",
+      "    ```mermaid",
+      "      broken",
+      "    ```",
+    ].join("\n");
+
+    await expect(
+      diagramFailures([{ path: "a.md", text }], parse)
+    ).resolves.toEqual([]);
+  });
+
   it("names a diagram whose fence is never closed, which GitHub shows as code", async () => {
     const text = ["# Guide", "```mermaid", "flowchart LR", "  A --> B"].join(
       "\n"

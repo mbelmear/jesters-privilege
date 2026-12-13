@@ -5,14 +5,14 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { repoRoot } from "../../paths";
+import { repoRoot, scriptsDir } from "../../paths";
 
 // GitHub draws a Markdown file's Mermaid diagrams only once it is pushed, so
 // this runs real Mermaid on each one first (src/lib/mermaid-blocks.ts).
 function diagrams(...paths: string[]) {
   return spawnSync(
     join(repoRoot, "node_modules/.bin/tsx"),
-    ["scripts/diagrams.ts", ...paths],
+    [join(scriptsDir, "diagrams.ts"), ...paths],
     { cwd: repoRoot, encoding: "utf8" }
   );
 }
