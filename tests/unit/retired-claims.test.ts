@@ -32,7 +32,7 @@ const RETIRED: [RegExp, string][] = [
     "Codex runs the same hooks, from .codex/hooks.json (#308)",
   ],
   [
-    /\btesting\.md`?,? \(?Merging\b/,
+    /\btesting\.md(?:`?,? \(?Merging\b|#merging\b)/,
     "merging has its own file, docs/merging.md (#319)",
   ],
 ];
@@ -77,6 +77,7 @@ describe("retired claims", () => {
     "Review it (docs/testing.md, Merging) with origin/main as the fixed point",
     "Merge with GitHub's merge button once it and CI are green (`docs/testing.md`, Merging).",
     "See scripts/audit-merge.sh and docs/testing.md (Merging).",
+    "the merge rules ([docs/testing.md](docs/testing.md#merging))",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });

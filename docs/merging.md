@@ -70,7 +70,7 @@ An agent doesn't run that itself: auto mode refuses it as self-approval (#218, #
 
 Write them bare, with no leading `!`: on #314 the pasted `! npm run review-passed …` arrived as a chat message. A `review-passed` command that arrives in chat is still Michael's to run, so the agent answers with the bare command again.
 
-`review-passed` (`scripts/review-passed.ts`, its logic in `src/lib/pr-gate/review-passed.ts`) accepts a reviewed commit that only clean merges of main follow, as when the pre-push hook makes a branch merge main before its first push (#193).
+`review-passed` (`scripts/review-passed.ts`, its logic in `src/lib/pr-gate/review-passed.ts`) accepts a reviewed commit that only clean merges of main follow, merges that leave the PR's changes as they were, as when the pre-push hook makes a branch merge main before its first push (#193).
 
 ## What the gate refuses
 
@@ -78,7 +78,7 @@ The `PR gate` status (below) and `mark-ready` refuse:
 
 - **A head without a passed review.** They count the comment only from an account with write access (author association `OWNER`, `MEMBER` or `COLLABORATOR`), since anyone can comment on a public repo whenever its interaction limit lapses (until 2027-05-23 only collaborators can, #282).
 - **A PR that would close an issue its title doesn't name and its body's first line doesn't close** ("Closes #181, closes #200."). GitHub closes any issue that follows "fix", "close" or "resolve" anywhere in the body or in a commit message, which the squash merge carries. #211's "Fix #209 before #145." closed #209, and #213's commit quoting it closed #209 again (`src/lib/pr-gate/closing-issues.ts`).
-- **A first-screen change without its cost**: a PR that changes the header, the footer or the root layout and whose body doesn't carry `npm run lighthouse:compare` output (Before review: first-screen cost, above).
+- **A first-screen change without its cost** (Before review: first-screen cost, above).
 
 ## The PR gate status
 
