@@ -71,8 +71,9 @@ const inputClasses = cn(
 );
 
 /**
- * The Speak Freely form: a listener's Submission, checked with the endpoint's own
- * rules before it goes, then a confirmation or an explanation of what failed.
+ * The Speak Freely form: a listener's Submission, checked with the endpoint's
+ * own rules before it goes, then a confirmation or an explanation of what
+ * failed.
  */
 export function SubmitForm({ copy, siteKey }: Props) {
   const [fields, setFields] = useState<Fields>(EMPTY);

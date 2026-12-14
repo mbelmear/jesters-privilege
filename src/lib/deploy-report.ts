@@ -1,5 +1,5 @@
-// What a failed production deploy, feed check or Start Transcribe tells the tracker
-// (scripts/report-deploy.ts). It names a failed smoke check or a step's
+// What a failed production deploy, feed check or Start Transcribe tells the
+// tracker (scripts/report-deploy.ts). It names a failed smoke check or a step's
 // `::error::`. Other steps, such as the build, fail with only an exit code, so
 // the report sends the reader to the run.
 import { TERMINAL_COLOR } from "./terminal-color";

@@ -14,7 +14,8 @@ const script = join(scriptsDir, "report-nightly.ts");
 describe("report-nightly --dry-run --failed-job", () => {
   let bin: string;
   beforeEach(() => {
-    // A gh that fails, so the preview is shown to need no run, token or network.
+    // A gh that fails, so the preview is shown to need no run, token or
+    // network.
     bin = mkdtempSync(join(tmpdir(), "report-nightly-"));
     writeFileSync(join(bin, "gh"), "#!/bin/sh\necho gh called >&2\nexit 1\n");
     chmodSync(join(bin, "gh"), 0o755);

@@ -7,7 +7,8 @@ import { firstScreenFiles } from "../../../../scripts/pr-gate-first-screen";
 import { scriptsDir } from "../../../paths";
 import { refusalLines } from "./refusal-lines";
 
-// The real list, scripts/first-screen-files.sh, which the pre-commit reminder reads too.
+// The real list, scripts/first-screen-files.sh, which the pre-commit reminder
+// reads too.
 const firstScreen = firstScreenFiles(join(scriptsDir, "first-screen-files.sh"));
 
 // The refusal's lines, or [] when it passes.

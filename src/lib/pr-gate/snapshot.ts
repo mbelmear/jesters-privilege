@@ -26,7 +26,10 @@ export const refusing = (
   ...next: string[]
 ) => new Refusal([`Refusing to ${action} #${pr}: ${why}`, ...next].join("\n"));
 
-/** A command's exit code for a refusal, having said it line by line; anything else is rethrown. */
+/**
+ * A command's exit code for a refusal, having said it line by line; anything
+ * else is rethrown.
+ */
 export function refusalExit(error: unknown, err: (line: string) => void) {
   if (!(error instanceof Refusal)) throw error;
   error.message.split("\n").forEach(err);
@@ -60,7 +63,10 @@ export async function pushedHead(
   return shown;
 }
 
-/** Refuses once the PR's head is no longer `head`. Throws the read's own error if it can't tell. */
+/**
+ * Refuses once the PR's head is no longer `head`. Throws the read's own error
+ * if it can't tell.
+ */
 function refuseMoved(pr: number, head: string, github: GitHub) {
   const now = github.head(pr);
   if (now === head) return;

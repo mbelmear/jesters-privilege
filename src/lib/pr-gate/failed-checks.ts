@@ -2,7 +2,8 @@
 // job's link says only that it failed; its log says why (#193 took five calls
 // to find a missing library without it). Whether main's head fails the same
 // check says whose failure it likely is: if main does too, CI itself is likely
-// broken rather than the PR (#200; #196's runner image failed every PR at once).
+// broken rather than the PR (#200; #196's runner image failed every PR at
+// once).
 import { GATE_JOB, GATE_STATUS, type Check, type GitHub } from "./github";
 import { jobLines } from "./job-log";
 

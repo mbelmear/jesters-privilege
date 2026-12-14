@@ -98,7 +98,10 @@ function auditedPaths(audit: string): Map<string, string[]> {
   return paths;
 }
 
-/** The head's copies of the `updated` packages that `npm audit` finds vulnerable. */
+/**
+ * The head's copies of the `updated` packages that `npm audit` finds
+ * vulnerable.
+ */
 export function vulnerableCopies(
   updated: string[],
   head: string,

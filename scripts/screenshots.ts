@@ -19,10 +19,10 @@
 //   npm run screenshots -- /episodes/2 --click "Play Episode 2" --click "Show player controls"
 //   npm run screenshots -- /episodes/1 --click "Play Episode 1" --drop-audio
 // Since that silence never fails, only --drop-audio reaches the player's
-// failure.
-// The static server has no Worker: --submit answers POST /api/submit as it
-// would and waits for Turnstile's test key to pass before the steps
-// (tests/e2e/speak-freely.ts). Without it a send can't succeed or fail on purpose.
+// failure. The static server has no Worker: --submit answers POST /api/submit
+// as it would and waits for Turnstile's test key to pass before the steps
+// (tests/e2e/speak-freely.ts). Without it a send can't succeed or fail on
+// purpose.
 //   npm run screenshots -- /speak-freely --submit '200={"ok":true}' --fill "Message=Why skinny jeans?" --click "You can mention this on the show." --click Send
 //   npm run screenshots -- /speak-freely --submit '502={"ok":false,"error":"delivery"}' --fill …
 // --grant clipboard lets Share copy the link; without it the copy fails.

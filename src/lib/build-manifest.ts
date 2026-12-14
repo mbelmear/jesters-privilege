@@ -1,9 +1,9 @@
 // The build manifest is published at BUILD_MANIFEST_PATH on every deploy. The
 // feed check (ADR 0004) reads it from the live site and rebuilds when the
 // feed's newest Episode differs from the one recorded here (ADR 0001), or when
-// an Episode has gained a Transcript or an Episode Listen link since (ADR 0003).
-// Both sides build their record with `buildRecord`, so the check compares
-// exactly what a fresh build would publish.
+// an Episode has gained a Transcript or an Episode Listen link since (ADR
+// 0003). Both sides build their record with `buildRecord`, so the check
+// compares exactly what a fresh build would publish.
 import type { FeedSnapshot } from "./episode-feed";
 import {
   APP_NAMES,

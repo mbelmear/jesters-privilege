@@ -210,7 +210,8 @@ describe("the gh GitHub", () => {
       );
     };
 
-    // Kept from printing, as the comments are polled, so the error thrown says it.
+    // Kept from printing, as the comments are polled, so the error thrown says
+    // it.
     expect(() => ghGitHub.comments(99999)).toThrow(
       "gh pr view 99999 --json=comments: GraphQL: Could not resolve to a PullRequest with the number of 99999. (repository.pullRequest)"
     );
@@ -283,7 +284,8 @@ describe("the gh GitHub", () => {
     );
   });
 
-  // Its output, the status as JSON, is kept from the run's log; its errors print.
+  // Its output, the status as JSON, is kept from the run's log; its errors
+  // print.
   it("sets the PR gate status on a commit", () => {
     ghGitHub.setStatus("fba0575902521d377b4b061cf1af908a600002ae", {
       state: "failure",
@@ -543,7 +545,8 @@ describe("the gh GitHub", () => {
     });
 
     it("says gh's error when it can't read the status", () => {
-      // Recorded: gh api repos/{owner}/{repo}/commits/no-such-ref/status (gh 2.103.3, 2026-12-12).
+      // Recorded: gh api repos/{owner}/{repo}/commits/no-such-ref/status (gh
+      // 2.103.3, 2026-12-12).
       answer = () => {
         throw exited(1, "gh: Ref not found (HTTP 404)\n");
       };

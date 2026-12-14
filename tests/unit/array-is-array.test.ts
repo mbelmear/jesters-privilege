@@ -2,11 +2,12 @@
  * @jest-environment node
  */
 
-// Array.isArray narrows unknown to unknown[], not any[] (src/array-is-array.d.ts):
-// an any[] lets each element reach typed code unchecked, which no-unsafe-*
-// lint misses when it flows into an unknown parameter (#262's comments read).
-// tsc is this test's runner: the @ts-expect-error below fails typecheck if an
-// element ever comes out as any again.
+// Array.isArray narrows unknown to unknown[], not any[]
+// (src/array-is-array.d.ts): an any[] lets each element reach typed code
+// unchecked, which no-unsafe-* lint misses when it flows into an unknown
+// parameter (#262's comments read). tsc is this test's runner: the
+// `@ts-expect-error` below fails typecheck if an element ever comes out as
+// any again.
 describe("Array.isArray", () => {
   it("gives unknown elements, which need narrowing before use", () => {
     const value: unknown = ["Celebrity Pastors"];

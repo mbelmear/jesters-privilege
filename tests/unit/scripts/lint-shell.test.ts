@@ -25,7 +25,8 @@ describe("lint-shell", () => {
   };
 
   // #226's restored-to-main.sh shipped this shape: a mistyped head made git
-  // fail inside <(...), which set -e can't see, and every file read as restored.
+  // fail inside <(...), which set -e can't see, and every file read as
+  // restored.
   it("refuses a command whose failure would read as an answer", () => {
     const result = lint(
       'comm -23 <(git diff --name-only "$1") <(git diff --name-only "$2")\n'

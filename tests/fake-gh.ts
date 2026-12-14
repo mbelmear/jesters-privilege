@@ -31,7 +31,10 @@ export type GhAnswer = {
 export const recorded = (on: Day, command: string, stdout: string) =>
   ({ stdout, source: `recorded ${on}`, command }) as GhAnswer;
 
-/** Made up in the shape gh, or the code's own --jq, gives: it only feeds the code's logic. */
+/**
+ * Made up in the shape gh, or the code's own --jq, gives: it only feeds the
+ * code's logic.
+ */
 export const madeUp = (stdout: string) =>
   ({ stdout, source: "made up" }) as GhAnswer;
 

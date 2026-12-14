@@ -17,7 +17,10 @@ const CLOSES =
 const closes = (text: string) =>
   [...text.matchAll(CLOSES)].map((match) => Number(match[1]));
 
-/** The issues merging would close that neither the title names nor the body's first line closes, in order. */
+/**
+ * The issues merging would close that neither the title names nor the body's
+ * first line closes, in order.
+ */
 export function unnamedClosures({
   title,
   body,

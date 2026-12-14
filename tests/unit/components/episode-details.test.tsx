@@ -7,7 +7,8 @@ import type { EpisodeListenLink } from "@/lib/episode-listen-links";
 import type { Transcript } from "@/lib/transcript";
 import { EpisodeDetails } from "@/components/episode-details";
 
-// The fixture's Episodes, read through the feed's snapshot (tests/fixture-feed.ts).
+// The fixture's Episodes, read through the feed's snapshot
+// (tests/fixture-feed.ts).
 let episodes: Episode[];
 beforeAll(async () => {
   episodes = await getEpisodes();

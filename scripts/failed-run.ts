@@ -15,7 +15,10 @@ export const gh = (...args: string[]) => execFileSync("gh", args, GH);
 export const ghQuiet = (...args: string[]) =>
   execFileSync("gh", args, { ...GH, stdio: ["ignore", "pipe", "pipe"] });
 
-/** As gh, but printing what gh prints to the terminal: the URL of what it changed. */
+/**
+ * As gh, but printing what gh prints to the terminal: the URL of what it
+ * changed.
+ */
 export const ghLoud = (...args: string[]) => {
   execFileSync("gh", args, { ...GH, stdio: ["ignore", "inherit", "inherit"] });
 };

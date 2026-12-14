@@ -401,7 +401,8 @@ describe("pr-status", () => {
     it("says when its log has no error line, or can't be read", async () => {
       const t = setup();
       failing(t);
-      // Made up: the check, job 42's log and main's run. Job 43's can't be read.
+      // Made up: the check, job 42's log and main's run. Job 43's can't be
+      // read.
       t.github.checkList.push({
         name: "Unit tests",
         state: "fail",
@@ -571,7 +572,8 @@ describe("pr-status", () => {
     it("fails after two minutes, linking the run that never started", async () => {
       const t = setup();
       t.github.gateStatus = undefined;
-      // Made up, in the shape of #309's (pr-gate-github.test.ts has it recorded).
+      // Made up, in the shape of #309's (pr-gate-github.test.ts has it
+      // recorded).
       t.github.newestGateRun = { state: "startup_failure", link: RUN };
 
       expect(await t.run()).toBe(1);
@@ -711,7 +713,8 @@ describe("pr-status", () => {
     t.github.main["Unit tests"] = "success";
 
     expect(await t.run()).toBe(1);
-    // By byte, as gh compares: capitals before lower case, so "actionlint" last.
+    // By byte, as gh compares: capitals before lower case, so "actionlint"
+    // last.
     expect(t.out.slice(1, 9)).toEqual([
       "Unit tests\tfail",
       "Build\tpass",

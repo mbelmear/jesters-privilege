@@ -21,7 +21,9 @@ export function transitionFor({ duration, ease }: MotionPreset): {
   return { duration, ease: [x1, y1, x2, y2] };
 }
 
-/** A `:root` rule giving each preset to CSS as `--motion-<name>-ease/-duration`. */
+/**
+ * A `:root` rule giving each preset to CSS as `--motion-<name>-ease/-duration`.
+ */
 export function motionCss(presets: Record<string, MotionPreset>): string {
   const declarations = Object.entries(presets).map(
     ([name, { duration, ease }]) =>

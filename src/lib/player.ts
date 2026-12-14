@@ -143,7 +143,10 @@ export const PLAYER_STORAGE_KEY = "player";
 export type Player = {
   getState: () => PlayerState;
   subscribe: (listener: () => void) => () => void;
-  /** Plays an Episode, from `at` seconds if given. The loaded Episode carries on where it is. */
+  /**
+   * Plays an Episode, from `at` seconds if given. The loaded Episode carries on
+   * where it is.
+   */
   play: (episode: PlayableEpisode, options?: { at?: number }) => Promise<void>;
   /**
    * Loads an Episode paused at `at` seconds, as a Moment link opens it: a
@@ -523,7 +526,9 @@ function read(storage: DeviceStorage | null): Saved {
   }
 }
 
-/** Narrows what storage held to a listening history, or null if it isn't one. */
+/**
+ * Narrows what storage held to a listening history, or null if it isn't one.
+ */
 function parseSaved(value: unknown): Saved | null {
   if (typeof value !== "object" || value === null) return null;
   const positions = "positions" in value ? value.positions : undefined;

@@ -25,7 +25,10 @@ afterEach(() => {
 /** Made up, in the form of the comment `npm run review-passed` posts. */
 export const passedAt = (sha: string) => `Code review: passed at ${sha}`;
 
-/** Made up, in the form of the deploy workflow's comment, naming the commit its preview is built from. */
+/**
+ * Made up, in the form of the deploy workflow's comment, naming the commit its
+ * preview is built from.
+ */
 export const previewOf = (sha: string) =>
   `<!-- deploy-preview -->\n**Preview:** https://pr-7.example.workers.dev\n\nBuilt from ${sha}.`;
 

@@ -38,7 +38,8 @@ function answer(args: readonly string[]): GhAnswer {
     const found = PULLS[pulls[1] ?? ""];
     if (found) return found;
   }
-  // Made up, in the shape --jq=.object.sha gives: the commit a tag object names.
+  // Made up, in the shape --jq=.object.sha gives: the commit a tag object
+  // names.
   if (/git\/tags\/[0-9a-f]+ /.test(call)) return madeUp(`${EARLIER}\n`);
   if (call.startsWith("release create")) {
     if (created) throw created;

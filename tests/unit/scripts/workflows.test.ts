@@ -141,8 +141,8 @@ describe("reading a workflow", () => {
 });
 
 // A secret or the GitHub token in a workflow's or a job's `env` reaches every
-// step under it, `npm ci` install scripts included (#8), and zizmor doesn't flag
-// it, so this does. See CODING_STANDARDS.md, Secrets.
+// step under it, `npm ci` install scripts included (#8), and zizmor doesn't
+// flag it, so this does. See CODING_STANDARDS.md, Secrets.
 function secretsAboveSteps(text: string): string[] {
   const found: string[] = [];
   let envIndent = -1;
@@ -252,8 +252,9 @@ describe("a workflow's runners", () => {
   });
 
   // A job left to GitHub's default runs up to 6 hours. From 4 to 7 November a
-  // slow apt mirror held Playwright's system-package install 35-60 minutes (#158); once the
-  // repo is private (#145), every one of those minutes is billed.
+  // slow apt mirror held Playwright's system-package install 35-60 minutes
+  // (#158); once the repo is private (#145), every one of those minutes is
+  // billed.
   it.each(readdirSync(".github/workflows"))(
     "%s gives each job a time limit",
     (file) => {
@@ -268,7 +269,8 @@ describe("a workflow's runners", () => {
 });
 
 describe("the names scripts read", () => {
-  // The PR gate reads this one (src/lib/pr-gate/snapshot.ts); a rename brings back its wait for a preview.
+  // The PR gate reads this one (src/lib/pr-gate/snapshot.ts); a rename brings
+  // back its wait for a preview.
   it("keeps the preview job's name", () => {
     expect(readFileSync(".github/workflows/deploy.yml", "utf8")).toContain(
       "name: Preview URL\n"

@@ -1,7 +1,8 @@
 // A browser test that passes using most of its time fails on the next slow
-// runner: in #199's Nightly, the hover sweep timed out on one run and passed
-// at 28.3-29.5 s of its 30 s on the other three.
-// tests/e2e/near-timeout-reporter.ts names each one, so it's seen while it passes.
+// runner: in #199's Nightly, the hover sweep timed out on one run and passed at
+// 28.3-29.5 s of its 30 s on the other three.
+// tests/e2e/near-timeout-reporter.ts names each one, so it's seen while it
+// passes.
 import { testName, type NamedTest } from "./test-name";
 
 /** The share of its timeout past which a passing test is near it. */
@@ -14,7 +15,9 @@ export interface Attempt {
   timeout: number;
 }
 
-/** What the Nightly issue reads a near-timeout test from (nightly-report.ts). */
+/**
+ * What the Nightly issue reads a near-timeout test from (nightly-report.ts).
+ */
 export const NEAR_TIMEOUT = "Near its timeout";
 
 /** A near-timeout test, from what Playwright knows of it. */

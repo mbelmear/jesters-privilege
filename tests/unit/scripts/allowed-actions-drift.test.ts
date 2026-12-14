@@ -35,8 +35,9 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-// Recorded: gh 2.103.3, gh api repos/mbelmear/jesters-privilege/actions/permissions/selected-actions
-// on 2026-11-23, as it printed it.
+// Recorded: gh 2.103.3, gh api
+// repos/mbelmear/jesters-privilege/actions/permissions/selected-actions on
+// 2026-11-23, as it printed it.
 const live = {
   github_owned_allowed: true,
   patterns_allowed: [

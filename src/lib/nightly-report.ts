@@ -1,5 +1,6 @@
-// What a failed scheduled Nightly tells the tracker (scripts/report-nightly.ts):
-// nobody reads a red run in the Actions tab, so it opens an issue.
+// What a failed scheduled Nightly tells the tracker
+// (scripts/report-nightly.ts): nobody reads a red run in the Actions tab, so it
+// opens an issue.
 import { EMAIL_ROUTING_FAILURE } from "./email-routing-check";
 import { flakyTests } from "./flaky-tests";
 import { NEAR_TIMEOUT } from "./near-timeout";
@@ -7,7 +8,10 @@ import { TERMINAL_COLOR } from "./terminal-color";
 
 export const NIGHTLY_ISSUE_TITLE = "Nightly is failing";
 
-/** The zizmor job's `name:` in .github/workflows/nightly.yml, as GitHub's API lists it. */
+/**
+ * The zizmor job's `name:` in .github/workflows/nightly.yml, as GitHub's API
+ * lists it.
+ */
 export const ZIZMOR_JOB = "zizmor (online)";
 
 // The heading of Playwright's closing summary. Failures' details come first,
@@ -58,7 +62,10 @@ function errorsStarting(words: string, log: string): string[] {
     .flatMap((line) => error.exec(line)?.[1] ?? []);
 }
 
-/** The issue text for a failed run, from the logs of its failed jobs and their names. */
+/**
+ * The issue text for a failed run, from the logs of its failed jobs and their
+ * names.
+ */
 export function nightlyReport(
   runUrl: string,
   log: string,

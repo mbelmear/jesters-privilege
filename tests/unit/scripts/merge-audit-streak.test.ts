@@ -106,7 +106,8 @@ describe("merge-audit-streak", () => {
   });
 
   it("says nothing when there are no runs", () => {
-    // Recorded: gh 2.103.3 on 2026-11-20, listing a branch with no runs: exit 0, nothing printed.
+    // Recorded: gh 2.103.3 on 2026-11-20, listing a branch with no runs: exit
+    // 0, nothing printed.
     const result = runHook([]);
 
     expect(result.stdout).toBe("");
@@ -120,7 +121,8 @@ describe("merge-audit-streak", () => {
     );
   });
 
-  // Recorded: gh 2.103.3 on 2026-11-20, when every one of the newest 20 had failed.
+  // Recorded: gh 2.103.3 on 2026-11-20, when every one of the newest 20 had
+  // failed.
   it("says when none of the 20 it read passed", () => {
     const result = runHook(Array<string>(20).fill("failure"));
 

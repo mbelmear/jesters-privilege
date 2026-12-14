@@ -23,7 +23,10 @@ const printed = (error: unknown, stream: "stdout" | "stderr") =>
     ? String(Reflect.get(error, stream) ?? "")
     : "";
 
-/** Throws Disconnected if gh's error says it couldn't reach GitHub, so a poll asks again. */
+/**
+ * Throws Disconnected if gh's error says it couldn't reach GitHub, so a poll
+ * asks again.
+ */
 function throwIfDropped(error: unknown) {
   const stderr = printed(error, "stderr");
   if (DROPPED.test(stderr)) throw new Disconnected(stderr.trim());
@@ -140,7 +143,8 @@ export const ghGitHub: GitHub = {
     } catch (error) {
       throwIfDropped(error);
       if (printed(error, "stderr").includes("no checks reported")) return [];
-      // gh exits 8 while any is pending and 1 once any failed, having printed them.
+      // gh exits 8 while any is pending and 1 once any failed, having printed
+      // them.
       rows = printed(error, "stdout");
       if (!rows.trim()) throw quietError(`gh pr checks ${pr}`, error);
     }

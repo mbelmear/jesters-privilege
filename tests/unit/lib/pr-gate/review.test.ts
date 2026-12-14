@@ -15,7 +15,10 @@ function setup() {
   return { ...t, run };
 }
 
-/** Merges origin/main into `ticket` and pushes, keeping the PR's side of any conflict. */
+/**
+ * Merges origin/main into `ticket` and pushes, keeping the PR's side of any
+ * conflict.
+ */
 function mergeMain(t: ReturnType<typeof setup>) {
   git(t.dir, "merge", "--quiet", "--no-edit", "-X", "ours", "origin/main");
   git(t.dir, "push", "--quiet", "origin", "ticket");

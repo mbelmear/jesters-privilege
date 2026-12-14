@@ -36,8 +36,8 @@ describe("block-main-checkout-git", () => {
 
   afterAll(() => remove());
 
-  // #278's session checked out origin/main detached in the human's
-  // checkout while reading a Dependabot alert; only Edit and Write were guarded.
+  // #278's session checked out origin/main detached in the human's checkout
+  // while reading a Dependabot alert; only Edit and Write were guarded.
   it.each([
     [
       "cd into it first",

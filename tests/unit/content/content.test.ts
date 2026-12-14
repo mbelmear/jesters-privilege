@@ -191,10 +191,11 @@ describe("content", () => {
     );
   });
 
-  // Scripture is quoted from the ESV (docs/spec.md, Content), so the site's
-  // own copy has no King James English. A Fool's jests, setups included,
-  // keep their sources' words ("hath", "quoth"), so they're skipped. Paul's story quoted the KJV
-  // ("ye are wise in Christ") until #123, past a standard naming that mistake.
+  // Scripture is quoted from the ESV (docs/spec.md, Content), so the site's own
+  // copy has no King James English. A Fool's jests, setups included, keep their
+  // sources' words ("hath", "quoth"), so they're skipped. Paul's story quoted
+  // the KJV ("ye are wise in Christ") until #123, past a standard naming that
+  // mistake.
   it("quotes Scripture in modern English, not the KJV's", () => {
     const fools: readonly Fool[] = content.gallery.fools;
     const jests = new Set(

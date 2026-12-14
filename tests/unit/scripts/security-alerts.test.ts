@@ -32,8 +32,9 @@ const alert = (severity: string, name: string) => ({
   dependency: { package: { name } },
 });
 
-// Recorded: gh 2.103.3, gh api repos/mbelmear/jesters-privilege/dependabot/alerts/11 on
-// 2026-11-22 (fixed by #277), cut to the fields read.
+// Recorded: gh 2.103.3, gh api
+// repos/mbelmear/jesters-privilege/dependabot/alerts/11 on 2026-11-22 (fixed by
+// #277), cut to the fields read.
 const minimatch = {
   dependency: { package: { name: "minimatch" } },
   security_advisory: { severity: "medium" },
