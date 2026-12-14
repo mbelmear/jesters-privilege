@@ -38,8 +38,9 @@ export default defineConfig({
         ["html", { open: "never" }],
         ["./tests/e2e/near-timeout-reporter.ts"],
         ["./tests/e2e/flaky-reporter.ts"],
+        ["./tests/e2e/unchecked-reporter.ts"],
       ]
-    : "list",
+    : [["list"], ["./tests/e2e/unchecked-reporter.ts"]],
   use: {
     baseURL: `http://localhost:${port}`,
     trace: "on-first-retry",
