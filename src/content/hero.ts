@@ -1,5 +1,5 @@
-// The show intro, word for word as the Jesters wrote it. Final copy, not a
-// draft (docs/spec.md, Content).
+// The show intro, word for word.
+// Final copy, not a draft (docs/spec.md, Content).
 export const hero = {
   logo: {
     light: { src: "/brand/stacked-tagline.png", width: 1598, height: 2268 },
