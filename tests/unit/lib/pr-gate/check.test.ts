@@ -133,7 +133,7 @@ describe("the PR gate check", () => {
       git(t.dir, "push", "--quiet", "origin", "ticket");
       const head = git(t.dir, "rev-parse", "HEAD");
       t.github.pr.head = head;
-      const carried = `Code review: passed at ${head} (carried over from ${t.head}: only clean merges of main since)`;
+      const carried = `Code review: passed at ${head} (carried over from ${t.head}: only clean merges of main and version bumps since)`;
       return { ...t, head, carried };
     }
 
@@ -165,11 +165,11 @@ describe("the PR gate check", () => {
   // Versions). Main is at 1.0.0 in the throwaway repo.
   describe("the version", () => {
     /** Moves the PR's head to these versions, reviewed. */
-    function at(version: string, lockVersion = version) {
+    function at(version: string, lock = version) {
       const t = setup();
       // ticket.md changes too, so the PR's own 1.0.1 still makes a commit.
       const head = t.commitFiles(
-        { "ticket.md": "bumped\n", ...packageFiles(version, lockVersion) },
+        { "ticket.md": "bumped\n", ...packageFiles(version, { lock }) },
         "Bump"
       );
       git(t.dir, "push", "--quiet", "origin", "ticket");

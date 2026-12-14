@@ -10,9 +10,10 @@ import { FakeGitHub } from "@/lib/pr-gate/fake-github";
 import { fakeClock } from "@/lib/pr-gate/waits";
 import { localGit } from "../../../../scripts/pr-gate-git";
 import { scriptsDir } from "../../../paths";
+import { packageFiles } from "../../../package-files";
 import { env, git } from "../../../throwaway-repo";
 
-export { env, git };
+export { env, git, packageFiles };
 
 const roots: string[] = [];
 afterEach(() => {
@@ -20,36 +21,6 @@ afterEach(() => {
     rmSync(root, { recursive: true, force: true });
   }
 });
-
-/**
- * package.json and package-lock.json at `version`, cut down to the fields the
- * gate reads beside one each version mustn't touch. The lockfile's version
- * may differ, as when a hand edit missed it.
- */
-export function packageFiles(version: string, lockVersion = version) {
-  const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
-  return {
-    "package.json": json({
-      name: "jesters-privilege",
-      version,
-      private: true,
-      dependencies: { next: "16.0.0" },
-    }),
-    "package-lock.json": json({
-      name: "jesters-privilege",
-      version: lockVersion,
-      lockfileVersion: 3,
-      requires: true,
-      packages: {
-        "": {
-          name: "jesters-privilege",
-          version: lockVersion,
-          dependencies: { next: "16.0.0" },
-        },
-      },
-    }),
-  };
-}
 
 /** Made up, in the form of the comment `npm run review-passed` posts. */
 export const passedAt = (sha: string) => `Code review: passed at ${sha}`;

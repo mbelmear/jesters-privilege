@@ -158,7 +158,7 @@ describe("mark-ready", () => {
 
     expect(await t.run()).toBe(0);
     expect(t.github.commentBodies).toContain(
-      `Code review: passed at ${head} (carried over from ${t.head}: only clean merges of main since)`
+      `Code review: passed at ${head} (carried over from ${t.head}: only clean merges of main and version bumps since)`
     );
     expect(t.github.labels).toEqual(["ready-for-human"]);
   });

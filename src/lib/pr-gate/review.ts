@@ -1,7 +1,7 @@
 // The review rule the PR gate check (check.ts) and `mark-ready` share: a
 // PR's head needs a passed /code-review, recorded as a "Code review: passed
 // at <sha>" comment (`npm run review-passed`). A head that adds only clean
-// merges of main keeps its review, recorded as a comment on that head for the
+// merges of main and version bumps keeps its review, recorded as a comment on that head for the
 // post-merge audit (scripts/audit-merge.sh), which reads the line through
 // scripts/last-reviewed-sha.sh; a test holds the two to the same reading.
 import type { Association, Comment } from "./github";
@@ -68,7 +68,7 @@ export function requireReview(
       err(`Couldn't fetch main and ${head}; checking what's here.`);
     }
     if (git.sinceReview(reviewed, head) === "clean merges") {
-      const carried = `Code review: passed at ${head} (carried over from ${reviewed}: only clean merges of main since)`;
+      const carried = `Code review: passed at ${head} (carried over from ${reviewed}: only clean merges of main and version bumps since)`;
       // The PR gate workflow posts it as github-actions[bot], which isn't a
       // writer, so the next run carries the same review again: once is enough.
       // A new comment, not an edit of the last: the audit reads the newest
