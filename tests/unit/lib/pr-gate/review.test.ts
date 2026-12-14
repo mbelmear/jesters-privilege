@@ -38,7 +38,7 @@ describe("the review rule", () => {
     expect(t.run(head)).toEqual([]);
     // The post-merge audit reads this comment as a review of the final head.
     expect(t.github.commentBodies.at(-1)).toBe(
-      `Code review: passed at ${head} (carried over from ${t.head}: only clean merges of main since)`
+      `Code review: passed at ${head} (carried over from ${t.head}: only clean merges of main and version bumps since)`
     );
   });
 

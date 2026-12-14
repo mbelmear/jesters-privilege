@@ -43,6 +43,10 @@ const RETIRED: [RegExp, string][] = [
     /\bMotion applies even an instant\b[^.]*\bnext (?:rendered )?frame\b/i,
     "under load Motion can take a few frames to apply an instant value (#322)",
   ],
+  [
+    /\b(?:a ticket's|ticket) PRs? never changes? the version\b/i,
+    "every PR bumps the version one step, and Deploy tags it (#338; ADR 0005)",
+  ],
 ];
 
 const LEFT_AS_WRITTEN = [

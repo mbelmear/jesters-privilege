@@ -37,7 +37,7 @@ Take the row that fits the commits since the last review, passed or with its ser
 
 A merge of main that changes the PR's files gets its own row because #198's pin of `runs-on` reached the job #114's new step runs in. That was harmless there, but a merge like it can just as easily change what the PR relies on.
 
-A merge of main that leaves the PR's changes as they were needs no review (`sinceReview` in `scripts/pr-gate-git.ts`; Logic and infra PRs, below).
+A merge of main that leaves the PR's changes as they were needs no review, nor does a commit that changes only the version (`sinceReview` in `scripts/pr-gate-git.ts`; Pushes after a review, below).
 
 ### Fixing findings
 
@@ -74,7 +74,7 @@ An agent doesn't run that itself: auto mode refuses it as self-approval (#218, #
 
 Write them bare, with no leading `!`: on #314 the pasted `! npm run review-passed …` arrived as a chat message. A `review-passed` command that arrives in chat is still Michael's to run, so the agent answers with the bare command again.
 
-`review-passed` (`scripts/review-passed.ts`, its logic in `src/lib/pr-gate/review-passed.ts`) accepts a reviewed commit that only clean merges of main follow, merges that leave the PR's changes as they were, as when the pre-push hook makes a branch merge main before its first push (#193).
+`review-passed` (`scripts/review-passed.ts`, its logic in `src/lib/pr-gate/review-passed.ts`) accepts a reviewed commit that only clean merges of main and version bumps follow, merges that leave the PR's changes as they were, as when the pre-push hook makes a branch merge main before its first push (#193).
 
 ## What the gate refuses
 
@@ -84,9 +84,13 @@ The `PR gate` status (below) and `mark-ready` refuse:
 - **A PR that would close an issue its title doesn't name and its body's first line doesn't close** ("Closes #181, closes #200."). GitHub closes any issue that follows "fix", "close" or "resolve" anywhere in the body or in a commit message, which the squash merge carries. #211's "Fix #209 before #145." closed #209, and #213's commit quoting it closed #209 again (`src/lib/pr-gate/closing-issues.ts`).
 - **A first-screen change without its cost** (Before review: first-screen cost, above).
 
+The `PR gate` status alone also refuses:
+
+- **A version that isn't one step above main's**, or a `package-lock.json` whose version differs from `package.json`'s. Every PR bumps it (`docs/deploy.md`, Versions; ADR 0005). The refusal names what it found (no step, a step down, more than one step) and the command that sets a right one, `npm version <x.y.z+1|x.y+1.0|x+1.0.0> --no-git-tag-version`, or for the lockfile `npm install --package-lock-only` (`src/lib/pr-gate/version-step.ts`).
+
 ## The PR gate status
 
-The `PR gate` status holds those three rules on every PR's head, and the `Protect main` ruleset requires it beside CI's checks, so GitHub's merge button stays shut until it is green.
+The `PR gate` status holds those rules on every PR's head, and the `Protect main` ruleset requires it beside CI's checks, so GitHub's merge button stays shut until it is green.
 
 The PR gate workflow (`.github/workflows/pr-gate.yml`) sets it whenever the PR changes (a push, an edit to its title or body, a label) or a comment is added, edited or deleted. It runs main's code, never the PR's: `scripts/pr-gate-check.ts`, its logic in `src/lib/pr-gate/check.ts`.
 
@@ -137,7 +141,7 @@ npm run pr-status -- <pr-number>                           # optional: wait for 
 
 ### Pushes after a review
 
-Each push after a review needs its own review first, except clean merges of main that leave the PR's changes as they were (`sinceReview` in `scripts/pr-gate-git.ts`; the review rule is `src/lib/pr-gate/review.ts`). The `PR gate` check and `mark-ready` record those as a passed review of the new head, once.
+Each push after a review needs its own review first, except clean merges of main that leave the PR's changes as they were, and commits that change only the version in `package.json` and `package-lock.json`, as when another PR's merge takes this one's version and it bumps again (`sinceReview` in `scripts/pr-gate-git.ts`; the review rule is `src/lib/pr-gate/review.ts`). The `PR gate` check and `mark-ready` record those as a passed review of the new head, once.
 
 ## Visual PRs
 

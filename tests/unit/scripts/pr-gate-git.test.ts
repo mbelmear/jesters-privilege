@@ -6,6 +6,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { localGit } from "../../../scripts/pr-gate-git";
+import { packageFiles } from "../../package-files";
 import { scriptsDir } from "../../paths";
 
 // localGit, the PR gate's Git. Whether a review carries over to a PR's head
@@ -40,8 +41,12 @@ function repo() {
   git("config", "user.email", "test@example.com");
   git("config", "user.name", "Test");
   git("config", "commit.gpgsign", "false");
-  const commit = (file: string, text: string, message: string) => {
-    writeFileSync(join(dir, file), text);
+  const commit = (file: string, text: string, message: string) =>
+    commitFiles({ [file]: text }, message);
+  const commitFiles = (files: Record<string, string>, message: string) => {
+    for (const [file, text] of Object.entries(files)) {
+      writeFileSync(join(dir, file), text);
+    }
     git("add", "-A");
     git("commit", "--quiet", "-m", message);
     return git("rev-parse", "HEAD");
@@ -52,7 +57,7 @@ function repo() {
     git("update-ref", "refs/remotes/origin/main", "main");
     return gate.sinceReview(reviewed, head) === "clean merges";
   };
-  return { dir, git, commit, carries };
+  return { dir, git, commit, commitFiles, carries };
 }
 
 const lines = "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\n";
@@ -62,19 +67,25 @@ describe("localGit's sinceReview", () => {
   let reviewed: string;
   beforeEach(() => {
     r = repo();
-    r.commit("page.tsx", lines, "base");
+    r.commitFiles({ "page.tsx": lines, ...packageFiles("1.0.0") }, "base");
     r.git("switch", "--quiet", "-c", "pr");
-    reviewed = r.commit("page.tsx", lines.replace("one", "ONE"), "the PR");
+    reviewed = r.commitFiles(
+      { "page.tsx": lines.replace("one", "ONE"), ...packageFiles("1.0.1") },
+      "the PR"
+    );
   });
   afterEach(() => {
     rmSync(r.dir, { recursive: true, force: true });
   });
 
-  const onMain = (file: string, text: string) => {
+  const onMain = (file: string, text: string) => onMainFiles({ [file]: text });
+  const onMainFiles = (files: Record<string, string>) => {
     r.git("switch", "--quiet", "main");
-    r.commit(file, text, "on main");
+    r.commitFiles(files, "on main");
     r.git("switch", "--quiet", "pr");
   };
+  const bump = (version: string, options?: { next?: string }) =>
+    r.commitFiles(packageFiles(version, options), `bump to ${version}`);
 
   it("carries a review over a clean merge of main in other files", () => {
     onMain("other.md", "other\n");
@@ -119,6 +130,84 @@ describe("localGit's sinceReview", () => {
     r.git("switch", "--quiet", "pr");
     r.git("merge", "--quiet", "--no-edit", "elsewhere");
     expect(r.carries(reviewed, r.git("rev-parse", "HEAD"))).toBe(false);
+  });
+
+  // Every PR bumps the version (#338), so another PR's merge moves main's
+  // version too, and the PR re-bumps past it: that costs no review.
+  describe("a version bump", () => {
+    it("carries a review over a commit that changes only the version", () => {
+      expect(r.carries(reviewed, bump("1.1.0"))).toBe(true);
+    });
+
+    it("carries it over main's bump merged cleanly, then a re-bump past it", () => {
+      onMainFiles({ "other.md": "other\n", ...packageFiles("1.0.1") });
+      r.git("merge", "--quiet", "--no-edit", "main");
+      expect(r.carries(reviewed, bump("1.0.2"))).toBe(true);
+    });
+
+    it("carries it over a merge that resolves main's bump, then a re-bump", () => {
+      onMainFiles({ "other.md": "other\n", ...packageFiles("1.1.0") });
+      // Both sides changed the version line, so the merge stops there.
+      expect(() => r.git("merge", "--quiet", "--no-edit", "main")).toThrow();
+      r.git("checkout", "--theirs", "package.json", "package-lock.json");
+      r.git("add", "-A");
+      r.git("commit", "--quiet", "--no-edit");
+      expect(r.carries(reviewed, bump("1.1.1"))).toBe(true);
+    });
+
+    it("refuses one that changes a dependency too", () => {
+      expect(r.carries(reviewed, bump("1.0.2", { next: "16.0.1" }))).toBe(
+        false
+      );
+    });
+
+    it("refuses one that changes a locked dependency's version", () => {
+      const head = r.commitFiles(
+        packageFiles("1.0.2", { locked: "16.0.1" }),
+        "bump and a lockfile update"
+      );
+      expect(r.carries(reviewed, head)).toBe(false);
+    });
+
+    it("refuses one that changes another file too", () => {
+      const head = r.commitFiles(
+        { "other.md": "other\n", ...packageFiles("1.0.2") },
+        "bump and more"
+      );
+      expect(r.carries(reviewed, head)).toBe(false);
+    });
+
+    it("refuses a merge that brings main's change to a dependency the PR changes", () => {
+      const ownDependency = r.commitFiles(
+        packageFiles("1.0.1", { next: "16.0.1" }),
+        "the PR's dependency"
+      );
+      onMainFiles(packageFiles("1.0.0", { next: "16.0.2" }));
+      expect(() => r.git("merge", "--quiet", "--no-edit", "main")).toThrow();
+      r.git("checkout", "--theirs", "package.json", "package-lock.json");
+      r.git("add", "-A");
+      r.git("commit", "--quiet", "--no-edit");
+      expect(r.carries(ownDependency, bump("1.0.1", { next: "16.0.2" }))).toBe(
+        false
+      );
+    });
+  });
+
+  describe("fileAt", () => {
+    const gitHere = () => localGit(r.dir, join(scriptsDir, "fetch.sh"), env);
+
+    it("reads a file at a commit, and nothing for a path it hasn't", () => {
+      expect(gitHere().fileAt(reviewed, "page.tsx")).toContain("ONE");
+      expect(gitHere().fileAt(reviewed, "nowhere.md")).toBeUndefined();
+    });
+
+    // Undefined for a failed read would let two failed reads compare equal,
+    // and carry a review over a bump nobody read.
+    it("throws, naming the read, when git can't read the commit", () => {
+      expect(() => gitHere().fileAt("0".repeat(40), "package.json")).toThrow(
+        /^git ls-tree --name-only 0{40} -- package.json failed in .*: fatal: not a tree object$/
+      );
+    });
   });
 
   it("refuses a head the reviewed commit isn't part of, as after a rebase", () => {

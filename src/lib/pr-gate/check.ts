@@ -7,6 +7,7 @@ import { requireFirstScreenCost, type FirstScreen } from "./first-screen-cost";
 import type { CommitStatus } from "./github";
 import type { Gate } from "./pr-status";
 import { requireReview } from "./review";
+import { requireVersionStep } from "./version-step";
 import { Refusal, refusalExit, short } from "./snapshot";
 
 export type CheckGate = Gate & {
@@ -22,9 +23,14 @@ export function prGateCheck(pr: number, gate: CheckGate): number {
   const set = (state: CommitStatus["state"], description: string) =>
     github.setStatus(head, { state, description, targetUrl });
 
-  set("pending", "Checking the review, closing issues and first-screen cost");
+  set(
+    "pending",
+    "Checking the review, version, closing issues and first-screen cost"
+  );
+  let version: string;
   try {
     requireReview(pr, head, "merge", gate, "throw");
+    version = requireVersionStep(pr, head, "merge", gate.git);
     const contents = github.contents(pr);
     requireNamedClosures(pr, contents, "merge");
     requireFirstScreenCost(pr, contents, gate.firstScreen, "merge");
@@ -44,7 +50,7 @@ export function prGateCheck(pr: number, gate: CheckGate): number {
   }
   set(
     "success",
-    `Reviewed at ${short(head)}; closes only what it names; first-screen cost shown or not needed`
+    `Reviewed at ${short(head)}; version ${version}; closes only what it names; first-screen cost shown or not needed`
   );
   return 0;
 }

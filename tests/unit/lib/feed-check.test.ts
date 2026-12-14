@@ -21,7 +21,7 @@ function liveSite(body: string, status = 200): Fetch {
 }
 
 const deployedWith = (live: BuildRecord): Fetch =>
-  liveSite(JSON.stringify({ ...live, commit: "7c625bc" }));
+  liveSite(JSON.stringify({ ...live, commit: "7c625bc", version: "1.1.0" }));
 
 // The workflow's side of a run, its step outputs and its log, against a live
 // site and the record a fresh build would make now.

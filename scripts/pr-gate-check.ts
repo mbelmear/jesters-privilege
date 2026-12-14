@@ -1,7 +1,8 @@
 // Set the `PR gate` commit status on a pull request's head: success once its
-// head has a passed review (or only clean merges of main since one), it closes
-// only the issues it names, and a first-screen change carries its cost;
-// failure, saying why, otherwise. The `Protect main` ruleset requires it, so
+// head has a passed review (or only clean merges of main and version bumps
+// since one), its version is one step above main's, it closes only the issues
+// it names, and a first-screen change carries its cost; failure, saying why,
+// otherwise. The `Protect main` ruleset requires it, so
 // GitHub's merge button waits for it. The PR gate workflow
 // (.github/workflows/pr-gate.yml) runs it from main's code; the logic is
 // src/lib/pr-gate/check.ts. Exits 1 only when a read failed.

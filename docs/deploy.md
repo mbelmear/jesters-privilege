@@ -8,7 +8,7 @@ The site is one Cloudflare Worker (`jesters-privilege`) serving the static expor
 
 | Trigger                                             | What happens                                                                                                                                                                                                                                                                                                   |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Push to `main`                                      | Build, `wrangler deploy` to production, then `scripts/smoke-check.sh`                                                                                                                                                                                                                                          |
+| Push to `main`                                      | Build, `wrangler deploy` to production, then `scripts/smoke-check.sh`; apart from that, tag the commit with its version and publish the release (Versions, below)                                                                                                                                              |
 | **Run workflow** button (Actions → Deploy)          | The same as a push to `main`. Its **feed-check** box is for the Worker; ticked, the run checks the feed and deploys only if the site is behind, and takes the Worker's name, so the backstop counts it and a broken Worker goes unnoticed for 3 more hours                                                     |
 | Pull request                                        | Build, `wrangler versions upload --preview-alias pr-<n>`, then post the preview URL as a PR comment, updated on each push. Skipped for Dependabot's and forks' pull requests, which GitHub runs without the repo's secrets, and for docs-only ones (`docs/testing.md`, In CI)                                  |
 | Hourly, from the Worker's Cron Trigger (feed check) | The Worker starts Deploy on `main` with the `feed-check` input on, a run named "Feed check started by the Worker"; `npm run feed-check`, then, only when the feed's newest Episode isn't on the live site, or an Episode has gained an Episode Listen link or a Transcript since, the same as a push to `main` |
@@ -130,28 +130,28 @@ Or Workers & Pages → `jesters-privilege` → Deployments in the Cloudflare das
 
 ## Versions
 
-The site's version is `version` in `package.json` (and `package-lock.json`, which `npm version` keeps in step). It follows [semantic versioning](https://semver.org), read for a website:
+The site's version is `version` in `package.json` (and `package-lock.json`, which `npm version` keeps in step). It is the only source of the version: the tag and the release are made from it after the merge, never typed by hand (ADR 0005). It follows [semantic versioning](https://semver.org), read for a website:
 
-| Part  | Goes up for                                        | Example                                   |
-| ----- | -------------------------------------------------- | ----------------------------------------- |
-| Major | A new spec: a redesign, or the next `docs/spec.md` | 1.4.2 → 2.0.0                             |
-| Minor | Something new a visitor can see or do              | A Scripture index page: 1.4.2 → 1.5.0     |
-| Patch | Fixes, copy, dependencies, tooling, docs           | The Listen icons reordered: 1.4.2 → 1.4.3 |
+| Part  | Goes up for                                                                                                                                                  | Example                                   |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
+| Major | A change that breaks something people or apps rely on (a URL that stops working, the RSS feed's shape, `/build-manifest.json`), or a milestone Michael names | 1.4.2 → 2.0.0                             |
+| Minor | A new feature or page a visitor can use                                                                                                                      | A Scripture index page: 1.4.2 → 1.5.0     |
+| Patch | Everything else: fixes, copy, tests, CI, docs and dependencies                                                                                               | The Listen icons reordered: 1.4.2 → 1.4.3 |
 
-1.0.0 is v1 as of #284; the site has been live since 2026-11-11.
+Only Michael picks major; an agent proposes minor and asks.
 
-A ticket's PR never changes the version: several sessions build tickets at once, and each bumping the same line would conflict. So a release bundles every change merged since the last one, and takes the biggest part any of them calls for. It is its own small PR, with its own issue and worktree (`AGENTS.md`), when Michael decides the work merged since the last release is worth naming. It changes nothing but the version:
+Every PR bumps the version one step, retros, docs-only and Dependabot PRs included, so every merge to `main` has its own, and every deploy names the merge it was built from:
 
 ```bash
 npm version <major|minor|patch> --no-git-tag-version   # updates both files
 ```
 
-Once it merges, Michael, or an agent he asks, tags the merge commit and publishes the release, whose notes GitHub writes from the PRs merged since the previous release:
+The `PR gate` refuses a PR whose `package.json` version isn't exactly one step above main's (`x.y.z+1`, `x.y+1.0` or `x+1.0.0`), or whose `package-lock.json` version differs from it, naming what it found and the command that sets a right one (`src/lib/pr-gate/version-step.ts`; `docs/merging.md`, What the gate refuses).
 
-```bash
-gh release create v<version> --target <merge commit SHA> --title v<version> --generate-notes
-```
+Two PRs opened at the same version collide: once one merges, the other is no step above main. With **Require branches to be up to date before merging** on in the `Protect main` ruleset (Michael turns it on once #338 merges), the second must merge `origin/main` first, taking main's version where the two conflict, and the gate then has it bump again. Without it, both can merge, and only the release job (below) catches it. A commit that changes only the version in those two files keeps the review, as a clean merge of main does (`docs/merging.md`, Pushes after a review).
 
-v1.0.0, the first release, has no previous one, so generated notes would list every PR since the repo began; it gets written notes instead (`--notes`, in place of `--generate-notes`).
+Dependabot can't bump the version itself, so before its PR merges, the session that reviews it adds the patch bump on its branch, with the command above, and pushes. That commit keeps the review too.
 
-Deploys don't wait for a release: every merge to `main` goes live as before, so the version names a point in that stream, not what is deployed.
+After each push to `main`, Deploy's **Release the version** job tags the merge commit `v<version>` and publishes its GitHub Release, whose notes GitHub writes from the PRs merged since the previous release (`npm run release`, `scripts/release.ts`, its logic in `src/lib/release.ts`). It runs apart from the deploy, so a deploy the production queue cancelled still gets its tag. If the tag is already on another commit, two merges shared a version: the job fails with an `::error::` naming both PRs, and the later one goes untagged until a new PR bumps past it. A rerun finds its own tag and passes. The `Protect release tags` ruleset refuses moving or deleting a `v*` tag.
+
+v1.0.0 is v1 as of #284, tagged by hand with written notes, since generated ones would have listed every PR since the repo began; the site has been live since 2026-11-11. 1.1.0 is #338's, the first version Deploy tagged itself.

@@ -264,6 +264,33 @@ jobs:
           DEPLOY_DISPATCH_TOKEN: ${{ secrets.DEPLOY_DISPATCH_TOKEN }}
       - run: scripts/smoke-check.sh "$GITHUB_SHA"
 
+  # Every PR bumps the version (#338; ADR 0005), so each push to main tags its
+  # commit v<package.json version> and publishes the GitHub Release, notes
+  # generated from the PRs since the last. Its own job, so the build never
+  # holds a token that can write the repo, and apart from the deploy, so a
+  # deploy the production queue cancelled still gets its version tagged. A
+  # tag already on another commit means two merges shared a version: the job
+  # fails with an ::error:: naming both PRs (scripts/release.ts). A rerun
+  # finds its own tag and passes. The `Protect release tags` ruleset refuses
+  # moving or deleting a v* tag.
+  release:
+    name: Release the version
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      # The tag and the release.
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: npm run release -- "$GITHUB_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+
   # A feed check that deployed a new newest Episode starts Transcribe now,
   # rather than leaving it to Transcribe's schedule, which GitHub may run hours
   # late. Its own job, so the build above never holds a token that can start

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { BUILD_MANIFEST_PATH, parseBuildManifest } from "@/lib/build-manifest";
+import packageJson from "../../package.json";
 
 test("the built site publishes its build manifest", async ({ request }) => {
   const response = await request.get(BUILD_MANIFEST_PATH);
@@ -7,6 +8,13 @@ test("the built site publishes its build manifest", async ({ request }) => {
 
   const body: unknown = await response.json();
   expect(() => parseBuildManifest(body)).not.toThrow();
+});
+
+test("records package.json's version", async ({ request }) => {
+  const manifest = parseBuildManifest(
+    await (await request.get(BUILD_MANIFEST_PATH)).json()
+  );
+  expect(manifest.version).toBe(packageJson.version);
 });
 
 test("records the Episodes that had Episode Listen links", async ({
