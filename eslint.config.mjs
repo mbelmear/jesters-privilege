@@ -207,8 +207,10 @@ const eslintConfig = defineConfig([
     },
   },
   // A sub-second poll times wall-clock milliseconds, which CI's WebKit can
-  // spend rendering no frames at all (#60). An empty toContainText matches
-  // any element, as an empty toHaveTextContent does in Jest.
+  // spend rendering no frames at all (#60). A fixed count of frames is too few
+  // under load, when Motion can take a few to apply even an instant value
+  // (#322). An empty toContainText matches any element, as an empty
+  // toHaveTextContent does in Jest.
   {
     files: ["tests/e2e/**"],
     rules: {
@@ -218,8 +220,18 @@ const eslintConfig = defineConfig([
           selector:
             "CallExpression[callee.object.name='expect'][callee.property.name='poll'] > ObjectExpression > Property:matches([key.name='timeout'], [key.value='timeout'])[value.value<1000]",
           message:
-            "Sub-second expect.poll timeout. Count rendered frames instead: await two requestAnimationFrames inside evaluate, then measure once (docs/testing.md, Browser tests (Playwright)).",
+            "Sub-second expect.poll timeout. Count rendered frames instead: inside evaluate, read the element as it mounts and every frame until it first moves (docs/testing.md, Browser tests (Playwright)).",
         },
+        ...[
+          // await new Promise(requestAnimationFrame); twice in a row
+          "ExpressionStatement[expression.type='AwaitExpression'][expression.argument.callee.name='Promise'][expression.argument.arguments.0.name='requestAnimationFrame'] + ExpressionStatement[expression.type='AwaitExpression'][expression.argument.callee.name='Promise'][expression.argument.arguments.0.name='requestAnimationFrame']",
+          // for (let i = 0; i < frames; i++) await new Promise(requestAnimationFrame);
+          "ForStatement[test.type='BinaryExpression'] AwaitExpression > NewExpression[callee.name='Promise'] > Identifier[name='requestAnimationFrame']",
+        ].map((selector) => ({
+          selector,
+          message:
+            "Waits a fixed count of frames, too few under load (#322). Inside evaluate, read the element as it mounts and every frame until it first moves (docs/testing.md, Browser tests (Playwright)).",
+        })),
         {
           selector:
             "CallExpression[callee.property.name='toContainText'][arguments.0.value='']",

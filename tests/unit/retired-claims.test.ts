@@ -36,7 +36,7 @@ const RETIRED: [RegExp, string][] = [
     "merging has its own file, docs/merging.md (#319)",
   ],
   [
-    /\bawaits two `?requestAnimationFrame`?s\b[^.]*\bmeasures once\b/i,
+    /\bawaits? two `?requestAnimationFrame`?s\b[^.]*\bmeasures? once\b/i,
     "a timing test reads from mount until the element first moves (#322)",
   ],
   [
@@ -86,6 +86,9 @@ describe("retired claims", () => {
     "Merge with GitHub's merge button once it and CI are green (`docs/testing.md`, Merging).",
     "See scripts/audit-merge.sh and docs/testing.md (Merging).",
     "the merge rules ([docs/testing.md](docs/testing.md#merging))",
+    "awaits two `requestAnimationFrame`s inside `evaluate`, and measures once",
+    "Count rendered frames instead: await two requestAnimationFrames inside evaluate, then measure once",
+    "Motion applies even an instant reduced-motion value on the next frame",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });
