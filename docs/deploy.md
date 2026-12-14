@@ -146,7 +146,7 @@ Every PR bumps the version one step, retros, docs-only and Dependabot PRs includ
 npm version <major|minor|patch> --no-git-tag-version   # updates both files
 ```
 
-The `PR gate` refuses a PR whose `package.json` version isn't exactly one step above main's (`x.y.z+1`, `x.y+1.0` or `x+1.0.0`), or whose `package-lock.json` version differs from it, naming what it found and the command that sets a right one (`src/lib/pr-gate/version-step.ts`; `docs/merging.md`, What the gate refuses).
+The `PR gate` refuses a PR whose `package.json` version isn't exactly one step above main's (`x.y.z+1`, `x.y+1.0` or `x+1.0.0`), or whose `package-lock.json` version differs from it, naming what it found and the command that sets a right one (`src/lib/pr-gate/version-step.ts`; `docs/merging.md`, What the gate refuses). The bump is one per PR, not one per commit: the pre-commit hook refuses a staged version more than one step, or a step down, from the version at the branch's merge-base with `origin/main` (`scripts/version-step.ts`), since #353's fix round ran `npm version` a second time.
 
 Two PRs opened at the same version collide: once one merges, the other is no step above main. With **Require branches to be up to date before merging** on in the `Protect main` ruleset (Michael turns it on once #338 merges), the second must merge `origin/main` first, taking main's version where the two conflict, and the gate then has it bump again. Without it, both can merge, and only the release job (below) catches it. A commit that changes only the version in those two files keeps the review, as a clean merge of main does (`docs/merging.md`, Pushes after a review).
 

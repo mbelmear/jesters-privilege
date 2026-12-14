@@ -36,6 +36,23 @@ function foundStep(main: Parts, pr: string): string | undefined {
     : "more than one step";
 }
 
+/**
+ * What is wrong with a staged version, against the one the branch began at,
+ * with the command to fix it; undefined when it is that one or a step above.
+ * The pre-commit hook runs it (scripts/version-step.ts), so a second bump
+ * stops at the commit rather than at the PR gate.
+ */
+export function stagedVersionProblem(
+  base: string,
+  staged: string
+): string | undefined {
+  const baseParts = parse(base);
+  if (!baseParts) return undefined;
+  const found = foundStep(baseParts, staged);
+  if (!found || found === "no step") return undefined;
+  return `found ${found} from ${base}, where this branch began, to ${staged}; run npm version <${nextSteps(baseParts).join("|")}> --no-git-tag-version`;
+}
+
 /** The version a package.json or package-lock.json names at its top. */
 function versionOf(text: string | undefined, file: string, at: string) {
   if (text === undefined) throw new Error(`${at} has no ${file}`);
