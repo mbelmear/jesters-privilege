@@ -61,6 +61,10 @@ export function localGit(
       return result.stdout.trim();
     },
     fetch,
+    fileAt(commit, path) {
+      const shown = run("git", ["show", `${commit}:${path}`]);
+      return shown.status === 0 ? shown.stdout : undefined;
+    },
     has,
     isAncestor,
     sinceReview(reviewed, head) {

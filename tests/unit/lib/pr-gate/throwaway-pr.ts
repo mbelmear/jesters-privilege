@@ -21,6 +21,36 @@ afterEach(() => {
   }
 });
 
+/**
+ * package.json and package-lock.json at `version`, cut down to the fields the
+ * gate reads beside one each version mustn't touch. The lockfile's version
+ * may differ, as when a hand edit missed it.
+ */
+export function packageFiles(version: string, lockVersion = version) {
+  const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
+  return {
+    "package.json": json({
+      name: "jesters-privilege",
+      version,
+      private: true,
+      dependencies: { next: "16.0.0" },
+    }),
+    "package-lock.json": json({
+      name: "jesters-privilege",
+      version: lockVersion,
+      lockfileVersion: 3,
+      requires: true,
+      packages: {
+        "": {
+          name: "jesters-privilege",
+          version: lockVersion,
+          dependencies: { next: "16.0.0" },
+        },
+      },
+    }),
+  };
+}
+
 /** Made up, in the form of the comment `npm run review-passed` posts. */
 export const passedAt = (sha: string) => `Code review: passed at ${sha}`;
 
@@ -38,17 +68,29 @@ export function throwawayPr(prefix: string) {
   git(dir, "config", "user.email", "test@example.com");
   git(dir, "config", "user.name", "Test");
   git(dir, "config", "commit.gpgsign", "false");
-  /** Commits `text` to `file` on the branch checked out, returning its SHA. */
-  const commit = (file: string, text: string, message: string) => {
-    writeFileSync(join(dir, file), text);
+  /** Commits each file's text on the branch checked out, returning its SHA. */
+  const commitFiles = (files: Record<string, string>, message: string) => {
+    for (const [file, text] of Object.entries(files)) {
+      writeFileSync(join(dir, file), text);
+    }
     git(dir, "add", "-A");
     git(dir, "commit", "--quiet", "-m", message);
     return git(dir, "rev-parse", "HEAD");
   };
-  commit("deploy.md", "top\nmiddle\nbottom\n", "Main");
+  /** Commits `text` to `file` on the branch checked out, returning its SHA. */
+  const commit = (file: string, text: string, message: string) =>
+    commitFiles({ [file]: text }, message);
+  // Main at 1.0.0; the ticket bumps it a patch, as every PR does (#338).
+  commitFiles(
+    { "deploy.md": "top\nmiddle\nbottom\n", ...packageFiles("1.0.0") },
+    "Main"
+  );
   git(dir, "push", "--quiet", "origin", "main");
   git(dir, "switch", "--quiet", "-c", "ticket");
-  const head = commit("ticket.md", "the ticket\n", "Ticket");
+  const head = commitFiles(
+    { "ticket.md": "the ticket\n", ...packageFiles("1.0.1") },
+    "Ticket"
+  );
   git(dir, "push", "--quiet", "origin", "ticket");
 
   // Made up: the PR and its checks, but for the head, which is the clone's.
@@ -67,7 +109,7 @@ export function throwawayPr(prefix: string) {
     out: (line: string) => out.push(line),
     err: (line: string) => err.push(line),
   };
-  return { dir, head, github, clock, out, err, gate, commit };
+  return { dir, head, github, clock, out, err, gate, commit, commitFiles };
 }
 
 /** Commits to main on origin, then returns to `ticket`. */

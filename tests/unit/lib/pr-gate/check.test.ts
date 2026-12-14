@@ -5,7 +5,13 @@ import { join } from "node:path";
 import { prGateCheck } from "@/lib/pr-gate/check";
 import { firstScreenFiles } from "../../../../scripts/pr-gate-first-screen";
 import { scriptsDir } from "../../../paths";
-import { git, mainGains, passedAt, throwawayPr } from "./throwaway-pr";
+import {
+  git,
+  mainGains,
+  packageFiles,
+  passedAt,
+  throwawayPr,
+} from "./throwaway-pr";
 
 const RUN = "https://github.com/o/r/actions/runs/1";
 
@@ -34,13 +40,13 @@ describe("the PR gate check", () => {
         sha: t.head,
         state: "pending",
         description:
-          "Checking the review, closing issues and first-screen cost",
+          "Checking the review, version, closing issues and first-screen cost",
         targetUrl: RUN,
       },
       {
         sha: t.head,
         state: "success",
-        description: `Reviewed at ${t.head.slice(0, 7)}; closes only what it names; first-screen cost shown or not needed`,
+        description: `Reviewed at ${t.head.slice(0, 7)}; version 1.0.1; closes only what it names; first-screen cost shown or not needed`,
         targetUrl: RUN,
       },
     ]);
@@ -152,6 +158,64 @@ describe("the PR gate check", () => {
       expect(
         t.github.commentBodies.filter((c) => c === t.carried)
       ).toHaveLength(1);
+    });
+  });
+
+  // Every PR bumps the version one step above main's (#338; docs/deploy.md,
+  // Versions). Main is at 1.0.0 in the throwaway repo.
+  describe("the version", () => {
+    /** Moves the PR's head to these versions, reviewed. */
+    function at(version: string, lockVersion = version) {
+      const t = setup();
+      // ticket.md changes too, so the PR's own 1.0.1 still makes a commit.
+      const head = t.commitFiles(
+        { "ticket.md": "bumped\n", ...packageFiles(version, lockVersion) },
+        "Bump"
+      );
+      git(t.dir, "push", "--quiet", "origin", "ticket");
+      t.github.pr.head = head;
+      t.github.commentBodies = [passedAt(head)];
+      return t;
+    }
+
+    it.each(["1.0.1", "1.1.0", "2.0.0"])("passes a step to %s", (version) => {
+      const t = at(version);
+
+      expect(t.run()).toBe(0);
+      expect(final(t)?.state).toBe("success");
+      expect(final(t)?.description).toContain(`version ${version};`);
+    });
+
+    it.each([
+      ["1.0.0", "no step"],
+      ["0.9.9", "a step down"],
+      ["1.0.2", "more than one step"],
+      ["1.1.1", "more than one step"],
+      ["2.1.0", "more than one step"],
+      ["1.1", "no version x.y.z"],
+    ])("refuses %s, as %s, with the command to set one", (version, found) => {
+      const t = at(version);
+
+      expect(t.run()).toBe(0);
+      expect(final(t)).toMatchObject({
+        state: "failure",
+        description: `Refusing to merge #7: found ${found} from main's 1.0.0 to ${version}; run npm version <1.0.1|1.1.0|2.0.0> --no-git-tag-version`,
+      });
+      expect(t.err.slice(1)).toEqual([
+        "Patch for fixes, copy, tests, CI, docs and dependencies; minor for something new a visitor can use; major only when Michael picks it.",
+        "Commit package.json and package-lock.json, then push (docs/deploy.md, Versions).",
+      ]);
+    });
+
+    it("refuses a lockfile whose version differs from package.json's", () => {
+      const t = at("1.0.1", "1.0.0");
+
+      t.run();
+      expect(final(t)).toMatchObject({
+        state: "failure",
+        description:
+          "Refusing to merge #7: package-lock.json is at 1.0.0, but package.json at 1.0.1; run npm install --package-lock-only",
+      });
     });
   });
 
