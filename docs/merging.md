@@ -57,6 +57,10 @@ Before the first review of a change to how the system behaves, add the claims it
 
 To move or rename a doc section, add a retired claim for the old pointer first, as #319 did when Merging left `docs/testing.md`: its failure lists every pointer to fix, which beat a round of greps. It can't see a pointer that names only the file, as README's "full rules are in `docs/testing.md`" did, so also search the old file's bare name for claims about the moved topic.
 
+### Before review: a short timing test's CI
+
+A browser test that times an animation under about 400 ms waits for its PR's CI before review: `npm run under-load` doesn't reproduce CI WebKit's frame gaps, and #351 passed 80 of 80 under load, then failed its first CI run (docs/testing.md, Browser tests (Playwright)).
+
 ### Before review: first-screen cost
 
 The gate refuses a PR that changes the header, the footer or the root layout unless its body carries `npm run lighthouse:compare` output (CODING_STANDARDS.md, Performance; `src/lib/pr-gate/first-screen-cost.ts`). So run it before review and add its figures to the body: #233 reached review without it. The pre-commit hook says so when a commit touches one of those files (`scripts/first-screen-reminder.sh`; `scripts/first-screen-files.sh` lists them).

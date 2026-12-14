@@ -21,6 +21,17 @@ describe("uncheckedLines", () => {
     ]);
   });
 
+  it("names the test alone when its note has no description", () => {
+    expect(
+      uncheckedLines(TEST, {
+        status: "passed",
+        annotations: [{ type: UNCHECKED }],
+      })
+    ).toEqual([
+      "Passed unchecked: [webkit-phone] tests/e2e/shell.spec.ts:158:7 › Mobile menu › appears at once under reduced motion",
+    ]);
+  });
+
   it("names nothing for a test with no such note", () => {
     expect(
       uncheckedLines(TEST, {
