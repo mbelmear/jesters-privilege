@@ -1,7 +1,7 @@
 // Every PR bumps the site's version one step above main's, so every merge to
 // main has its own, and Deploy tags it from package.json after the merge
-// (#338; ADR 0005; docs/deploy.md, Versions). The PR gate check refuses any other
-// version, and a lockfile that disagrees with package.json.
+// (#338; ADR 0005; docs/deploy.md, Versions). The PR gate check refuses any
+// other version, and a lockfile that disagrees with package.json.
 import { errorMessage } from "../download";
 import type { Git } from "./git";
 import { refusing, type Action } from "./snapshot";
