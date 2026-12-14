@@ -35,11 +35,11 @@ const readEveryFrame =
 // calls it, (r) => requestAnimationFrame(r).
 const awaitsAFrame =
   "ExpressionStatement[expression.type='AwaitExpression'][expression.argument.type='NewExpression'][expression.argument.callee.name='Promise']:matches([expression.argument.arguments.0.name='requestAnimationFrame'], [expression.argument.arguments.0.property.name='requestAnimationFrame'], [expression.argument.arguments.0.body.callee.name='requestAnimationFrame'])";
-// A loop whose condition only counts: i < n (with an update), n--, n-- > 0.
-// A condition that also reads the page (i < 60 && el.offsetWidth === 0) is a
-// LogicalExpression, so it isn't one.
+// A loop whose condition only counts: a counter against a number or a
+// variable (i < 5, i < frames, with an update), n--, or n-- > 0. A condition
+// that reads the page (el.x === start, i < 60 && el.offsetWidth === 0) isn't.
 const countedLoop =
-  ":matches(ForStatement[update][test.type='BinaryExpression'], WhileStatement[test.type='UpdateExpression'], WhileStatement[test.type='BinaryExpression'][test.left.type='UpdateExpression'], DoWhileStatement[test.type='UpdateExpression'])";
+  ":matches(ForStatement[update][test.type='BinaryExpression'][test.operator=/^[<>]=?$/][test.left.type='Identifier']:matches([test.right.type='Literal'], [test.right.type='Identifier']), :matches(WhileStatement, DoWhileStatement):matches([test.type='UpdateExpression'], [test.type='BinaryExpression'][test.left.type='UpdateExpression']))";
 
 const eslintConfig = defineConfig([
   ...nextVitals,

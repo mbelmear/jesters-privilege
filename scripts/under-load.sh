@@ -10,7 +10,8 @@
 # with its status. Stop it with Ctrl-C, which reaches the command too: the
 # command runs in the foreground, so it shuts down in its own way, and the
 # script returns only once it has, with 130 and no "After:" line. A SIGTERM
-# sent to the script alone waits, as bash does, for the command to end.
+# sent to the script alone waits, as bash does, for the command to end, then
+# exits 143.
 #
 # Usage: npm run under-load -- <command> [arg...]
 # UNDER_LOAD_CORES (default: every core) and UNDER_LOAD_WARMUP (seconds,
