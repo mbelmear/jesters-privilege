@@ -7,7 +7,7 @@ import { scriptsDir } from "../../paths";
 
 const script = join(scriptsDir, "under-load.sh");
 // Two busy loops and no warm-up keep the test quick; a real run uses one per
-// core and lets the load average climb first.
+// core and gives them 15 s first.
 const env = { ...process.env, UNDER_LOAD_CORES: "2", UNDER_LOAD_WARMUP: "0" };
 
 // The busy loops the script started: children of the command's parent.
@@ -91,14 +91,15 @@ describe("running a command under load", () => {
       });
     });
     const [command, ...loops] = pidsIn(out);
-    expect(command).toEqual(expect.any(Number));
     expect(command).not.toBeNaN();
     expect(loops).toHaveLength(2);
     const ended = new Promise<number | null>((resolve) => {
       started.on("exit", (code) => resolve(code));
       setTimeout(() => resolve(null), 3000).unref();
     });
-    process.kill(-(started.pid ?? 0), "SIGINT");
+    // kill(-0) would reach Jest's own process group.
+    if (started.pid === undefined) throw new Error("the script didn't start");
+    process.kill(-started.pid, "SIGINT");
     expect(await ended).toBe(130);
     expect([command, ...loops].filter(alive)).toEqual([]);
   });

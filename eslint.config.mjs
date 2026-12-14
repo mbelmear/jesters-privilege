@@ -30,10 +30,16 @@ const inStrings = (pattern, message) =>
 // The timing method for a browser test of motion, which messages point at.
 const readEveryFrame =
   "Inside evaluate, read the element as it mounts and every frame until it first moves (docs/testing.md, Browser tests (Playwright)).";
-// A statement that only waits one rendered frame:
-// await new Promise(requestAnimationFrame), or with (r) => requestAnimationFrame(r).
+// A statement that only waits one rendered frame: await new Promise(f), where
+// f is requestAnimationFrame, window.requestAnimationFrame, or an arrow that
+// calls it, (r) => requestAnimationFrame(r).
 const awaitsAFrame =
-  "ExpressionStatement[expression.type='AwaitExpression'][expression.argument.type='NewExpression'][expression.argument.callee.name='Promise']:matches([expression.argument.arguments.0.name='requestAnimationFrame'], [expression.argument.arguments.0.body.callee.name='requestAnimationFrame'])";
+  "ExpressionStatement[expression.type='AwaitExpression'][expression.argument.type='NewExpression'][expression.argument.callee.name='Promise']:matches([expression.argument.arguments.0.name='requestAnimationFrame'], [expression.argument.arguments.0.property.name='requestAnimationFrame'], [expression.argument.arguments.0.body.callee.name='requestAnimationFrame'])";
+// A loop whose condition only counts: i < n (with an update), n--, n-- > 0.
+// A condition that also reads the page (i < 60 && el.offsetWidth === 0) is a
+// LogicalExpression, so it isn't one.
+const countedLoop =
+  ":matches(ForStatement[update][test.type='BinaryExpression'], WhileStatement[test.type='UpdateExpression'], WhileStatement[test.type='BinaryExpression'][test.left.type='UpdateExpression'], DoWhileStatement[test.type='UpdateExpression'])";
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -230,13 +236,14 @@ const eslintConfig = defineConfig([
           message: `Sub-second expect.poll timeout. Count rendered frames instead. ${readEveryFrame}`,
         },
         // Waiting a fixed count of frames: two waits in a row, or a counted
-        // loop (for with an update, while (n--)) that does nothing but wait.
-        // A loop that reads each frame, in its body or its condition, is the
-        // method.
+        // loop that does nothing but wait. A loop that reads the element each
+        // frame, in its body or its condition, is the method. These are the
+        // common forms; review holds the rest to the method (CODING_STANDARDS.md,
+        // Browser tests).
         ...[
           `${awaitsAFrame} + ${awaitsAFrame}`,
-          `:matches(ForStatement[update], WhileStatement[test.type='UpdateExpression'], DoWhileStatement[test.type='UpdateExpression']) > ${awaitsAFrame}.body`,
-          `:matches(ForStatement[update], WhileStatement[test.type='UpdateExpression'], DoWhileStatement[test.type='UpdateExpression']) > BlockStatement.body[body.length=1] > ${awaitsAFrame}`,
+          `${countedLoop} > ${awaitsAFrame}.body`,
+          `${countedLoop} > BlockStatement.body[body.length=1] > ${awaitsAFrame}`,
         ].map((selector) => ({
           selector,
           message: `Waits a fixed count of frames, too few under load (#322). ${readEveryFrame}`,
