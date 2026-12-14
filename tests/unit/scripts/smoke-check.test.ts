@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { manifestPastCache } from "../../manifest-past-cache";
 import { scriptsDir } from "../../paths";
 
 const script = join(scriptsDir, "smoke-check.sh");
@@ -92,18 +93,9 @@ describe("smoke-check", () => {
   // A cache can hold the plain address's previous deploy for minutes (#346).
   it("reads the live manifest past any cache, at a new address each try", () => {
     expect(smokeCheck({ STUB_STALE_CALLS: "1" }).status).toBe(0);
-    const urls = readFileSync(join(dir, "manifest-urls"), "utf8")
-      .trim()
-      .split("\n");
-    expect(urls).toEqual([
-      expect.stringMatching(
-        /^https:\/\/jestersprivilegepodcast\.com\/build-manifest\.json\?.+/
-      ),
-      expect.stringMatching(
-        /^https:\/\/jestersprivilegepodcast\.com\/build-manifest\.json\?.+/
-      ),
-    ]);
-    expect(urls[0]).not.toBe(urls[1]);
+    manifestPastCache(
+      readFileSync(join(dir, "manifest-urls"), "utf8").trim().split("\n")
+    );
   });
 
   it("gives up after a minute of the previous deploy", () => {

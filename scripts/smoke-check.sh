@@ -33,12 +33,12 @@ built_manifest_names_commit() {
 # The whole manifest, since a deploy the feed check started rebuilds the commit
 # already live: only its newest Episode, Listen links, or Transcripts differ.
 live_manifest_matches_build() {
-  local fresh live built
+  local nocache live built
   # A query of its own reads past any cached copy, which can be the previous
   # deploy's for minutes after one (#346).
-  fresh=$(date +%s)-$RANDOM$RANDOM || return
+  nocache=$(date +%s)-$RANDOM$RANDOM || return
   # Each read first: two failed reads would compare equal, as empty.
-  live=$(curl -fsS "$site/build-manifest.json?$fresh") || return
+  live=$(curl -fsS "$site/build-manifest.json?$nocache") || return
   built=$(cat out/build-manifest.json) || return
   [ "$live" = "$built" ]
 }

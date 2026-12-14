@@ -1,6 +1,7 @@
 /**
  * @jest-environment node
  */
+import { BUILD_MANIFEST_PATH } from "@/lib/build-manifest";
 import worker from "@/worker/index";
 import { fakeFetch, madeUpResponse, recordedResponse } from "../../fake-fetch";
 
@@ -65,6 +66,37 @@ describe("Worker", () => {
     expect(response.status).toBe(200);
     expect(await response.text()).toBe(
       "asset https://jestersprivilegepodcast.com/about"
+    );
+  });
+
+  // A cache can hold the previous deploy's manifest for minutes after one, and
+  // _headers rules don't reach a Worker that runs first (#346).
+  it("serves the build manifest for no cache to keep, at any query", async () => {
+    const env = fakeEnv().env;
+    // Cloudflare's default for every asset (static-assets/headers docs).
+    env.ASSETS = {
+      fetch: async (request: Request) =>
+        new Response(`asset ${request.url}`, {
+          headers: { "Cache-Control": "public, max-age=0, must-revalidate" },
+        }),
+    };
+    for (const address of [BUILD_MANIFEST_PATH, `${BUILD_MANIFEST_PATH}?x1`]) {
+      const response = await worker.fetch(
+        new Request(`https://jestersprivilegepodcast.com${address}`),
+        env
+      );
+      expect(response.status).toBe(200);
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      expect(await response.text()).toBe(
+        `asset https://jestersprivilegepodcast.com${address}`
+      );
+    }
+    const page = await worker.fetch(
+      new Request("https://jestersprivilegepodcast.com/about"),
+      env
+    );
+    expect(page.headers.get("Cache-Control")).toBe(
+      "public, max-age=0, must-revalidate"
     );
   });
 
