@@ -24,6 +24,10 @@ const RETIRED: [RegExp, string][] = [
   ],
   [/\buntil #302\b/, "#302 is done (ADR 0004)"],
   [
+    /\buntil #342\b/,
+    "#342 is done: the mobile menu's reduced-motion test reads from mount too",
+  ],
+  [
     /\bhalf an hour after (?:each|the) feed check\b/i,
     "Deploy starts Transcribe once it deploys a new Episode (ADR 0004)",
   ],
