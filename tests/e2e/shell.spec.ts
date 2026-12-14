@@ -5,6 +5,7 @@ import { microcopy } from "@/content/microcopy";
 import { shell } from "@/content/shell";
 import { site } from "@/content/site";
 import { motionPresets } from "@/lib/motion";
+import { UNCHECKED } from "@/lib/unchecked-tests";
 import { isPhone } from "./breakpoints";
 
 // Axe samples colors as rendered, so let an opening animation finish first.
@@ -225,8 +226,8 @@ test.describe("Mobile menu", () => {
     // reopen and read again. CI's WebKit can draw about one frame per slide
     // while the menu opens, failing all three tries in both runs on #351, so
     // a run with no try under that gap passes with a note, not a failure:
-    // Chromium, Firefox and a local WebKit still check the slide. The note
-    // shows only in CI's HTML report.
+    // Chromium, Firefox and a local WebKit still check the slide, and
+    // tests/e2e/unchecked-reporter.ts names each run that didn't.
     const slideMs = motionPresets.courtly.duration * 1000;
     const gaps: number[] = [];
     for (let attempt = 1; attempt <= 3; attempt++) {
@@ -243,7 +244,7 @@ test.describe("Mobile menu", () => {
       await expect(menu).toBeHidden();
     }
     test.info().annotations.push({
-      type: "unchecked",
+      type: UNCHECKED,
       description: `The panel moved only across frame gaps of ${gaps.join(", ")} ms, too long to show a slide.`,
     });
   });

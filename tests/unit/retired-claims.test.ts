@@ -24,6 +24,10 @@ const RETIRED: [RegExp, string][] = [
   ],
   [/\buntil #302\b/, "#302 is done (ADR 0004)"],
   [
+    /\bshows? only in CI's HTML report\b/i,
+    "tests/e2e/unchecked-reporter.ts names an unchecked pass in the log (retro of #342)",
+  ],
+  [
     /\buntil #342\b/,
     "#342 is done: the mobile menu's reduced-motion test reads from mount too",
   ],
