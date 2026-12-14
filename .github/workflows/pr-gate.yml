@@ -44,7 +44,8 @@ jobs:
       contents: read
       # The status itself.
       statuses: write
-      # The comment carrying a review over a clean merge of main.
+      # The comment carrying a review over a clean merge of main or a version
+      # bump.
       pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

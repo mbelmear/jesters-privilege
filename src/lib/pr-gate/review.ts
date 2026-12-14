@@ -45,7 +45,7 @@ export type FetchFailed = "check what's here" | "throw";
 
 /**
  * Passes a head the newest passed review names, or one only clean merges of
- * main follow, recording that review on the head. Otherwise refuses, saying
+ * main and version bumps follow, recording that review on the head. Otherwise refuses, saying
  * which commits still need a review.
  */
 export function requireReview(

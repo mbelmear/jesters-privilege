@@ -26,7 +26,10 @@ export interface Git {
   mergesCleanly(head: string): MergesCleanly;
   /** Fetches main and `head` from origin; false if that failed. */
   fetch(head: string): boolean;
-  /** A file's text at a commit, such as origin/main; undefined if it isn't there. */
+  /**
+   * A file's text at a commit, such as origin/main; undefined when the commit
+   * hasn't that path. Throws, naming the read, when git can't read the commit.
+   */
   fileAt(commit: string, path: string): string | undefined;
   /** Whether a commit of that name is here. */
   has(commit: string): boolean;

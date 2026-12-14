@@ -2,6 +2,7 @@
 // has its own, and Deploy tags it from package.json after the merge (#338;
 // ADR 0005; docs/deploy.md, Versions). The PR gate check refuses any other
 // version, and a lockfile that disagrees with package.json.
+import { errorMessage } from "../download";
 import type { Git } from "./git";
 import { refusing, type Action } from "./snapshot";
 
@@ -37,8 +38,13 @@ function foundStep(main: Parts, pr: string): string | undefined {
 
 /** The version a package.json or package-lock.json names at its top. */
 function versionOf(text: string | undefined, file: string, at: string) {
-  if (text === undefined) throw new Error(`couldn't read ${file} at ${at}`);
-  const value: unknown = JSON.parse(text);
+  if (text === undefined) throw new Error(`${at} has no ${file}`);
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch (error: unknown) {
+    throw new Error(`${file} at ${at} isn't JSON: ${errorMessage(error)}`);
+  }
   const version =
     typeof value === "object" && value !== null && "version" in value
       ? value.version

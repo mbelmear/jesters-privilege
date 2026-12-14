@@ -63,10 +63,19 @@ export function localGit(
     loud(fetchScript, ["--quiet", "origin", "main", head]).status === 0;
   const isAncestor = (ancestor: string, commit: string) =>
     run("git", ["merge-base", "--is-ancestor", ancestor, commit]).status === 0;
-  const fileAt = (commit: string, path: string) => {
-    const shown = run("git", ["show", `${commit}:${path}`]);
-    return shown.status === 0 ? shown.stdout : undefined;
+  /** git's output, or an error naming the command, where, and git's first line. */
+  const read = (args: string[]) => {
+    const result = run("git", args);
+    if (result.status === 0) return result.stdout;
+    const said = result.error?.message ?? result.stderr.split("\n")[0];
+    throw new Error(`git ${args.join(" ")} failed in ${dir}: ${said}`);
   };
+  const fileAt = (commit: string, path: string) =>
+    // ls-tree lists nothing for a path the commit hasn't, and fails only
+    // when it can't read the commit, which `git show` can't tell apart.
+    read(["ls-tree", "--name-only", commit, "--", path])
+      ? read(["show", `${commit}:${path}`])
+      : undefined;
   /** Whether `from` and `to` hold `path` alike but for its versions. */
   const sameButVersion = (from: string, to: string, path: string) =>
     withoutVersion(fileAt(from, path)) === withoutVersion(fileAt(to, path));
@@ -159,13 +168,19 @@ export function localGit(
       // review (#338): another PR's merge moves main's version, and this one
       // re-bumps past it.
       const ownCommits = own.stdout.split("\n").filter(Boolean);
-      if (!ownCommits.every(onlyVersion)) return "own commits";
-      // A failed read stops here too.
-      const was = changes(reviewed, main);
-      if (was === undefined) return "merge changes files";
-      return changes(head, main) === was
-        ? "clean merges"
-        : "merge changes files";
+      // A failed read stops here too, as does a version file it couldn't
+      // read (fileAt throws).
+      try {
+        if (!ownCommits.every(onlyVersion)) return "own commits";
+        const was = changes(reviewed, main);
+        if (was === undefined) return "merge changes files";
+        return changes(head, main) === was
+          ? "clean merges"
+          : "merge changes files";
+      } catch (error: unknown) {
+        err?.(error instanceof Error ? error.message : String(error));
+        return "merge changes files";
+      }
     },
     mergesCleanly(head) {
       if (!fetch(head) || !has(head) || !has("origin/main")) {

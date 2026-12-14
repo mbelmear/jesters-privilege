@@ -193,6 +193,23 @@ describe("localGit's sinceReview", () => {
     });
   });
 
+  describe("fileAt", () => {
+    const gitHere = () => localGit(r.dir, join(scriptsDir, "fetch.sh"), env);
+
+    it("reads a file at a commit, and nothing for a path it hasn't", () => {
+      expect(gitHere().fileAt(reviewed, "page.tsx")).toContain("ONE");
+      expect(gitHere().fileAt(reviewed, "nowhere.md")).toBeUndefined();
+    });
+
+    // Undefined for a failed read would let two failed reads compare equal,
+    // and carry a review over a bump nobody read.
+    it("throws, naming the read, when git can't read the commit", () => {
+      expect(() => gitHere().fileAt("0".repeat(40), "package.json")).toThrow(
+        /^git ls-tree --name-only 0{40} -- package.json failed in .*: fatal: not a tree object$/
+      );
+    });
+  });
+
   it("refuses a head the reviewed commit isn't part of, as after a rebase", () => {
     onMain("other.md", "other\n");
     r.git("rebase", "--quiet", "main");

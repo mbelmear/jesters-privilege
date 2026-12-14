@@ -258,6 +258,19 @@ describe("the PR gate check", () => {
       });
     });
 
+    it("fails it, naming the file, when the PR's package.json isn't JSON", () => {
+      const t = setup();
+      const head = t.commit("package.json", "{ not json\n", "Broken");
+      git(t.dir, "push", "--quiet", "origin", "ticket");
+      t.github.pr.head = head;
+      t.github.commentBodies = [passedAt(head)];
+
+      expect(t.run()).toBe(1);
+      expect(final(t)?.description).toMatch(
+        new RegExp(`^Couldn't check #7: package.json at ${head} isn't JSON: `)
+      );
+    });
+
     it("fails it when the contents can't be read, after the review passed", () => {
       const t = setup();
       t.github.contents = () => {

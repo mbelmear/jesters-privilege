@@ -140,7 +140,7 @@ The site's version is `version` in `package.json` (and `package-lock.json`, whic
 
 Only Michael picks major; an agent proposes minor and asks.
 
-Every PR bumps the version one step, retros, docs-only and Dependabot PRs included, so every merge to `main`, and so every deploy, has its own:
+Every PR bumps the version one step, retros, docs-only and Dependabot PRs included, so every merge to `main` has its own, and every deploy names the merge it was built from:
 
 ```bash
 npm version <major|minor|patch> --no-git-tag-version   # updates both files

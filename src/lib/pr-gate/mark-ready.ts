@@ -1,6 +1,6 @@
 // npm run mark-ready: hand a visual PR to a Jester by adding the
 // `ready-for-human` label. Beyond that it only comments, to carry a review
-// over a clean merge of main (review.ts). A Jester judges the preview, not the
+// over a clean merge of main or a version bump (review.ts). A Jester judges the preview, not the
 // code, so first it refuses what a merge refuses: a head without a passed
 // review, a PR that would close an issue it doesn't name, a first-screen
 // change without its cost. These come before the wait, so they fail in
