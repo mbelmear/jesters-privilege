@@ -1,13 +1,7 @@
-import {
-  fakeGh,
-  madeUp,
-  recorded,
-  type GhAnswer,
-  type GhCall,
-} from "../../fake-gh";
+import { fakeGh, madeUp, type GhAnswer, type GhCall } from "../../fake-gh";
 
-// No test here can reach GitHub (tests/fake-gh.ts). Recorded answers are from
-// gh 2.103.3.
+// No test here can reach GitHub (tests/fake-gh.ts). Every answer is made up;
+// two copy what gh 2.103.3 printed for run 41899722981.
 jest.mock("node:child_process", () => ({ execFileSync: jest.fn() }));
 
 type Jobs = { failure?: string[]; success?: string[] };
@@ -42,10 +36,13 @@ function answer(args: readonly string[]): GhAnswer {
     const jobs = jobsByRun[runJobs[1] ?? ""] ?? {};
     return jobsAnswer(call.includes('"failure"') ? jobs.failure : jobs.success);
   }
-  if (call.includes("/logs")) return recorded("2026-11-21", JOB_LOG);
+  // Made up: run 41899722981's log lines, recorded 2026-11-21, copied for
+  // the made-up job ids above.
+  if (call.includes("/logs")) return madeUp(JOB_LOG);
   const view = /^run view (\d+)/.exec(call);
-  // Run 41899722981's URL, with the run's id swapped in.
-  if (view) return recorded("2026-11-21", `${RUN_URL}${view[1]}\n`);
+  // Made up: run 41899722981's URL, recorded 2026-11-21, with the run's id
+  // swapped in.
+  if (view) return madeUp(`${RUN_URL}${view[1]}\n`);
   if (call.startsWith("issue list")) {
     // The --jq's shape: an issue's number, or nothing.
     const title = /--search=(.+) in:title/.exec(call)?.[1] ?? "";
