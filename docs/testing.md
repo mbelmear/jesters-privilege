@@ -268,6 +268,8 @@ The check parses; it doesn't draw, and GitHub's Mermaid version isn't this repo'
 
 A workflow's steps are tested like any script: `tests/unit/scripts/workflows.test.ts` runs a step's `run:` block under bash with stubs and checks a step's `if:`. CODING_STANDARDS.md, Workflows, holds the rest, and two of its rules are steps to take before review, not only checks for it: a path the PR's own run can't reach (a schedule, the **Run workflow** button, a step skipped on pull requests) is shown on a throwaway run, and so is a write made with the workflow's token; the first real run after merge is read too. #298's Start Deploy step is both, and its review had to ask: a throwaway workflow added to its PR (#303) and removed before merge started Deploy with that token on the PR's branch, where every job skips (run 45708748133), and docs/deploy.md (Transcripts) says how to read the first real run.
 
+To wait for a throwaway workflow's run, list the branch's runs and match the workflow's name: `gh run list -R <repo> --branch=<branch> --json databaseId,name,status,conclusion`. `--workflow=<file>` finds only workflows on main, and fails with `HTTP 404: workflow … not found on the default branch` for one that is only on the PR, as #345's wait loop did.
+
 ## Merging
 
 Review, the `PR gate` status, and merging each kind of PR: `docs/merging.md`.

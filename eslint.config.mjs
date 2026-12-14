@@ -238,8 +238,8 @@ const eslintConfig = defineConfig([
         // Waiting a fixed count of frames: two waits in a row, or a counted
         // loop that does nothing but wait. A loop that reads the element each
         // frame, in its body or its condition, is the method. These are the
-        // common forms; review holds the rest to the method (CODING_STANDARDS.md,
-        // Browser tests).
+        // common forms; review holds the rest to the method
+        // (CODING_STANDARDS.md, Browser tests).
         ...[
           `${awaitsAFrame} + ${awaitsAFrame}`,
           `${countedLoop} > ${awaitsAFrame}.body`,

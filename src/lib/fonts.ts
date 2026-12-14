@@ -70,3 +70,26 @@ export function unicodeRange(codePoints: Iterable<number>): string {
     )
     .join(", ");
 }
+
+/**
+ * A doc comment for the generated src/app/fonts.ts: one line when it fits in
+ * 80 columns, else wrapped word by word, as tests/unit/comment-width.test.ts
+ * holds every file.
+ */
+export function docComment(text: string): string {
+  const width = 80;
+  const one = `/** ${text} */`;
+  if (one.length <= width) return one;
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(/\s+/)) {
+    if (line && ` * ${line} ${word}`.length > width) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = line ? `${line} ${word}` : word;
+    }
+  }
+  lines.push(line);
+  return ["/**", ...lines.map((l) => ` * ${l}`), " */"].join("\n");
+}

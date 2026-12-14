@@ -1,8 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-// About: why the show is called "Jester's Privilege", the three Jesters' portraits and bios, belief, church,
-// and how to listen.
+// About: why the show is called "Jester's Privilege", the three Jesters'
+// portraits and bios, belief, church, and how to listen.
 const PAGE = "/about";
 
 test.describe("About", () => {

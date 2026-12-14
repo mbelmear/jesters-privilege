@@ -20,7 +20,10 @@ export class FakeGitHub implements GitHub {
    * none was set. Made up: passed unless a test says otherwise.
    */
   gateStatus?: Check = { name: "PR gate", state: "pass", link: "" };
-  /** When the gate status was last set. Made up: after every comment, unless a test says otherwise. */
+  /**
+   * When the gate status was last set. Made up: after every comment, unless a
+   * test says otherwise.
+   */
   gateStatusTime?: string = "2026-06-01T00:00:00Z";
   /** The PR gate workflow's newest run on the head, if it has one. */
   newestGateRun?: GateRun;
@@ -33,7 +36,10 @@ export class FakeGitHub implements GitHub {
    * here, as Michael posts the reviews.
    */
   associations: Record<string, Association> = {};
-  /** Each comment's time, by body. Made up: before the gate status, unless set here. */
+  /**
+   * Each comment's time, by body. Made up: before the gate status, unless set
+   * here.
+   */
   commentTimes: Record<string, string> = {};
   /** A read of the comments throws this, if set. */
   commentsFail?: Error;

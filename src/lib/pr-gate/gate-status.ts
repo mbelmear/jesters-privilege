@@ -12,7 +12,9 @@ import { poll, WAITS } from "./waits";
 export const hasGateStatus = (checks: readonly Check[]) =>
   checks.some((check) => check.name === GATE_STATUS);
 
-/** How the `PR gate` status stands against the newest passed review that counts. */
+/**
+ * How the `PR gate` status stands against the newest passed review that counts.
+ */
 export type GateAge = "current" | "stale" | { unreadable: string };
 
 /**
@@ -46,7 +48,10 @@ export function gateAge(
 // How long the wait for a status lasts, from its first read to its last.
 const GATE_WAIT = `${((WAITS.gateStatus.tries - 1) * WAITS.gateStatus.seconds) / 60} minutes`;
 
-/** What to say when, after the wait, the status is stale or its age can't be read. */
+/**
+ * What to say when, after the wait, the status is stale or its age can't be
+ * read.
+ */
 export function staleGateReport(age: GateAge): string[] {
   if (age === "current") return [];
   if (age === "stale") {
@@ -77,7 +82,8 @@ export async function waitForGate(
     // The first try takes the checks already read; each after reads them again.
     const read = first ? finished : await finishedChecks(pr, head, reader);
     first = false;
-    // None if the connection dropped, or GitHub listed none: keep those read before.
+    // None if the connection dropped, or GitHub listed none: keep those read
+    // before.
     if (read.length) checks = read;
     if (!hasGateStatus(checks)) return undefined;
     age = gateAge(pr, head, checks, reader.github);

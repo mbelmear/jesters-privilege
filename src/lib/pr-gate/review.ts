@@ -1,8 +1,9 @@
-// The review rule the PR gate check (check.ts) and `mark-ready` share: a
-// PR's head needs a passed /code-review, recorded as a "Code review: passed
-// at <sha>" comment (`npm run review-passed`). A head that adds only clean
-// merges of main and version bumps keeps its review, recorded as a comment on that head for the
-// post-merge audit (scripts/audit-merge.sh), which reads the line through
+// The review rule the PR gate check (check.ts) and `mark-ready` share: a PR's
+// head needs a passed /code-review, recorded as a
+// "Code review: passed at <sha>" comment (`npm run review-passed`). A head
+// that adds only clean merges of main and version bumps keeps its review,
+// recorded as a comment on that head for the post-merge audit
+// (scripts/audit-merge.sh), which reads the line through
 // scripts/last-reviewed-sha.sh; a test holds the two to the same reading.
 import type { Association, Comment } from "./github";
 import type { Gate } from "./pr-status";
@@ -18,7 +19,10 @@ const WRITERS: ReadonlySet<Association> = new Set([
   "COLLABORATOR",
 ]);
 
-/** The comments from accounts with write access, the only ones whose reviews count. */
+/**
+ * The comments from accounts with write access, the only ones whose reviews
+ * count.
+ */
 const fromWriters = (comments: readonly Comment[]) =>
   comments.filter(({ association }) => WRITERS.has(association));
 
@@ -31,7 +35,10 @@ export const lastReviewedAt = (comments: readonly Comment[]) =>
   fromWriters(comments).findLast(({ body }) => reviewedIn(body).length)
     ?.createdAt;
 
-/** The commit the newest "Code review: passed at <sha>" line names, in any comment. */
+/**
+ * The commit the newest "Code review: passed at <sha>" line names, in any
+ * comment.
+ */
 export function lastReviewed(comments: readonly string[]): string | undefined {
   return comments.flatMap(reviewedIn).at(-1);
 }
@@ -45,8 +52,8 @@ export type FetchFailed = "check what's here" | "throw";
 
 /**
  * Passes a head the newest passed review names, or one only clean merges of
- * main and version bumps follow, recording that review on the head. Otherwise refuses, saying
- * which commits still need a review.
+ * main and version bumps follow, recording that review on the head. Otherwise
+ * refuses, saying which commits still need a review.
  */
 export function requireReview(
   pr: number,

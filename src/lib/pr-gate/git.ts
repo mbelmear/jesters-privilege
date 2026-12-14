@@ -5,10 +5,10 @@
 export type MergesCleanly = "yes" | "no" | "unknown";
 
 /**
- * What follows a reviewed commit up to a PR's head: only clean merges of
- * main and version bumps, so the review still holds; a commit of the PR's own (or a head the
- * reviewed commit isn't part of); or only merges, but ones that change the
- * PR's files.
+ * What follows a reviewed commit up to a PR's head: only clean merges of main
+ * and version bumps, so the review still holds; a commit of the PR's own (or a
+ * head the reviewed commit isn't part of); or only merges, but ones that change
+ * the PR's files.
  */
 export type SinceReview =
   "clean merges" | "own commits" | "merge changes files";

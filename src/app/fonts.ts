@@ -40,7 +40,10 @@ const gloockRest = localFont({
   ],
 });
 
-/** Body: reading text, preloaded because it's usually the largest paint. Variable weight. */
+/**
+ * Body: reading text, preloaded because it's usually the largest paint.
+ * Variable weight.
+ */
 export const sourceSerif = localFont({
   src: "../fonts/source-serif-4.woff2",
   weight: "400 700",
@@ -57,7 +60,9 @@ export const sourceSerif = localFont({
   ],
 });
 
-/** The rest of sourceSerif's glyphs, fetched only for a letter the subset lacks. */
+/**
+ * The rest of sourceSerif's glyphs, fetched only for a letter the subset lacks.
+ */
 const sourceSerifRest = localFont({
   src: "../fonts/source-serif-4-rest.woff2",
   weight: "400 700",
@@ -78,7 +83,10 @@ const sourceSerifRest = localFont({
   ],
 });
 
-/** The body italic, not preloaded, so only pages that use it download it. It joins the upright's family, so `font-body` covers both. */
+/**
+ * The body italic, not preloaded, so only pages that use it download it. It
+ * joins the upright's family, so `font-body` covers both.
+ */
 export const sourceSerifItalic = localFont({
   src: "../fonts/source-serif-4-italic.woff2",
   weight: "400 700",
@@ -99,7 +107,10 @@ export const sourceSerifItalic = localFont({
   ],
 });
 
-/** The rest of sourceSerifItalic's glyphs, fetched only for a letter the subset lacks. */
+/**
+ * The rest of sourceSerifItalic's glyphs, fetched only for a letter the subset
+ * lacks.
+ */
 const sourceSerifItalicRest = localFont({
   src: "../fonts/source-serif-4-italic-rest.woff2",
   weight: "400 700",
@@ -120,7 +131,11 @@ const sourceSerifItalicRest = localFont({
   ],
 });
 
-/** UI: navigation, buttons, labels, metadata. Not preloaded: it's small text, where swapping in late is harmless, and preloading it delays the first paint of the headline and body. */
+/**
+ * UI: navigation, buttons, labels, metadata. Not preloaded: it's small text,
+ * where swapping in late is harmless, and preloading it delays the first paint
+ * of the headline and body.
+ */
 export const barlowSemiCondensed = localFont({
   src: "../fonts/barlow-semi-condensed-500.woff2",
   weight: "500",
@@ -137,7 +152,10 @@ export const barlowSemiCondensed = localFont({
   ],
 });
 
-/** The rest of barlowSemiCondensed's glyphs, fetched only for a letter the subset lacks. */
+/**
+ * The rest of barlowSemiCondensed's glyphs, fetched only for a letter the
+ * subset lacks.
+ */
 const barlowSemiCondensedRest = localFont({
   src: "../fonts/barlow-semi-condensed-500-rest.woff2",
   weight: "500",
@@ -179,7 +197,10 @@ export const barlowSemiCondensed600 = localFont({
   ],
 });
 
-/** The rest of barlowSemiCondensed600's glyphs, fetched only for a letter the subset lacks. */
+/**
+ * The rest of barlowSemiCondensed600's glyphs, fetched only for a letter the
+ * subset lacks.
+ */
 const barlowSemiCondensed600Rest = localFont({
   src: "../fonts/barlow-semi-condensed-600-rest.woff2",
   weight: "600",

@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { failedTests, nightlyReport, ZIZMOR_JOB } from "@/lib/nightly-report";
 
-// A job's log, as Nightly's run of 2026-11-05 printed it: each failure's detail,
-// then the closing summary, with a flaky test added to show it's left out.
+// A job's log, as Nightly's run of 2026-11-05 printed it: each failure's
+// detail, then the closing summary, with a flaky test added to show it's left
+// out.
 const LOG = [
   "2026-11-05T17:27:39.2325812Z ##[error]  1) [firefox-phone] › e2e/player.spec.ts:62:7 › Persistent player › offers to resume from any page on a return visit ",
   "2026-11-05T17:27:39.2400000Z     Retry #1 ───────────────────────",
@@ -139,8 +140,8 @@ describe("nightlyReport", () => {
     );
   });
 
-  // tests/e2e/near-timeout-reporter.ts's ::error:: line, in the form GitHub prints
-  // Email Routing's above, since no Nightly has printed one yet.
+  // tests/e2e/near-timeout-reporter.ts's ::error:: line, in the form GitHub
+  // prints Email Routing's above, since no Nightly has printed one yet.
   const NEAR_TIMEOUT_LOG = [
     "2026-11-11T09:08:00.0000000Z   421 passed (6.2m)",
     "2026-11-11T09:08:00.1000000Z ##[error]Near its timeout: [firefox-phone] e2e/sweep.spec.ts:114:9 › Every button › keeps its contrast while hovered (dark) took 29.5 s of 30 s",

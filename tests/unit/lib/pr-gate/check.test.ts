@@ -223,7 +223,8 @@ describe("the PR gate check", () => {
   describe("a failed read", () => {
     it("fails the status, naming it, and the run", () => {
       const t = setup();
-      // Made up, in the shape a quiet gh read throws (scripts/pr-gate-github.ts).
+      // Made up, in the shape a quiet gh read throws
+      // (scripts/pr-gate-github.ts).
       t.github.commentsFail = new Error(
         "gh pr view 7 --json=comments: HTTP 502: Bad Gateway\nmore from gh"
       );
@@ -274,7 +275,8 @@ describe("the PR gate check", () => {
     it("fails it when the contents can't be read, after the review passed", () => {
       const t = setup();
       t.github.contents = () => {
-        // Made up, as the gh adapter's contents read refuses a shape it doesn't know.
+        // Made up, as the gh adapter's contents read refuses a shape it doesn't
+        // know.
         throw new Error("gh pr view gave title as undefined");
       };
 

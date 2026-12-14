@@ -146,9 +146,10 @@ describe("the workflows it reads", () => {
     expect(deploy).toMatch(/^name: Deploy$/m);
     const report = readFileSync(".github/workflows/deploy-report.yml", "utf8");
     expect(report).toContain("workflows: [Deploy]");
-    // A run where the feed check passes and nothing deploys ends in success, and
-    // the report job has to run for it, or the feed check's issue never closes.
-    // The Worker's runs count too (tests/unit/scripts/feed-check-workflows.test.ts).
+    // A run where the feed check passes and nothing deploys ends in success,
+    // and the report job has to run for it, or the feed check's issue never
+    // closes. The Worker's runs count too
+    // (tests/unit/scripts/feed-check-workflows.test.ts).
     expect(report).toMatch(
       /conclusion == 'success' &&\s+\(?github\.event\.workflow_run\.event == 'schedule'/
     );

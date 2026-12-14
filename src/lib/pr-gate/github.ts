@@ -87,14 +87,19 @@ export const GATE_JOB = "Set the PR gate status";
 
 /** A run of the PR gate workflow. */
 export type GateRun = {
-  /** Its conclusion, such as "success" or "startup_failure", or its status until it has one. */
+  /**
+   * Its conclusion, such as "success" or "startup_failure", or its status until
+   * it has one.
+   */
   state: string;
   link: string;
 };
 
 export interface GitHub {
   pullRequest(pr: number): PullRequest;
-  /** The PR's head alone, for a poll: a dropped connection throws Disconnected. */
+  /**
+   * The PR's head alone, for a poll: a dropped connection throws Disconnected.
+   */
   head(pr: number): string;
   /** Every check on the PR's head; none before CI starts. */
   checks(pr: number): Check[];
@@ -110,7 +115,10 @@ export interface GitHub {
    * head. A run a comment started is on main's head, so it isn't found here.
    */
   gateRun(head: string): GateRun | undefined;
-  /** When the `PR gate` status on this head was last set, as GitHub's ISO 8601 time; none if it has none. */
+  /**
+   * When the `PR gate` status on this head was last set, as GitHub's ISO 8601
+   * time; none if it has none.
+   */
   gateStatusSetAt(head: string): string | undefined;
   /** A job's log, as the jobs API serves it. */
   jobLog(repo: string, job: string): string;

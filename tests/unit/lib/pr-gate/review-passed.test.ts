@@ -122,7 +122,10 @@ describe("review-passed", () => {
   });
 
   describe("a review of a commit before the head", () => {
-    /** Merges origin/main into `ticket` and pushes, keeping the PR's side of any conflict, as GitHub then shows. */
+    /**
+     * Merges origin/main into `ticket` and pushes, keeping the PR's side of any
+     * conflict, as GitHub then shows.
+     */
     function mergeMain(t: ReturnType<typeof setup>) {
       git(t.dir, "merge", "--quiet", "--no-edit", "-X", "ours", "origin/main");
       git(t.dir, "push", "--quiet", "origin", "ticket");
@@ -130,7 +133,8 @@ describe("review-passed", () => {
       return t.github.pr.head;
     }
 
-    // The PR gate check and mark-ready carry it over to the head, as they do any review.
+    // The PR gate check and mark-ready carry it over to the head, as they do
+    // any review.
     it("records the reviewed commit when only a clean merge of main follows it", async () => {
       const t = setup();
       mainGains(t, "other.md", "other\n");

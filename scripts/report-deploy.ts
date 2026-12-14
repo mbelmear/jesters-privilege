@@ -1,10 +1,9 @@
 // Opens an issue when a run of Deploy fails in its production, feed check or
 // Start Transcribe job, or adds to the one already open, and closes the feed
-// check's once one passes.
-// The logic is src/lib/deploy-report.ts;
-// scripts/failed-run.ts wires in `gh`. --dry-run prints the report for the newest
-// such run of each job and writes nothing, which is how a pull request that
-// changes this shows what it would say.
+// check's once one passes. The logic is src/lib/deploy-report.ts;
+// scripts/failed-run.ts wires in `gh`. --dry-run prints the report for the
+// newest such run of each job and writes nothing, which is how a pull request
+// that changes this shows what it would say.
 // Usage: npm run report-deploy -- <run-id> | --dry-run
 import {
   FEED_CHECK_ISSUE_TITLE,

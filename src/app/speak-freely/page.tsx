@@ -18,8 +18,8 @@ const siteKey = turnstileSiteKey({
   TURNSTILE_SITE_KEY: process.env.TURNSTILE_SITE_KEY,
 });
 
-// Speak Freely: where listeners send the Jesters a Question, Confession, Topic idea,
-// or anything else.
+// Speak Freely: where listeners send the Jesters a Question, Confession, Topic
+// idea, or anything else.
 export default function SpeakFreely() {
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-10 px-4 pt-12 pb-24 sm:px-6 sm:pt-16">

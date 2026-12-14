@@ -32,8 +32,8 @@ type Props = {
 
 /**
  * One Episode's page: its number (or bonus label), title, date, and length,
- * with Play and Share and the Episode's Listen links; then its Show notes and Transcript; then the Episodes
- * published just before and after it.
+ * with Play and Share and the Episode's Listen links; then its Show notes and
+ * Transcript; then the Episodes published just before and after it.
  */
 export function EpisodeDetails({
   sequence,

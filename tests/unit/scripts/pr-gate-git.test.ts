@@ -10,9 +10,9 @@ import { packageFiles } from "../../package-files";
 import { scriptsDir } from "../../paths";
 
 // localGit, the PR gate's Git. Whether a review carries over to a PR's head
-// (sinceReview, src/lib/pr-gate/git.ts) runs here by git in a throwaway repo. These cases held
-// the shell script merge ran to the same reading until both were deleted
-// (#262).
+// (sinceReview, src/lib/pr-gate/git.ts) runs here by git in a throwaway repo.
+// These cases held the shell script merge ran to the same reading until both
+// were deleted (#262).
 
 // Git run from a hook inherits GIT_DIR and GIT_INDEX_FILE, which point every
 // git command at the real repository (merge-holds-branch.test.ts tells that

@@ -17,23 +17,29 @@ const ROOT = "896f72d8cc0801a7b27e006b62ab7415ce88f714";
 let tags: Record<string, GhAnswer>;
 let created: Error | undefined;
 
+/** The call prsOf makes for a commit, as gh was asked it. */
+const pullsOf = (sha: string) =>
+  `api repos/{owner}/{repo}/commits/${sha}/pulls --jq=.[].number`;
+
 const PULLS: Record<string, GhAnswer> = {
-  [MERGED]: recorded("2026-12-14", "341\n"),
-  [EARLIER]: recorded("2026-12-14", "285\n"),
-  [ROOT]: recorded("2026-12-14", ""),
+  [MERGED]: recorded("2026-12-14", pullsOf(MERGED), "341\n"),
+  [EARLIER]: recorded("2026-12-14", pullsOf(EARLIER), "285\n"),
+  [ROOT]: recorded("2026-12-14", pullsOf(ROOT), ""),
 };
 
 function answer(args: readonly string[]): GhAnswer {
   const call = args.join(" ");
   const ref = /git\/matching-refs\/tags\/(\S+)/.exec(call);
-  // Recorded: v9.9.9, a tag the repo hasn't, printed nothing.
-  if (ref) return tags[ref[1] ?? ""] ?? recorded("2026-12-14", "");
+  // Made up: what v9.9.9, a tag the repo hasn't, printed (recorded
+  // 2026-12-14), for any tag a test leaves unset.
+  if (ref) return tags[ref[1] ?? ""] ?? madeUp("");
   const pulls = /commits\/([0-9a-f]+)\/pulls/.exec(call);
   if (pulls) {
     const found = PULLS[pulls[1] ?? ""];
     if (found) return found;
   }
-  // Made up, in the shape --jq=.object.sha gives: the commit a tag object names.
+  // Made up, in the shape --jq=.object.sha gives: the commit a tag object
+  // names.
   if (/git\/tags\/[0-9a-f]+ /.test(call)) return madeUp(`${EARLIER}\n`);
   if (call.startsWith("release create")) {
     if (created) throw created;
@@ -89,7 +95,11 @@ describe("release", () => {
 
   // Pins the "<type> <sha>" shape the made-up answers above copy.
   it("reads v1.0.0, a lightweight tag, as its commit", () => {
-    tags["v1.0.0"] = recorded("2026-12-14", `commit ${EARLIER}\n`);
+    tags["v1.0.0"] = recorded(
+      "2026-12-14",
+      'api repos/{owner}/{repo}/git/matching-refs/tags/v1.0.0 --jq=.[] | select(.ref == "refs/tags/v1.0.0") | .object.type + " " + .object.sha',
+      `commit ${EARLIER}\n`
+    );
 
     expect(ghReleases.taggedCommit("v1.0.0")).toBe(EARLIER);
   });

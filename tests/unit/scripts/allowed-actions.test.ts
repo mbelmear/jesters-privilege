@@ -10,7 +10,9 @@ import {
 } from "../../../scripts/allowed-actions";
 import { repoRoot } from "../../paths";
 
-// Made up, in the shape `gh api repos/{owner}/{repo}/actions/permissions/selected-actions` gives.
+// Made up, in the shape
+// `gh api repos/{owner}/{repo}/actions/permissions/selected-actions`
+// gives.
 const policy: ActionsPolicy = {
   github_owned_allowed: true,
   verified_allowed: false,

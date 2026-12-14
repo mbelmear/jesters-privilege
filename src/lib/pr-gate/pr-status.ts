@@ -50,7 +50,10 @@ const asGhTable = (a: Check, b: Check) =>
 // As Go compares strings, which gh does: capitals sort before lower case.
 const byByte = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** Returns the exit code: 0 when every check passed, `PR gate` among them, and it merges cleanly. */
+/**
+ * Returns the exit code: 0 when every check passed, `PR gate` among them, and
+ * it merges cleanly.
+ */
 export async function prStatus(pr: number, gate: Gate): Promise<number> {
   try {
     return await report(pr, gate);
@@ -93,7 +96,8 @@ export async function waitForHead(
   out(`#${pr} at ${short(head)}`);
 
   // A PR that already conflicts would only be refused after the checks, so say
-  // so now. Main can still move during the wait, so it's asked again at the end.
+  // so now. Main can still move during the wait, so it's asked again at the
+  // end.
   if (git.mergesCleanly(head) === "no") {
     out(
       "Merges cleanly with main: no (CONFLICTING); merge origin/main in and push first."

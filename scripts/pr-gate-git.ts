@@ -64,7 +64,9 @@ export function localGit(
     loud(fetchScript, ["--quiet", "origin", "main", head]).status === 0;
   const isAncestor = (ancestor: string, commit: string) =>
     run("git", ["merge-base", "--is-ancestor", ancestor, commit]).status === 0;
-  /** git's output, or an error naming the command, where, and git's first line. */
+  /**
+   * git's output, or an error naming the command, where, and git's first line.
+   */
   const read = (args: string[]) => {
     const result = run("git", args);
     if (result.status === 0) return result.stdout;
@@ -109,7 +111,10 @@ export function localGit(
     }
     return lines.join("\n");
   };
-  /** Whether a commit (not a merge) changes nothing but the versions in VERSION_FILES. */
+  /**
+   * Whether a commit (not a merge) changes nothing but the versions in
+   * VERSION_FILES.
+   */
   const onlyVersion = (commit: string) => {
     const names = loud("git", [
       "diff",

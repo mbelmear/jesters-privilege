@@ -29,10 +29,11 @@ const exited = (status: number, stderr: string, stdout = "") =>
 
 describe("the gh GitHub", () => {
   it("reads a PR's state, branch and head in one call", () => {
-    // Recorded: PR #256 (its state then MERGED).
+    // Recorded: PR #256 on 2026-11-20, while still open (it merged that day).
     answer = () =>
       recorded(
         "2026-11-20",
+        "pr view 256 --json=state,headRefName,headRefOid --jq=[.state, .headRefName, .headRefOid] | @tsv",
         "OPEN\tepisode-visit\t5c8068b2027589f957bc1f5a201e182b30c90038\n"
       );
 
@@ -54,7 +55,11 @@ describe("the gh GitHub", () => {
 
   it("reads the head alone, saying a dropped connection apart", () => {
     answer = () =>
-      recorded("2026-12-08", "774be7bb4b260fbb48573e80b7ca96d28e945c95\n");
+      recorded(
+        "2026-12-08",
+        "pr view 323 --json=headRefOid --jq=.headRefOid",
+        "774be7bb4b260fbb48573e80b7ca96d28e945c95\n"
+      );
     expect(ghGitHub.head(323)).toBe("774be7bb4b260fbb48573e80b7ca96d28e945c95");
     expect(calls()).toEqual([
       ["pr", "view", "323", "--json=headRefOid", "--jq=.headRefOid"],
@@ -81,7 +86,12 @@ describe("the gh GitHub", () => {
       "Playwright (Chromium, WebKit)\tpass\thttps://github.com/mbelmear/jesters-privilege/actions/runs/44780476936/job/136442437798\t\nPreview URL\tpass\thttps://github.com/mbelmear/jesters-privilege/actions/runs/44780476877/job/136441635231\t\n";
 
     it("reads each check's name, bucket and link", () => {
-      answer = () => recorded("2026-12-12", SAMPLE);
+      answer = () =>
+        recorded(
+          "2026-12-12",
+          "pr checks 256 --json=name,bucket,link,description --jq=.[] | [.name, .bucket, .link, .description] | @tsv",
+          SAMPLE
+        );
 
       expect(ghGitHub.checks(256)).toEqual([
         {
@@ -111,6 +121,7 @@ describe("the gh GitHub", () => {
       answer = () =>
         recorded(
           "2026-12-12",
+          "pr checks 327 --json=name,bucket,link,description --jq=.[] | [.name, .bucket, .link, .description] | @tsv",
           "Lint workflows\tpass\thttps://github.com/mbelmear/jesters-privilege/actions/runs/49037678472/job/150836318996\t\nPR gate\tpass\thttps://github.com/mbelmear/jesters-privilege/actions/runs/49038327497\tReviewed at b54ffc0; closes only what it names; first-screen cost shown or not needed\n"
         );
 
@@ -199,7 +210,8 @@ describe("the gh GitHub", () => {
       );
     };
 
-    // Kept from printing, as the comments are polled, so the error thrown says it.
+    // Kept from printing, as the comments are polled, so the error thrown says
+    // it.
     expect(() => ghGitHub.comments(99999)).toThrow(
       "gh pr view 99999 --json=comments: GraphQL: Could not resolve to a PullRequest with the number of 99999. (repository.pullRequest)"
     );
@@ -210,6 +222,7 @@ describe("the gh GitHub", () => {
     answer = () =>
       recorded(
         "2026-12-12",
+        "pr view 221 --json=comments --jq=[.comments[] | {body, association: .authorAssociation, createdAt}]",
         '[{"association":"OWNER","body":"For the Jester, on the preview: open `/styleguide`.","createdAt":"2026-11-13T21:35:44Z"},{"association":"NONE","body":"\\u003c!-- deploy-preview --\\u003e\\n**Preview:** https://pr-221-jesters-privilege.jestersprivilege.workers.dev\\n\\nBuilt from fba0575902521d377b4b061cf1af908a600002ae. This comment updates on every push.","createdAt":"2026-11-13T21:37:05Z"},{"association":"OWNER","body":"Code review: passed at fba0575902521d377b4b061cf1af908a600002ae","createdAt":"2026-11-13T21:52:55Z"}]\n'
       );
 
@@ -271,7 +284,8 @@ describe("the gh GitHub", () => {
     );
   });
 
-  // Its output, the status as JSON, is kept from the run's log; its errors print.
+  // Its output, the status as JSON, is kept from the run's log; its errors
+  // print.
   it("sets the PR gate status on a commit", () => {
     ghGitHub.setStatus("fba0575902521d377b4b061cf1af908a600002ae", {
       state: "failure",
@@ -344,7 +358,12 @@ describe("the gh GitHub", () => {
     });
 
     it("reads a PR's text, what it closes, its commit messages and its files in one call", () => {
-      answer = () => recorded("2026-11-20", SAMPLE);
+      answer = () =>
+        recorded(
+          "2026-11-20",
+          "pr view 213 --json=title,body,closingIssuesReferences,commits,files",
+          SAMPLE
+        );
 
       expect(ghGitHub.contents(213)).toEqual({
         title:
@@ -465,6 +484,7 @@ describe("the gh GitHub", () => {
       answer = () =>
         recorded(
           "2026-12-07",
+          "api -X GET repos/{owner}/{repo}/actions/workflows/pr-gate.yml/runs -f head_sha=d5fdd3efc739b73b857540b88b2455697fd96d25 -f per_page=1 --jq=.workflow_runs[] | [.conclusion // .status, .html_url] | @tsv",
           "startup_failure\thttps://github.com/mbelmear/jesters-privilege/actions/runs/47699374967\n"
         );
 
@@ -489,7 +509,12 @@ describe("the gh GitHub", () => {
 
     it("is none on a head it never ran on", () => {
       // Recorded: this head, which no PR has.
-      answer = () => recorded("2026-12-07", "");
+      answer = () =>
+        recorded(
+          "2026-12-07",
+          "api -X GET repos/{owner}/{repo}/actions/workflows/pr-gate.yml/runs -f head_sha=0000000000000000000000000000000000000001 -f per_page=1 --jq=.workflow_runs[] | [.conclusion // .status, .html_url] | @tsv",
+          ""
+        );
 
       expect(
         ghGitHub.gateRun("0000000000000000000000000000000000000001")
@@ -500,7 +525,12 @@ describe("the gh GitHub", () => {
   describe("gateStatusSetAt", () => {
     it("reads when the gate's status on a head was last set", () => {
       // Recorded: PR #327's head.
-      answer = () => recorded("2026-12-12", "2026-12-12T23:08:26Z\n");
+      answer = () =>
+        recorded(
+          "2026-12-12",
+          'api repos/{owner}/{repo}/commits/b54ffc0de0ca1823b857f38e1fa018fc40f12fd6/status --jq=.statuses[] | select(.context == "PR gate") | .updated_at',
+          "2026-12-12T23:08:26Z\n"
+        );
 
       expect(
         ghGitHub.gateStatusSetAt("b54ffc0de0ca1823b857f38e1fa018fc40f12fd6")
@@ -515,7 +545,8 @@ describe("the gh GitHub", () => {
     });
 
     it("says gh's error when it can't read the status", () => {
-      // Recorded: gh api repos/{owner}/{repo}/commits/no-such-ref/status (gh 2.103.3, 2026-12-12).
+      // Recorded with gh 2.103.3 on 2026-12-12:
+      // gh api repos/{owner}/{repo}/commits/no-such-ref/status
       answer = () => {
         throw exited(1, "gh: Ref not found (HTTP 404)\n");
       };
@@ -528,7 +559,12 @@ describe("the gh GitHub", () => {
 
     it("is none on a head with no gate status", () => {
       // Recorded: main's head 7dc64ea, which has no statuses.
-      answer = () => recorded("2026-12-12", "");
+      answer = () =>
+        recorded(
+          "2026-12-12",
+          'api repos/{owner}/{repo}/commits/7dc64ea/status --jq=.statuses[] | select(.context == "PR gate") | .updated_at',
+          ""
+        );
 
       expect(ghGitHub.gateStatusSetAt("7dc64ea")).toBeUndefined();
     });

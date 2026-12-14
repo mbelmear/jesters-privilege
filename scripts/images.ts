@@ -22,7 +22,8 @@ const PUBLIC = "public";
 const OUT = path.join(PUBLIC, IMAGE_ROOT);
 // What decides an image's files and whether they pass the phone budget. CI
 // restores older images (.github/actions/image-cache), and a set whose stamp
-// matches is neither remade nor rechecked, so an edit here must change the stamp.
+// matches is neither remade nor rechecked, so an edit here must change the
+// stamp.
 const MAKERS = ["scripts/images.ts", "src/lib/phone-budget.ts"];
 
 async function main() {

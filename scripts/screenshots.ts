@@ -4,7 +4,8 @@
 // size's first screen at full size: the phone's is where most visitors land
 // from Instagram, and a full desktop page shrinks past reading (#243's had to
 // be cropped). It also prints the page's tab title, which no screenshot shows.
-// It refuses a missing or stale build in out/; run `npm run build` first. Usage:
+// It refuses a missing or stale build in out/; run `npm run build` first.
+// Usage:
 //   npm run screenshots -- <page path> [folder] [--click <name>]... [--fill <label>=<text>]... [--drop-audio] [--submit <status>=<json>] [--grant clipboard] [--storage <key>=<json>]... [--element <selector>]... [--missing]
 // A path the site doesn't have answers with the 404 page, so it fails unless
 // --missing says the 404 page is the one to shoot: #123's prompt named
@@ -19,10 +20,10 @@
 //   npm run screenshots -- /episodes/2 --click "Play Episode 2" --click "Show player controls"
 //   npm run screenshots -- /episodes/1 --click "Play Episode 1" --drop-audio
 // Since that silence never fails, only --drop-audio reaches the player's
-// failure.
-// The static server has no Worker: --submit answers POST /api/submit as it
-// would and waits for Turnstile's test key to pass before the steps
-// (tests/e2e/speak-freely.ts). Without it a send can't succeed or fail on purpose.
+// failure. The static server has no Worker: --submit answers POST /api/submit
+// as it would and waits for Turnstile's test key to pass before the steps
+// (tests/e2e/speak-freely.ts). Without it a send can't succeed or fail on
+// purpose.
 //   npm run screenshots -- /speak-freely --submit '200={"ok":true}' --fill "Message=Why skinny jeans?" --click "You can mention this on the show." --click Send
 //   npm run screenshots -- /speak-freely --submit '502={"ok":false,"error":"delivery"}' --fill …
 // --grant clipboard lets Share copy the link; without it the copy fails.
