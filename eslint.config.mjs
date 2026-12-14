@@ -27,6 +27,20 @@ const inStrings = (pattern, message) =>
     `TemplateElement[value.raw=/${pattern}/]`,
   ].map((selector) => ({ selector, message }));
 
+// The timing method for a browser test of motion, which messages point at.
+const readEveryFrame =
+  "Inside evaluate, read the element as it mounts and every frame until it first moves (docs/testing.md, Browser tests (Playwright)).";
+// A statement that only waits one rendered frame: await new Promise(f), where
+// f is requestAnimationFrame, window.requestAnimationFrame, or an arrow that
+// calls it, (r) => requestAnimationFrame(r).
+const awaitsAFrame =
+  "ExpressionStatement[expression.type='AwaitExpression'][expression.argument.type='NewExpression'][expression.argument.callee.name='Promise']:matches([expression.argument.arguments.0.name='requestAnimationFrame'], [expression.argument.arguments.0.property.name='requestAnimationFrame'], [expression.argument.arguments.0.body.callee.name='requestAnimationFrame'])";
+// A loop whose condition only counts: a counter against a number or a
+// variable (i < 5, i < frames, with an update), n--, or n-- > 0. A condition
+// that reads the page (el.x === start, i < 60 && el.offsetWidth === 0) isn't.
+const countedLoop =
+  ":matches(ForStatement[update][test.type='BinaryExpression'][test.operator=/^[<>]=?$/][test.left.type='Identifier']:matches([test.right.type='Literal'], [test.right.type='Identifier']), :matches(WhileStatement, DoWhileStatement):matches([test.type='UpdateExpression'], [test.type='BinaryExpression'][test.left.type='UpdateExpression']))";
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -207,8 +221,10 @@ const eslintConfig = defineConfig([
     },
   },
   // A sub-second poll times wall-clock milliseconds, which CI's WebKit can
-  // spend rendering no frames at all (#60). An empty toContainText matches
-  // any element, as an empty toHaveTextContent does in Jest.
+  // spend rendering no frames at all (#60). A fixed count of frames is too few
+  // under load, when Motion can take a few to apply even an instant value
+  // (#322). An empty toContainText matches any element, as an empty
+  // toHaveTextContent does in Jest.
   {
     files: ["tests/e2e/**"],
     rules: {
@@ -217,9 +233,21 @@ const eslintConfig = defineConfig([
         {
           selector:
             "CallExpression[callee.object.name='expect'][callee.property.name='poll'] > ObjectExpression > Property:matches([key.name='timeout'], [key.value='timeout'])[value.value<1000]",
-          message:
-            "Sub-second expect.poll timeout. Count rendered frames instead: await two requestAnimationFrames inside evaluate, then measure once (docs/testing.md, Browser tests (Playwright)).",
+          message: `Sub-second expect.poll timeout. Count rendered frames instead. ${readEveryFrame}`,
         },
+        // Waiting a fixed count of frames: two waits in a row, or a counted
+        // loop that does nothing but wait. A loop that reads the element each
+        // frame, in its body or its condition, is the method. These are the
+        // common forms; review holds the rest to the method (CODING_STANDARDS.md,
+        // Browser tests).
+        ...[
+          `${awaitsAFrame} + ${awaitsAFrame}`,
+          `${countedLoop} > ${awaitsAFrame}.body`,
+          `${countedLoop} > BlockStatement.body[body.length=1] > ${awaitsAFrame}`,
+        ].map((selector) => ({
+          selector,
+          message: `Waits a fixed count of frames, too few under load (#322). ${readEveryFrame}`,
+        })),
         {
           selector:
             "CallExpression[callee.property.name='toContainText'][arguments.0.value='']",

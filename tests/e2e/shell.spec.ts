@@ -176,6 +176,7 @@ test.describe("Mobile menu", () => {
     // let the 200 ms slide finish, so on such a run this can't catch a slide.
     const transform = await menu.evaluate(async (el) => {
       await new Promise(requestAnimationFrame);
+      // eslint-disable-next-line no-restricted-syntax -- #342 moves this test off a fixed count of frames
       await new Promise(requestAnimationFrame);
       return getComputedStyle(el).transform;
     });

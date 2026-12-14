@@ -33,6 +33,7 @@
     "compiled-classes": "tsx scripts/compiled-classes.ts",
     "diagrams": "tsx scripts/diagrams.ts",
     "trace": "tsx scripts/trace-summary.ts",
+    "under-load": "scripts/under-load.sh",
     "ci-times": "tsx scripts/ci-times.ts",
     "test-times": "tsx scripts/test-times.ts",
     "format": "prettier --write .",
