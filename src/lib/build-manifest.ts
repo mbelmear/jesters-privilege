@@ -31,6 +31,8 @@ export type BuildRecord = {
 export type BuildManifest = BuildRecord & {
   // The git commit the deploy was built from, or null for a local build.
   commit: string | null;
+  // The site's version, package.json's (docs/deploy.md, Versions; #338).
+  version: string;
 };
 
 // The record of a build that read this snapshot.
@@ -112,13 +114,22 @@ export function parseBuildManifest(value: unknown): BuildManifest {
   if (!("commit" in value)) {
     throw new Error("Build manifest is missing commit");
   }
+  if (!("version" in value)) {
+    throw new Error("Build manifest is missing version");
+  }
   if (!("episodeListenLinks" in value)) {
     throw new Error("Build manifest is missing episodeListenLinks");
   }
   if (!("transcripts" in value)) {
     throw new Error("Build manifest is missing transcripts");
   }
-  const { newestEpisodeGuid, commit, episodeListenLinks, transcripts } = value;
+  const {
+    newestEpisodeGuid,
+    commit,
+    version,
+    episodeListenLinks,
+    transcripts,
+  } = value;
   if (!isStringOrNull(newestEpisodeGuid)) {
     throw new Error(
       "Build manifest newestEpisodeGuid must be a string or null"
@@ -127,9 +138,13 @@ export function parseBuildManifest(value: unknown): BuildManifest {
   if (!isStringOrNull(commit)) {
     throw new Error("Build manifest commit must be a string or null");
   }
+  if (typeof version !== "string") {
+    throw new Error("Build manifest version must be a string");
+  }
   return {
     newestEpisodeGuid,
     commit,
+    version,
     episodeListenLinks: parseListedEpisodes(episodeListenLinks),
     transcripts: parseGuids(transcripts),
   };

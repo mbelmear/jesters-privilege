@@ -2,11 +2,12 @@ import { compareRecords, parseBuildManifest } from "@/lib/build-manifest";
 import { EPISODE_1, EPISODE_2, record } from "../../build-records";
 
 describe("parseBuildManifest", () => {
-  it("reads the newest Episode, commit, and Transcripts a deploy was built with", () => {
+  it("reads the newest Episode, commit, version, and Transcripts a deploy was built with", () => {
     expect(
       parseBuildManifest({
         newestEpisodeGuid: "https://www.spreaker.com/episode/61234567",
         commit: "7c625bc",
+        version: "1.1.0",
         episodeListenLinks: {
           "apple-podcasts": ["https://www.spreaker.com/episode/61234567"],
         },
@@ -15,6 +16,7 @@ describe("parseBuildManifest", () => {
     ).toEqual({
       newestEpisodeGuid: "https://www.spreaker.com/episode/61234567",
       commit: "7c625bc",
+      version: "1.1.0",
       episodeListenLinks: {
         "apple-podcasts": ["https://www.spreaker.com/episode/61234567"],
       },
@@ -27,12 +29,14 @@ describe("parseBuildManifest", () => {
       parseBuildManifest({
         newestEpisodeGuid: null,
         commit: null,
+        version: "1.1.0",
         episodeListenLinks: {},
         transcripts: [],
       })
     ).toEqual({
       newestEpisodeGuid: null,
       commit: null,
+      version: "1.1.0",
       episodeListenLinks: {},
       transcripts: [],
     });
@@ -45,17 +49,27 @@ describe("parseBuildManifest", () => {
   });
 
   it("names the field that is missing", () => {
-    const links = { episodeListenLinks: {}, transcripts: [] };
+    const links = { version: "1.1.0", episodeListenLinks: {}, transcripts: [] };
     expect(() => parseBuildManifest({ commit: "7c625bc", ...links })).toThrow(
       "Build manifest is missing newestEpisodeGuid"
     );
     expect(() =>
       parseBuildManifest({ newestEpisodeGuid: null, ...links })
     ).toThrow("Build manifest is missing commit");
+    // A live site built before 1.1.0 (#338) has none.
     expect(() =>
       parseBuildManifest({
         newestEpisodeGuid: null,
         commit: null,
+        episodeListenLinks: {},
+        transcripts: [],
+      })
+    ).toThrow("Build manifest is missing version");
+    expect(() =>
+      parseBuildManifest({
+        newestEpisodeGuid: null,
+        commit: null,
+        version: "1.1.0",
         transcripts: [],
       })
     ).toThrow("Build manifest is missing episodeListenLinks");
@@ -63,6 +77,7 @@ describe("parseBuildManifest", () => {
       parseBuildManifest({
         newestEpisodeGuid: null,
         commit: null,
+        version: "1.1.0",
         episodeListenLinks: {},
       })
     ).toThrow("Build manifest is missing transcripts");
@@ -72,6 +87,7 @@ describe("parseBuildManifest", () => {
     const valid = {
       newestEpisodeGuid: null,
       commit: null,
+      version: "1.1.0",
       episodeListenLinks: {},
       transcripts: [],
     };
@@ -80,6 +96,10 @@ describe("parseBuildManifest", () => {
     ).toThrow("Build manifest newestEpisodeGuid must be a string or null");
     expect(() => parseBuildManifest({ ...valid, commit: false })).toThrow(
       "Build manifest commit must be a string or null"
+    );
+    // Always package.json's, so never null.
+    expect(() => parseBuildManifest({ ...valid, version: null })).toThrow(
+      "Build manifest version must be a string"
     );
     expect(() =>
       parseBuildManifest({ ...valid, episodeListenLinks: [] })
@@ -107,6 +127,7 @@ describe("parseBuildManifest", () => {
       parseBuildManifest({
         newestEpisodeGuid: null,
         commit: null,
+        version: "1.1.0",
         episodeListenLinks: { rss: [] },
         transcripts: [],
       })
