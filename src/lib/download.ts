@@ -5,11 +5,13 @@ export type TextResponse = Pick<
   "ok" | "status" | "statusText" | "text"
 >;
 // What a request sends besides its URL: the token request to Spotify posts a
-// form, and its lookup carries the token. Every other download is a plain GET.
+// form, and its lookup carries the token; the live build manifest is read
+// past any cache (#346). Every other download is a plain GET.
 export type FetchInit = {
   method?: "POST";
   headers?: Record<string, string>;
   body?: string;
+  cache?: "no-store";
 };
 export type Fetch = (url: string, init?: FetchInit) => Promise<TextResponse>;
 

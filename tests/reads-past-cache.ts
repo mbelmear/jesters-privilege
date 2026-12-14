@@ -1,9 +1,9 @@
-// Holds the addresses a reader of the live build manifest asked for to the
-// ones that read past any cache: each the manifest's with a query, no two
+// Holds the `reads` addresses a reader of the live build manifest asked for
+// to ones that read past any cache: each the manifest's with a query, no two
 // alike, since a cache can hold the plain address's previous deploy for
 // minutes after one (#346).
-export function manifestPastCache(addresses: string[]): void {
-  expect(addresses.length).toBeGreaterThan(1);
+export function expectReadsPastCache(addresses: string[], reads: number): void {
+  expect(addresses).toHaveLength(reads);
   for (const address of addresses) {
     expect(address).toMatch(
       /^https:\/\/jestersprivilegepodcast\.com\/build-manifest\.json\?.+/

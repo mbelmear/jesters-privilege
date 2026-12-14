@@ -6,7 +6,7 @@ import type { Fetch } from "@/lib/download";
 import { runFeedCheck, type FeedCheckEnv } from "@/lib/feed-check";
 import { EPISODE_1, EPISODE_2, record } from "../../build-records";
 import { fakeFetch, madeUpResponse, type FetchAnswer } from "../../fake-fetch";
-import { manifestPastCache } from "../../manifest-past-cache";
+import { expectReadsPastCache } from "../../reads-past-cache";
 
 const SITE = "https://jestersprivilegepodcast.com";
 
@@ -27,9 +27,10 @@ function liveSite(answer: FetchAnswer | Error) {
 }
 
 // Made up: a manifest as the build writes it, feeding the comparison.
+const deployed = (live: BuildRecord) =>
+  madeUpResponse({ ...live, commit: "7c625bc", version: "1.1.0" });
 const deployedWith = (live: BuildRecord): Fetch =>
-  liveSite(madeUpResponse({ ...live, commit: "7c625bc", version: "1.1.0" }))
-    .fetch;
+  liveSite(deployed(live)).fetch;
 
 // Made up: any status but 2xx fails the read alike.
 const NOT_FOUND = madeUpResponse("<!doctype html><h1>Not found</h1>", {
@@ -153,19 +154,21 @@ describe("runFeedCheck", () => {
 
   // A cache can hold the plain address's previous deploy for minutes (#346).
   it("reads the live manifest past any cache, at a new address each run", async () => {
-    // Made up: a manifest as the build writes it, feeding the comparison.
-    const live = liveSite(
-      madeUpResponse({
-        ...record(EPISODE_1),
-        commit: "7c625bc",
-        version: "1.1.0",
-      })
-    );
+    const live = liveSite(deployed(record(EPISODE_1)));
     for (let run = 0; run < 2; run++) {
       const { env } = workflow(live.fetch, async () => record(EPISODE_1));
       expect(await runFeedCheck(SITE, env)).toBe(0);
     }
-    manifestPastCache(live.spy.mock.calls.map(([url]) => String(url)));
+    const calls = live.spy.mock.calls;
+    expectReadsPastCache(
+      calls.map(([url]) => String(url)),
+      2
+    );
+    // Node's fetch keeps no cache today; this keeps it from using one.
+    expect(calls.map(([, init]) => init?.cache)).toEqual([
+      "no-store",
+      "no-store",
+    ]);
   });
 
   it.each<[string, FetchAnswer | Error, string]>([

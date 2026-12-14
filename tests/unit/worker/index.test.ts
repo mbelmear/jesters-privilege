@@ -73,7 +73,7 @@ describe("Worker", () => {
   // _headers rules don't reach a Worker that runs first (#346).
   it("serves the build manifest for no cache to keep, at any query", async () => {
     const env = fakeEnv().env;
-    // Cloudflare's default for every asset (static-assets/headers docs).
+    // Made up: any header the asset comes with, to see it kept or replaced.
     env.ASSETS = {
       fetch: async (request: Request) =>
         new Response(`asset ${request.url}`, {

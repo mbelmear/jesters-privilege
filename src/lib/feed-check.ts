@@ -69,8 +69,11 @@ async function readLiveManifest(
   const url = site + BUILD_MANIFEST_PATH;
   // A query of its own reads past any cached copy, which can be the previous
   // deploy's for minutes after one (#346). Errors name the plain address.
-  const text = await downloadText("Build manifest", url, (address, init) =>
-    fetch(`${address}?${crypto.randomUUID()}`, init)
+  const text = await downloadText(
+    "Build manifest",
+    url,
+    (address, init) => fetch(`${address}?${crypto.randomUUID()}`, init),
+    { cache: "no-store" }
   );
   let value: unknown;
   try {
