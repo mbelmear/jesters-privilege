@@ -27,6 +27,14 @@ const inStrings = (pattern, message) =>
     `TemplateElement[value.raw=/${pattern}/]`,
   ].map((selector) => ({ selector, message }));
 
+// The timing method for a browser test of motion, which messages point at.
+const readEveryFrame =
+  "Inside evaluate, read the element as it mounts and every frame until it first moves (docs/testing.md, Browser tests (Playwright)).";
+// A statement that only waits one rendered frame:
+// await new Promise(requestAnimationFrame), or with (r) => requestAnimationFrame(r).
+const awaitsAFrame =
+  "ExpressionStatement[expression.type='AwaitExpression'][expression.argument.type='NewExpression'][expression.argument.callee.name='Promise']:matches([expression.argument.arguments.0.name='requestAnimationFrame'], [expression.argument.arguments.0.body.callee.name='requestAnimationFrame'])";
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -219,18 +227,19 @@ const eslintConfig = defineConfig([
         {
           selector:
             "CallExpression[callee.object.name='expect'][callee.property.name='poll'] > ObjectExpression > Property:matches([key.name='timeout'], [key.value='timeout'])[value.value<1000]",
-          message:
-            "Sub-second expect.poll timeout. Count rendered frames instead: inside evaluate, read the element as it mounts and every frame until it first moves (docs/testing.md, Browser tests (Playwright)).",
+          message: `Sub-second expect.poll timeout. Count rendered frames instead. ${readEveryFrame}`,
         },
+        // Waiting a fixed count of frames: two waits in a row, or a counted
+        // loop (for with an update, while (n--)) that does nothing but wait.
+        // A loop that reads each frame, in its body or its condition, is the
+        // method.
         ...[
-          // await new Promise(requestAnimationFrame); twice in a row
-          "ExpressionStatement[expression.type='AwaitExpression'][expression.argument.callee.name='Promise'][expression.argument.arguments.0.name='requestAnimationFrame'] + ExpressionStatement[expression.type='AwaitExpression'][expression.argument.callee.name='Promise'][expression.argument.arguments.0.name='requestAnimationFrame']",
-          // for (let i = 0; i < frames; i++) await new Promise(requestAnimationFrame);
-          "ForStatement[test.type='BinaryExpression'] AwaitExpression > NewExpression[callee.name='Promise'] > Identifier[name='requestAnimationFrame']",
+          `${awaitsAFrame} + ${awaitsAFrame}`,
+          `:matches(ForStatement[update], WhileStatement[test.type='UpdateExpression'], DoWhileStatement[test.type='UpdateExpression']) > ${awaitsAFrame}.body`,
+          `:matches(ForStatement[update], WhileStatement[test.type='UpdateExpression'], DoWhileStatement[test.type='UpdateExpression']) > BlockStatement.body[body.length=1] > ${awaitsAFrame}`,
         ].map((selector) => ({
           selector,
-          message:
-            "Waits a fixed count of frames, too few under load (#322). Inside evaluate, read the element as it mounts and every frame until it first moves (docs/testing.md, Browser tests (Playwright)).",
+          message: `Waits a fixed count of frames, too few under load (#322). ${readEveryFrame}`,
         })),
         {
           selector:

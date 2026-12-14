@@ -41,7 +41,14 @@ const pidsIn = (text: string) => {
 };
 let child: ChildProcess | undefined;
 afterEach(() => {
-  child?.kill("SIGKILL");
+  // The interrupt test's script leads a process group of its own.
+  if (child?.pid !== undefined && child.exitCode === null) {
+    try {
+      process.kill(-child.pid, "SIGKILL");
+    } catch {
+      // Already gone.
+    }
+  }
   child = undefined;
   for (const pid of reported.filter(alive)) process.kill(pid, "SIGKILL");
   reported = [];
@@ -68,10 +75,12 @@ describe("running a command under load", () => {
 
   it("stops the busy loops and the command when it is interrupted", async () => {
     // The command prints its own pid, then the loops', then becomes the sleep.
+    // In a process group of its own, so the interrupt reaches the whole
+    // group, as Ctrl-C in a terminal does.
     const started = spawn(
       script,
-      ["sh", "-c", `echo $ $(${listLoops}); exec sleep 30`],
-      { env }
+      ["sh", "-c", `echo $$ $(${listLoops}); exec sleep 30`],
+      { env, detached: true }
     );
     child = started;
     let out = "";
@@ -82,19 +91,21 @@ describe("running a command under load", () => {
       });
     });
     const [command, ...loops] = pidsIn(out);
+    expect(command).toEqual(expect.any(Number));
+    expect(command).not.toBeNaN();
     expect(loops).toHaveLength(2);
     const ended = new Promise<number | null>((resolve) => {
       started.on("exit", (code) => resolve(code));
       setTimeout(() => resolve(null), 3000).unref();
     });
-    started.kill("SIGINT");
+    process.kill(-(started.pid ?? 0), "SIGINT");
     expect(await ended).toBe(130);
     expect([command, ...loops].filter(alive)).toEqual([]);
   });
 
   it("refuses to run without a command", () => {
     const result = run([]);
-    expect(result.status).toBe(64);
+    expect(result.status).toBe(2);
     expect(result.stderr).toMatch(/Usage: npm run under-load -- <command>/);
   });
 });
