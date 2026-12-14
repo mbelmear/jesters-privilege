@@ -19,13 +19,24 @@ const git = (...args: string[]) => {
   const result = spawnSync("git", args, { encoding: "utf8" });
   return result.status === 0 ? result.stdout.trim() : undefined;
 };
-const has = (ref: string) => git("rev-parse", "--verify", "--quiet", ref);
-const versionAt = (at: string, name: string) =>
-  versionOf(git("show", `${at}:package.json`), "package.json", name);
+const versionAt = (commit: string) =>
+  versionOf(git("show", `${commit}:package.json`), "package.json", commit);
 
-const refuse = (problem: string) => {
+const refuse = (problem: string): never => {
   console.error(`pre-commit: ${problem}`);
   process.exit(1);
+};
+
+// A ref that doesn't exist exits 1; any other failure is git's, and says so.
+const has = (ref: string) => {
+  const result = spawnSync("git", ["rev-parse", "--verify", "--quiet", ref], {
+    encoding: "utf8",
+  });
+  if (result.status === 0) return true;
+  if (result.status === 1) return false;
+  return refuse(
+    `git rev-parse ${ref} failed: ${result.stderr.trim() || String(result.error)}`
+  );
 };
 
 if (has("HEAD") && has("origin/main")) {
@@ -36,10 +47,10 @@ if (has("HEAD") && has("origin/main")) {
     }
     const problem = stagedVersionProblem(
       {
-        began: versionAt(base, base),
-        main: versionAt("origin/main", "origin/main"),
+        began: versionAt(base),
+        main: versionAt("origin/main"),
       },
-      versionAt("", "the index")
+      versionOf(git("show", ":package.json"), "package.json", "the index")
     );
     if (problem) refuse(problem);
   } catch (error: unknown) {

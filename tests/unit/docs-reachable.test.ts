@@ -19,7 +19,8 @@ const docs = execFileSync("git", ["ls-files", "docs"], {
   .filter((path) => path !== "" && !path.startsWith("docs/adr/"));
 
 // The whole path: one longer at either end (an .mdx for an .md, or a folder
-// above docs) doesn't name it, but a full stop or a bracket around it does.
+// above docs) doesn't name it, but a bracket around it, or a full stop after
+// it, does.
 const named = (path: string) =>
   `(^|[^A-Za-z0-9_/.-])${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^A-Za-z0-9_/.-]|\\.($|[^A-Za-z0-9_]))`;
 

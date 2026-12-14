@@ -70,6 +70,27 @@ describe("the pre-commit check of the staged version", () => {
     expect(check()).toMatchObject({ status: 0, stderr: "" });
   });
 
+  it("stops a second bump that arrives by merging another branch", () => {
+    stage("1.0.1");
+    commit(repo.worktree, "bump");
+    git(repo.main, "switch", "--quiet", "-c", "sibling");
+    write(repo.main, "1.0.1");
+    commit(repo.main, "the sibling's bump");
+    git(repo.worktree, "merge", "--quiet", "sibling");
+    stage("1.0.2");
+    expect(check().status).toBe(1);
+  });
+
+  it("refuses a branch that shares no commit with origin/main", () => {
+    const tree = git(repo.worktree, "hash-object", "-t", "tree", "/dev/null");
+    const orphan = git(repo.worktree, "commit-tree", tree, "-m", "elsewhere");
+    git(repo.worktree, "update-ref", "refs/remotes/origin/main", orphan);
+    stage("1.0.1");
+    expect(check().stderr).toBe(
+      "pre-commit: HEAD and origin/main share no commit\n"
+    );
+  });
+
   it("refuses a staged package.json that isn't JSON", () => {
     // Only the index: Node reads the working tree's package.json to run tsx.
     writeFileSync(join(repo.worktree, "package.json"), "{");

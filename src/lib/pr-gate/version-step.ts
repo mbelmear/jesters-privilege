@@ -67,14 +67,16 @@ export function stagedVersionProblem(
   staged: string
 ): string | undefined {
   const beganParts = parsed(began, "the branch's starting version");
-  const found = foundStep(beganParts, staged);
+  const fromBegan = foundStep(beganParts, staged);
   const fromMain = foundStep(parsed(main, "main's version"), staged);
   if (
-    [found, fromMain].some((step) => step === undefined || step === "no step")
+    [fromBegan, fromMain].some(
+      (step) => step === undefined || step === "no step"
+    )
   ) {
     return undefined;
   }
-  return `found ${found} from ${began}, where this branch began, to ${staged}; ${stepCommand(beganParts)}`;
+  return `found ${fromBegan} from ${began}, where this branch began, to ${staged}; ${stepCommand(beganParts)}`;
 }
 
 /** The version a package.json or package-lock.json names at its top. */

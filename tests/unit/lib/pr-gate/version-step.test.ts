@@ -27,7 +27,7 @@ describe("a staged version against the versions a branch counts from", () => {
     );
   });
 
-  it("lets main's version through when main moved two steps, as a merge resolved to main's does", () => {
+  it("counts from main's version too, as a merge of main resolved to it does", () => {
     const starts = { began: "1.0.0", main: "1.0.2" };
     expect(stagedVersionProblem(starts, "1.0.2")).toBeUndefined();
     expect(stagedVersionProblem(starts, "1.0.3")).toBeUndefined();
