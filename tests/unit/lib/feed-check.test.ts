@@ -164,7 +164,7 @@ describe("runFeedCheck", () => {
       calls.map(([url]) => String(url)),
       2
     );
-    // Node's fetch keeps no cache today; this keeps it from using one.
+    // Asks every cache between it and the site for a fresh copy (#346).
     expect(calls.map(([, init]) => init?.cache)).toEqual([
       "no-store",
       "no-store",
