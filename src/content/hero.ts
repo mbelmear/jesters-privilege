@@ -1,4 +1,5 @@
-// The show intro, word for word (docs/brief.md). Final copy, not a draft.
+// The show intro, word for word.
+// Final copy, not a draft (docs/spec.md, Content).
 export const hero = {
   logo: {
     light: { src: "/brand/stacked-tagline.png", width: 1598, height: 2268 },

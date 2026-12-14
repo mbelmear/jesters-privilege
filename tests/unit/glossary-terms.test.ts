@@ -26,11 +26,9 @@ const AVOIDED: [RegExp, string][] = [
   [/\bhistory page\b/i, "Fools' Gallery"],
 ];
 
-// GLOSSARY.md names them to avoid them, the Jesters' inputs stay as they sent
-// them, and docs/brief.md is the starting brief docs/spec.md supersedes.
+// GLOSSARY.md names them to avoid them.
 const LEFT_AS_WRITTEN = [
   "GLOSSARY.md",
-  "docs/brief.md",
   "package-lock.json",
   "tests/unit/glossary-terms.test.ts",
 ];
@@ -44,10 +42,7 @@ const files = execFileSync("git", ["ls-files"], {
   // their messages, workflows, config and styles. The lockfile only names
   // packages.
   .filter((path) => /\.(md|ts|tsx|yml|yaml|sh|json|css)$/.test(path))
-  .filter(
-    (path) =>
-      !path.startsWith("docs/inputs/") && !LEFT_AS_WRITTEN.includes(path)
-  )
+  .filter((path) => !LEFT_AS_WRITTEN.includes(path))
   .filter((path) => existsSync(join(repoRoot, path)));
 
 describe("GLOSSARY.md's avoided phrases", () => {

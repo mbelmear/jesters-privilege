@@ -69,10 +69,7 @@ const files = execFileSync("git", ["ls-files"], {
   .split("\n")
   .filter((path) => /\.(md|ts|tsx|mjs|yml|yaml|sh|json)$/.test(path))
   .filter(
-    (path) =>
-      !path.startsWith("docs/inputs/") &&
-      !path.startsWith("docs/adr/") &&
-      !LEFT_AS_WRITTEN.includes(path)
+    (path) => !path.startsWith("docs/adr/") && !LEFT_AS_WRITTEN.includes(path)
   )
   .filter((path) => existsSync(join(repoRoot, path)));
 
@@ -113,7 +110,7 @@ describe("retired claims", () => {
     ).toBe(false);
   });
 
-  it("appear nowhere but the ADRs, the Jesters' inputs and this file", () => {
+  it("appear nowhere but the ADRs and this file", () => {
     const found = files.flatMap((path) =>
       readFileSync(join(repoRoot, path), "utf8")
         .split("\n")
