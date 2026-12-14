@@ -5,10 +5,12 @@ import { EPISODE_1, EPISODE_2, record } from "../../build-records";
 
 const SITE = "https://jestersprivilegepodcast.com";
 
-// A live site whose build manifest answers with `body`.
-function liveSite(body: string, status = 200): Fetch {
+// A live site whose build manifest answers with `body`, to any query; each
+// address asked for goes on `requested`.
+function liveSite(body: string, status = 200, requested: string[] = []): Fetch {
   return async (url) => {
-    if (url !== `${SITE}/build-manifest.json`) {
+    requested.push(url);
+    if (new URL(url).href.split("?")[0] !== `${SITE}/build-manifest.json`) {
       throw new Error(`Unexpected fetch of ${url}`);
     }
     return {
@@ -138,6 +140,33 @@ describe("runFeedCheck", () => {
     expect(log).toEqual([
       "::error::Feed check failed, so the live site stays as it is: Feed answered 503 Service Unavailable",
     ]);
+  });
+
+  // A cache can hold the plain address's previous deploy for minutes (#346).
+  it("reads the live manifest past any cache, at a new address each run", async () => {
+    const requested: string[] = [];
+    const live = liveSite(
+      JSON.stringify({
+        ...record(EPISODE_1),
+        commit: "7c625bc",
+        version: "1.1.0",
+      }),
+      200,
+      requested
+    );
+    for (let run = 0; run < 2; run++) {
+      const { env } = workflow(live, async () => record(EPISODE_1));
+      expect(await runFeedCheck(SITE, env)).toBe(0);
+    }
+    expect(requested).toEqual([
+      expect.stringMatching(
+        /^https:\/\/jestersprivilegepodcast\.com\/build-manifest\.json\?.+/
+      ),
+      expect.stringMatching(
+        /^https:\/\/jestersprivilegepodcast\.com\/build-manifest\.json\?.+/
+      ),
+    ]);
+    expect(requested[0]).not.toBe(requested[1]);
   });
 
   it.each<[string, Fetch, string]>([

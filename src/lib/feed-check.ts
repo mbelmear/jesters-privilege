@@ -67,7 +67,11 @@ async function readLiveManifest(
   fetch: Fetch
 ): Promise<BuildManifest> {
   const url = site + BUILD_MANIFEST_PATH;
-  const text = await downloadText("Build manifest", url, fetch);
+  // A query of its own reads past any cached copy, which can be the previous
+  // deploy's for minutes after one (#346). Errors name the plain address.
+  const text = await downloadText("Build manifest", url, (address, init) =>
+    fetch(`${address}?${crypto.randomUUID()}`, init)
+  );
   let value: unknown;
   try {
     value = JSON.parse(text);

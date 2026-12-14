@@ -1,0 +1,8 @@
+# Workers static assets headers: see
+# developers.cloudflare.com/workers/static-assets/headers. The build manifest
+# is never kept by a cache: the feed check and smoke check compare it with a
+# fresh build, and a cached copy can be the previous deploy's for minutes
+# after one (#346).
+/build-manifest.json
+  ! Cache-Control
+  Cache-Control: no-store
