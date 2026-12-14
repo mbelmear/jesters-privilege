@@ -87,6 +87,13 @@ describe("release", () => {
     ]);
   });
 
+  // Pins the "<type> <sha>" shape the made-up answers above copy.
+  it("reads v1.0.0, a lightweight tag, as its commit", () => {
+    tags["v1.0.0"] = recorded("2026-12-14", `commit ${EARLIER}\n`);
+
+    expect(ghReleases.taggedCommit("v1.0.0")).toBe(EARLIER);
+  });
+
   it("reads an annotated tag as the commit it points at", () => {
     // Made up: an annotated tag's ref names a tag object, not a commit.
     tags["v1.1.0"] = madeUp("tag 0123456789abcdef0123456789abcdef01234567\n");
