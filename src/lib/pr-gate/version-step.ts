@@ -36,25 +36,38 @@ function foundStep(main: Parts, pr: string): string | undefined {
     : "more than one step";
 }
 
+/** The command that sets a version one step above `parts`. */
+const stepCommand = (parts: Parts) =>
+  `run npm version <${nextSteps(parts).join("|")}> --no-git-tag-version`;
+
 /**
- * What is wrong with a staged version, against the one the branch began at,
- * with the command to fix it; undefined when it is that one or a step above.
- * The pre-commit hook runs it (scripts/version-step.ts), so a second bump
- * stops at the commit rather than at the PR gate.
+ * What is wrong with a staged version, with the command to fix it, or
+ * undefined when it is, or is one step above, any of `starts`: the version
+ * where the branch began, main's, and while a merge is under way the merged
+ * commit's, so taking main's version in a merge passes. The pre-commit hook
+ * runs it (scripts/version-step.ts), so a second bump stops at the commit
+ * rather than at the PR gate. The message counts from the first start.
  */
 export function stagedVersionProblem(
-  base: string,
+  starts: string[],
   staged: string
 ): string | undefined {
-  const baseParts = parse(base);
-  if (!baseParts) return undefined;
-  const found = foundStep(baseParts, staged);
-  if (!found || found === "no step") return undefined;
-  return `found ${found} from ${base}, where this branch began, to ${staged}; run npm version <${nextSteps(baseParts).join("|")}> --no-git-tag-version`;
+  const parsed = starts.map((start) => {
+    const parts = parse(start);
+    if (!parts) throw new Error(`the version ${start} isn't x.y.z`);
+    return parts;
+  });
+  const found = parsed.map((parts) => foundStep(parts, staged));
+  if (found.some((step) => step === undefined || step === "no step")) {
+    return undefined;
+  }
+  const [first] = parsed;
+  if (!first) throw new Error("no version to count a step from");
+  return `found ${found[0]} from ${starts[0]}, where this branch began, to ${staged}; ${stepCommand(first)}`;
 }
 
 /** The version a package.json or package-lock.json names at its top. */
-function versionOf(text: string | undefined, file: string, at: string) {
+export function versionOf(text: string | undefined, file: string, at: string) {
   if (text === undefined) throw new Error(`${at} has no ${file}`);
   let value: unknown;
   try {
@@ -96,7 +109,7 @@ export function requireVersionStep(
     throw refusing(
       action,
       pr,
-      `found ${found} from main's ${main} to ${version}; run npm version <${nextSteps(mainParts).join("|")}> --no-git-tag-version`,
+      `found ${found} from main's ${main} to ${version}; ${stepCommand(mainParts)}`,
       "Patch for fixes, copy, tests, CI, docs and dependencies; minor for something new a visitor can use; major only when Michael picks it.",
       "Commit package.json and package-lock.json, then push (docs/deploy.md, Versions)."
     );

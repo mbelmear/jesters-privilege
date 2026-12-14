@@ -6,10 +6,11 @@ import { repoRoot } from "../paths";
 
 // Every file under docs/ is named, by its path, in another tracked file, so a
 // doc nothing points at shows up as a failure rather than as bloat: #10's
-// Jester source material sat unread until #353 deleted it. Agents
-// read docs/adr/ as a folder (docs/agents/domain.md), so ADRs are exempt.
-// Unlike the tests that run git in a throwaway repo, this one keeps the GIT_*
-// a commit hook sets: they point at this repo.
+// Jester source material sat unread until #353 deleted it. Agents read the
+// ADR folder whole (AGENTS.md, Domain docs), so ADRs are exempt. It reads
+// what is staged, as a commit hook commits it, and keeps the GIT_* a hook
+// sets: they point at this repo. This file's own mentions don't count.
+const self = "tests/unit/docs-reachable.test.ts";
 const docs = execFileSync("git", ["ls-files", "docs"], {
   cwd: repoRoot,
   encoding: "utf8",
@@ -17,10 +18,26 @@ const docs = execFileSync("git", ["ls-files", "docs"], {
   .split("\n")
   .filter((path) => path !== "" && !path.startsWith("docs/adr/"));
 
+// The whole path: a longer one (an .mdx for an .md) doesn't name it,
+// but a full stop or a closing bracket after it does.
+const named = (path: string) =>
+  `${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^A-Za-z0-9_/.-]|\\.($|[^A-Za-z0-9_]))`;
+
 const namedElsewhere = (path: string) =>
   spawnSync(
     "git",
-    ["grep", "--quiet", "--fixed-strings", path, "--", ".", `:!${path}`],
+    [
+      "grep",
+      "--cached",
+      "-I",
+      "--quiet",
+      "-E",
+      named(path),
+      "--",
+      ".",
+      `:!${path}`,
+      `:!${self}`,
+    ],
     { cwd: repoRoot }
   ).status === 0;
 
@@ -29,6 +46,12 @@ describe("files under docs/", () => {
     expect(docs).toEqual(
       expect.arrayContaining(["docs/spec.md", "docs/testing.md"])
     );
+  });
+
+  it("finds a doc only by its whole path", () => {
+    expect(namedElsewhere("docs/spec.md")).toBe(true);
+    expect(namedElsewhere("docs/spec.m")).toBe(false);
+    expect(namedElsewhere("docs/never-written.md")).toBe(false);
   });
 
   it("are each named by another file", () => {
