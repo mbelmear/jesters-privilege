@@ -287,7 +287,8 @@ export function SubmitForm({ copy, siteKey }: Props) {
 
         <TurnstileWidget key={attempt} siteKey={siteKey} onToken={setToken} />
 
-        {/* Present from the start, so screen readers announce what fills it. */}
+        {/* Present from the start, so screen readers announce what fills
+            it. */}
         <div
           role="alert"
           className="font-ui text-sm font-medium text-destructive empty:hidden"

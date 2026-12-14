@@ -8,14 +8,16 @@ import { repoRoot } from "../paths";
 
 // Comments wrap at 80 columns, indent included, which Prettier leaves to the
 // writer (#338's retro): #345 spent a review round on two rewraps that ran
-// long. A line that can't wrap is exempt: one holding a URL, an
-// eslint-disable directive, or a command (a `Usage:` line, or one indented
-// under it).
+// long. A line that can't wrap is exempt: one holding a URL or an
+// eslint-disable directive, one starting `Usage:`, and one indented three
+// spaces past its comment marker, as the commands under a `Usage:` are. A
+// command or a code span too long to share a line goes on one of its own.
 const WIDTH = 80;
 
-/** A comment line: `//`, or a line of a block comment. */
-const COMMENT = /^\s*(?:\/\/|\/\*|\*)/;
-const EXEMPT = /https?:\/\/|eslint-disable|Usage:|^\s*\/\/ {3}|^\s*\* {3}/;
+/** A comment line: `//`, a line of a block comment, or a JSX comment. */
+const COMMENT = /^\s*(?:\/\/|\/\*|\*|\{\/\*)/;
+const EXEMPT =
+  /https?:\/\/|eslint-disable|^\s*(?:\/\/|\*) Usage:|^\s*(?:\/\/|\*) {3}/;
 
 const files = execFileSync("git", ["ls-files", "*.ts", "*.tsx", "*.mjs"], {
   cwd: repoRoot,

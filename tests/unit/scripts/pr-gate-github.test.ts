@@ -29,7 +29,7 @@ const exited = (status: number, stderr: string, stdout = "") =>
 
 describe("the gh GitHub", () => {
   it("reads a PR's state, branch and head in one call", () => {
-    // Recorded: PR #256 (its state then MERGED).
+    // Recorded: PR #256 on 2026-11-20, while still open (it merged that day).
     answer = () =>
       recorded(
         "2026-11-20",
@@ -545,8 +545,8 @@ describe("the gh GitHub", () => {
     });
 
     it("says gh's error when it can't read the status", () => {
-      // Recorded: gh api repos/{owner}/{repo}/commits/no-such-ref/status (gh
-      // 2.103.3, 2026-12-12).
+      // Recorded with gh 2.103.3 on 2026-12-12:
+      // gh api repos/{owner}/{repo}/commits/no-such-ref/status
       answer = () => {
         throw exited(1, "gh: Ref not found (HTTP 404)\n");
       };

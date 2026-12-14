@@ -124,7 +124,8 @@ function FoolEntry({ fool }: { fool: Fool }) {
         {story.jests?.map(({ setup, line }) => (
           <div key={line} className="flex flex-col gap-3">
             <p className="text-lg">{setup}</p>
-            {/* Upright in the display face: an italic would load a font file. */}
+            {/* Upright in the display face: an italic would load a font
+                file. */}
             <blockquote className="border-l-2 border-brand pl-6 font-display text-xl text-balance">
               <p>{line}</p>
             </blockquote>

@@ -25,7 +25,7 @@ import path from "node:path";
 import { format, resolveConfig } from "prettier";
 import subsetFont from "subset-font";
 import { contentGlyphsBeyondLatin } from "@/content/glyphs";
-import { codePoints, subsetText, unicodeRange } from "@/lib/fonts";
+import { codePoints, docComment, subsetText, unicodeRange } from "@/lib/fonts";
 
 const OUT = path.join("src", "fonts");
 const CARDS = path.join(OUT, "cards");
@@ -214,9 +214,11 @@ function definition(
     preload: rest ? false : spec.preload,
     declarations,
   };
-  const doc = rest
-    ? `/** The rest of ${spec.name}'s glyphs, fetched only for a letter the subset lacks. */`
-    : `/** ${spec.doc} */`;
+  const doc = docComment(
+    rest
+      ? `The rest of ${spec.name}'s glyphs, fetched only for a letter the subset lacks.`
+      : spec.doc
+  );
   const exported = rest ? "" : "export ";
   return {
     name,

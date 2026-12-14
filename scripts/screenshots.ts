@@ -4,7 +4,8 @@
 // size's first screen at full size: the phone's is where most visitors land
 // from Instagram, and a full desktop page shrinks past reading (#243's had to
 // be cropped). It also prints the page's tab title, which no screenshot shows.
-// It refuses a missing or stale build in out/; run `npm run build` first. Usage:
+// It refuses a missing or stale build in out/; run `npm run build` first.
+// Usage:
 //   npm run screenshots -- <page path> [folder] [--click <name>]... [--fill <label>=<text>]... [--drop-audio] [--submit <status>=<json>] [--grant clipboard] [--storage <key>=<json>]... [--element <selector>]... [--missing]
 // A path the site doesn't have answers with the 404 page, so it fails unless
 // --missing says the 404 page is the one to shoot: #123's prompt named

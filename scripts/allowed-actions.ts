@@ -6,8 +6,9 @@
 import { parse } from "yaml";
 
 /**
- * The setting, as `gh api
- * repos/{owner}/{repo}/actions/permissions/selected-actions` gives it.
+ * The setting, as
+ * `gh api repos/{owner}/{repo}/actions/permissions/selected-actions`
+ * gives it.
  */
 export type ActionsPolicy = {
   github_owned_allowed: boolean;
