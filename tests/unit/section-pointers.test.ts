@@ -20,7 +20,6 @@ const files = execFileSync("git", ["ls-files"], {
 })
   .split("\n")
   .filter((path) => /\.(md|ts|tsx|mjs|yml|yaml|sh)$/.test(path))
-  .filter((path) => !path.startsWith("docs/inputs/"))
   .filter((path) => existsSync(join(repoRoot, path)));
 
 const sections = new Map<string, string[]>();

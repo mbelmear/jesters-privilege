@@ -10,8 +10,7 @@ import { repoRoot } from "../paths";
 // Every repo path the docs and code comments name still exists, so a move or
 // a deletion can't leave one pointing nowhere (#246's review found five).
 // A glob must match at least one file. A path git ignores counts, since a
-// build makes it (public/images, by npm run images). The Jesters' own inputs
-// are left as they sent them.
+// build makes it (public/images, by npm run images).
 
 // Every tracked file that can name a path: Markdown, code, workflows,
 // package.json, and the commit hooks, which have no extension. The agents'
@@ -28,7 +27,7 @@ const files = execFileSync("git", ["ls-files"], {
   encoding: "utf8",
 })
   .split("\n")
-  .filter((path) => READ.test(path) && !path.startsWith("docs/inputs/"))
+  .filter((path) => READ.test(path))
   .filter((path) => existsSync(join(repoRoot, path)));
 
 const ignored = (path: string) =>
