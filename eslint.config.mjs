@@ -257,6 +257,24 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  // Scripts fetch through fetchWithTimeout (src/lib/download.ts), which passes
+  // the caller's request options on whole. #348's feed check script wrote its
+  // own timeout wrapper, dropped them, and its tests, which fake the injected
+  // fetch, never saw cache: "no-store" go missing.
+  {
+    files: ["scripts/**/*.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression[callee.object.name='AbortSignal'][callee.property.name='timeout']",
+          message:
+            "A fetch timeout of its own. Pass fetchWithTimeout from src/lib/download.ts, which keeps the request's options (#348).",
+        },
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

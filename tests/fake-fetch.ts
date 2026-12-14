@@ -41,6 +41,12 @@ export const madeUpResponse = (body: unknown, init?: ResponseInit) =>
 export function fakeFetch(
   answer: (url: string, init?: RequestInit) => FetchAnswer
 ) {
+  // jsdom, Jest's default here, has no fetch, and spyOn's error doesn't say so.
+  if (!("fetch" in globalThis)) {
+    throw new Error(
+      "fakeFetch needs `@jest-environment node` at the top of the test file"
+    );
+  }
   return jest
     .spyOn(globalThis, "fetch")
     .mockImplementation(async (input, init) =>

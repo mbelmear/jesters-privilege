@@ -57,6 +57,7 @@ async function whisper(episode: TranscribableEpisode): Promise<string> {
   const work = await mkdtemp(join(tmpdir(), "transcribe-"));
   try {
     const response = await fetch(episode.audioUrl, {
+      // eslint-disable-next-line no-restricted-syntax -- a whole Episode's audio gets 10 minutes, not fetchWithTimeout's 30 s
       signal: AbortSignal.timeout(10 * 60_000),
     });
     if (!response.ok) {

@@ -2,6 +2,7 @@
 // (LIVE_FEED_URL in src/content/site.ts) at it. Touches nothing. Logic:
 // src/lib/try-feed.ts.
 // Usage: npm run try-feed -- <feed url>
+import { fetchWithTimeout } from "@/lib/download";
 import { tryFeed } from "@/lib/try-feed";
 
 const url = process.argv[2];
@@ -11,7 +12,7 @@ if (!url) {
 }
 
 tryFeed(url, {
-  fetch: (address) => fetch(address, { signal: AbortSignal.timeout(30_000) }),
+  fetch: fetchWithTimeout,
   log: (line) => console.log(line),
 }).then(
   (code) => {
