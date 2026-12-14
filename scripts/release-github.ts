@@ -21,7 +21,9 @@ export const ghReleases: Releases = {
       `--jq=.[] | select(.ref == "refs/tags/${tag}") | .object.type + " " + .object.sha`
     );
     if (found === undefined) return undefined;
-    const [type, sha = ""] = found.split(" ");
+    const [type, sha] = found.split(" ");
+    if (!sha)
+      throw new Error(`gh named ${tag}'s ref as "${found}", with no SHA`);
     if (type === "commit") return sha;
     // An annotated tag points at a tag object, which points at the commit.
     const [commit] = lines(

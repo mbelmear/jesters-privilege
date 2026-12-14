@@ -1,5 +1,6 @@
 // The PR gate's Git (src/lib/pr-gate/git.ts), run in a checkout.
 import { spawnSync } from "node:child_process";
+import { errorMessage } from "@/lib/download";
 import type { Git } from "@/lib/pr-gate/git";
 
 // The files a version bump changes (#338): npm version sets the version in
@@ -178,7 +179,7 @@ export function localGit(
           ? "clean merges"
           : "merge changes files";
       } catch (error: unknown) {
-        err?.(error instanceof Error ? error.message : String(error));
+        err?.(errorMessage(error));
         return "merge changes files";
       }
     },

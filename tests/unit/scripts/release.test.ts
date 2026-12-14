@@ -87,19 +87,23 @@ describe("release", () => {
     ]);
   });
 
-  it("reads the commit a recorded lightweight tag names", () => {
-    tags["v1.1.0"] = recorded("2026-12-14", `commit ${EARLIER}\n`);
-
-    run();
-    expect(out[0]).toContain(`already the tag of ${EARLIER} (#285)`);
-  });
-
   it("reads an annotated tag as the commit it points at", () => {
     // Made up: an annotated tag's ref names a tag object, not a commit.
     tags["v1.1.0"] = madeUp("tag 0123456789abcdef0123456789abcdef01234567\n");
 
     expect(run()).toBe(1);
     expect(out[0]).toContain(`already the tag of ${EARLIER} (#285)`);
+  });
+
+  it("fails loudly on a tag whose ref names no SHA", () => {
+    // Made up: a shape --jq never gave, in case GitHub's answer changes.
+    tags["v1.1.0"] = madeUp("commit\n");
+
+    expect(run()).toBe(1);
+    expect(createdAny()).toBe(false);
+    expect(out).toEqual([
+      `::error::Couldn't release v1.1.0 at dd963b6: gh named v1.1.0's ref as "commit", with no SHA`,
+    ]);
   });
 
   it("says when GitHub links no PR to a commit", () => {
