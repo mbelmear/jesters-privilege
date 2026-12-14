@@ -1,0 +1,52 @@
+name: Release throwaway (#338)
+
+# Throwaway, removed before #338 merges (docs/testing.md, Workflow changes):
+# shows the release step's writes and reads with the workflow's own token,
+# which the PR's own runs can't reach, since Release runs only on a push to
+# main. The write uses a non-v tag, which the Protect release tags ruleset
+# lets it delete again.
+on:
+  pull_request:
+
+permissions: {}
+
+jobs:
+  throwaway:
+    name: Release throwaway
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # The create gh runs in scripts/release-github.ts, under a tag no rule
+      # protects, then read back and deleted with its tag.
+      - name: Create and delete a release with this token
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          TAG: throwaway-338-${{ github.run_id }}
+        run: |
+          gh release create "$TAG" --target "$HEAD_SHA" --title "$TAG" --generate-notes
+          gh release view "$TAG" --json tagName,targetCommitish,body
+          gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq '.[] | .object.type + " " + .object.sha'
+          gh release delete "$TAG" --cleanup-tag --yes
+      # The real script at 1.0.0: v1.0.0's own commit reads as a rerun, and
+      # this head as a second merge sharing the version.
+      - name: Read v1.0.0 through the release script
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          npm pkg set version=1.0.0
+          npm run release -- 549ff83607b19c30dd01737e78a902df1472c1cc
+          status=0
+          npm run release -- "$HEAD_SHA" || status=$?
+          echo "Exit $status, as expected 1"
+          test "$status" -eq 1
