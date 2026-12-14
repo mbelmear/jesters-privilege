@@ -1,13 +1,13 @@
 // npm run mark-ready: hand a visual PR to a Jester by adding the
-// `ready-for-human` label. Beyond that it only comments, to carry a review
-// over a clean merge of main or a version bump (review.ts). A Jester judges
-// the preview, not the code, so first it refuses what a merge refuses: a
-// head without a passed review, a PR that would close an issue it doesn't
-// name, a first-screen change without its cost. These come before the wait, so they fail in
-// seconds, not minutes. Then it waits as pr-status does, and labels only when
-// every check passes, the preview is built from the head, and the PR merges
-// cleanly with main, so a Jester never reviews a preview that can't merge. A
-// push during that wait is refused, as its head was never checked.
+// `ready-for-human` label. Beyond that it only comments, to carry a review over
+// a clean merge of main or a version bump (review.ts). A Jester judges the
+// preview, not the code, so first it refuses what a merge refuses: a head
+// without a passed review, a PR that would close an issue it doesn't name, a
+// first-screen change without its cost. These come before the wait, so they
+// fail in seconds, not minutes. Then it waits as pr-status does, and labels
+// only when every check passes, the preview is built from the head, and the PR
+// merges cleanly with main, so a Jester never reviews a preview that can't
+// merge. A push during that wait is refused, as its head was never checked.
 import { requireNamedClosures } from "./closing-issues";
 import { requireFirstScreenCost, type FirstScreen } from "./first-screen-cost";
 import {
