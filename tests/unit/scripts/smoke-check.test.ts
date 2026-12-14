@@ -2,9 +2,16 @@
  * @jest-environment node
  */
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { expectReadsPastCache } from "../../reads-past-cache";
 import { scriptsDir } from "../../paths";
 
 const script = join(scriptsDir, "smoke-check.sh");
@@ -21,11 +28,13 @@ const HEALTHY = {
 };
 
 // Stands in for production: answers only the exact addresses the script should
-// ask for, so a check that asks for the wrong one fails.
+// ask for, so a check that asks for the wrong one fails. The manifest answers
+// to any query, and each address asked for it goes on manifest-urls.
 const CURL = `#!/usr/bin/env bash
 url="\${*: -1}"
 case "$url" in
-  https://jestersprivilegepodcast.com/build-manifest.json)
+  https://jestersprivilegepodcast.com/build-manifest.json|https://jestersprivilegepodcast.com/build-manifest.json\\?*)
+    echo "$url" >> "$STUB_DIR/manifest-urls"
     calls=$(cat "$STUB_DIR/calls" 2>/dev/null || echo 0)
     echo $((calls + 1)) > "$STUB_DIR/calls"
     if ((calls < STUB_STALE_CALLS)); then
@@ -79,6 +88,15 @@ describe("smoke-check", () => {
 
   it("waits for the deploy to reach Cloudflare", () => {
     expect(smokeCheck({ STUB_STALE_CALLS: "11" }).status).toBe(0);
+  });
+
+  // A cache can hold the plain address's previous deploy for minutes (#346).
+  it("reads the live manifest past any cache, at a new address each try", () => {
+    expect(smokeCheck({ STUB_STALE_CALLS: "1" }).status).toBe(0);
+    expectReadsPastCache(
+      readFileSync(join(dir, "manifest-urls"), "utf8").trim().split("\n"),
+      2
+    );
   });
 
   it("gives up after a minute of the previous deploy", () => {

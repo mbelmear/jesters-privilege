@@ -1,6 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Fetch } from "@/lib/download";
+import { fetchWithTimeout } from "@/lib/download";
 import { createEpisodeFeed, fileSnapshotStore } from "@/lib/episode-feed";
 import type { BuildRecord } from "@/lib/build-manifest";
 import type { EpisodeListenLink } from "@/lib/episode-listen-links";
@@ -9,11 +9,6 @@ import { chooseFeedSource, fixtureSource, liveSource } from "@/lib/feed-source";
 import { spotifyKey } from "@/lib/spotify-lookup";
 import type { Transcript } from "@/lib/transcript";
 import { LIVE_FEED_URL, site } from "./site";
-
-// A hung download fails (or, for a Transcript, skips) rather than stalling
-// the build.
-const fetchWithTimeout: Fetch = (url, init) =>
-  fetch(url, { ...init, signal: AbortSignal.timeout(30_000) });
 
 const inRepo = (path: string) => join(process.cwd(), path);
 const readRepoFile = (path: string) => readFile(inRepo(path), "utf8");

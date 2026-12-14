@@ -1,27 +1,42 @@
+/**
+ * @jest-environment node
+ */
 import type { BuildRecord } from "@/lib/build-manifest";
 import type { Fetch } from "@/lib/download";
 import { runFeedCheck, type FeedCheckEnv } from "@/lib/feed-check";
 import { EPISODE_1, EPISODE_2, record } from "../../build-records";
+import { fakeFetch, madeUpResponse, type FetchAnswer } from "../../fake-fetch";
+import { expectReadsPastCache } from "../../reads-past-cache";
 
 const SITE = "https://jestersprivilegepodcast.com";
 
-// A live site whose build manifest answers with `body`.
-function liveSite(body: string, status = 200): Fetch {
-  return async (url) => {
-    if (url !== `${SITE}/build-manifest.json`) {
+afterEach(() => jest.restoreAllMocks());
+
+// A live site whose build manifest, at any query, gives `answer`, or fails to
+// be reached with it; the spy's calls hold each address asked for.
+function liveSite(answer: FetchAnswer | Error) {
+  const spy = fakeFetch((url) => {
+    if (url.split("?")[0] !== `${SITE}/build-manifest.json`) {
       throw new Error(`Unexpected fetch of ${url}`);
     }
-    return {
-      ok: status >= 200 && status < 300,
-      status,
-      statusText: status === 200 ? "OK" : "Not Found",
-      text: async () => body,
-    };
-  };
+    if (answer instanceof Error) throw answer;
+    return answer;
+  });
+  const fetch: Fetch = (url, init) => globalThis.fetch(url, init);
+  return { fetch, spy };
 }
 
+// Made up: a manifest as the build writes it, feeding the comparison.
+const deployed = (live: BuildRecord) =>
+  madeUpResponse({ ...live, commit: "7c625bc", version: "1.1.0" });
 const deployedWith = (live: BuildRecord): Fetch =>
-  liveSite(JSON.stringify({ ...live, commit: "7c625bc", version: "1.1.0" }));
+  liveSite(deployed(live)).fetch;
+
+// Made up: any status but 2xx fails the read alike.
+const NOT_FOUND = madeUpResponse("<!doctype html><h1>Not found</h1>", {
+  status: 404,
+  statusText: "Not Found",
+});
 
 // The workflow's side of a run, its step outputs and its log, against a live
 // site and the record a fresh build would make now.
@@ -128,45 +143,62 @@ describe("runFeedCheck", () => {
   });
 
   it("names the feed, not the manifest, when neither can be read", async () => {
-    const { env, log } = workflow(
-      liveSite("<!doctype html><h1>Not found</h1>", 404),
-      async () => {
-        throw new Error("Feed answered 503 Service Unavailable");
-      }
-    );
+    const { env, log } = workflow(liveSite(NOT_FOUND).fetch, async () => {
+      throw new Error("Feed answered 503 Service Unavailable");
+    });
     expect(await runFeedCheck(SITE, env)).toBe(1);
     expect(log).toEqual([
       "::error::Feed check failed, so the live site stays as it is: Feed answered 503 Service Unavailable",
     ]);
   });
 
-  it.each<[string, Fetch, string]>([
+  // A cache can hold the plain address's previous deploy for minutes (#346).
+  it("reads the live manifest past any cache, at a new address each run", async () => {
+    const live = liveSite(deployed(record(EPISODE_1)));
+    for (let run = 0; run < 2; run++) {
+      const { env } = workflow(live.fetch, async () => record(EPISODE_1));
+      expect(await runFeedCheck(SITE, env)).toBe(0);
+    }
+    const calls = live.spy.mock.calls;
+    expectReadsPastCache(
+      calls.map(([url]) => String(url)),
+      2
+    );
+    // Asks every cache between it and the site for a fresh copy (#346).
+    expect(calls.map(([, init]) => init?.cache)).toEqual([
+      "no-store",
+      "no-store",
+    ]);
+  });
+
+  it.each<[string, FetchAnswer | Error, string]>([
     [
       "isn't there",
-      liveSite("<!doctype html><h1>Not found</h1>", 404),
+      NOT_FOUND,
       `Build manifest ${SITE}/build-manifest.json answered 404 Not Found`,
     ],
     [
       "isn't JSON",
-      liveSite("<!doctype html><h1>Hello</h1>"),
+      // Made up: an HTML page where the manifest should be.
+      madeUpResponse("<!doctype html><h1>Hello</h1>"),
       `Build manifest ${SITE}/build-manifest.json isn't JSON`,
     ],
     [
       "isn't a manifest",
-      liveSite(JSON.stringify({ commit: "7c625bc" })),
+      // Made up: JSON missing the manifest's fields.
+      madeUpResponse({ commit: "7c625bc" }),
       "Build manifest is missing newestEpisodeGuid",
     ],
     [
       "can't be reached",
-      async () => {
-        throw new Error("getaddrinfo ENOTFOUND");
-      },
+      // Made up: the text of a DNS failure, passed through as it comes.
+      new Error("getaddrinfo ENOTFOUND"),
       `Build manifest ${SITE}/build-manifest.json couldn't be reached: getaddrinfo ENOTFOUND`,
     ],
   ])(
     "fails the run, deploying nothing, naming why, when the live manifest %s",
-    async (_, fetch, problem) => {
-      const { env, outputs, log } = workflow(fetch, async () =>
+    async (_, answer, problem) => {
+      const { env, outputs, log } = workflow(liveSite(answer).fetch, async () =>
         record(EPISODE_1)
       );
       expect(await runFeedCheck(SITE, env)).toBe(1);

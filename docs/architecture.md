@@ -4,7 +4,7 @@ How the Jester's Privilege site is built and how it works, for an engineer new t
 
 ## The shape of it
 
-The site is a **static export**: Next.js renders every page to HTML at build time, and one Cloudflare Worker serves those files. Nothing renders on request. New Episodes reach the site because a GitHub Actions workflow checks the podcast feed every hour and rebuilds when something has changed ([ADR 0001](adr/0001-static-site-rebuilt-on-schedule.md)); the Worker starts that check ([ADR 0004](adr/0004-feed-check-started-by-cloudflare-cron.md)). The Worker's only jobs beyond serving files and starting the feed check are redirecting `www` and accepting listener Submissions.
+The site is a **static export**: Next.js renders every page to HTML at build time, and one Cloudflare Worker serves those files. Nothing renders on request. New Episodes reach the site because a GitHub Actions workflow checks the podcast feed every hour and rebuilds when something has changed ([ADR 0001](adr/0001-static-site-rebuilt-on-schedule.md)); the Worker starts that check ([ADR 0004](adr/0004-feed-check-started-by-cloudflare-cron.md)). The Worker's only jobs beyond serving files (the build manifest uncached) and starting the feed check are redirecting `www` and accepting listener Submissions.
 
 ```mermaid
 flowchart LR
@@ -123,7 +123,7 @@ On the page, the Transcript module (`src/lib/transcript.ts`) groups WebVTT cues 
 - `www.jestersprivilegepodcast.com/<path>` answers with a 301 to the apex.
 - `POST /api/submit` goes to the Submit handler.
 - Its Cron Trigger (`triggers` in `wrangler.jsonc`, production only) calls `scheduled` every hour, which starts Deploy's feed check through GitHub's API (`src/lib/feed-check-start.ts`, [`deploy.md`](deploy.md), Triggers).
-- Everything else is served from `out/`, with the themed 404 page for a missing path.
+- Everything else is served from `out/`, with the themed 404 page for a missing path; `/build-manifest.json` with `Cache-Control: no-store`, so no cache keeps a previous deploy's copy ([`deploy.md`](deploy.md), #346).
 
 **Submit** (`src/lib/submit.ts`) validates the Submission, drops honeypot hits silently, verifies the Cloudflare Turnstile token server-side, and sends one email to the show's Gmail through the Worker's `send_email` binding. Nothing is stored. The Turnstile verifier and the email sender are injected (`src/worker/adapters.ts`), so the handler is tested without Cloudflare. The request and response shapes are in [`deploy.md`](deploy.md), Submit endpoint.
 

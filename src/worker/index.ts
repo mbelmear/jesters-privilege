@@ -13,6 +13,9 @@ import {
 } from "./adapters";
 
 const APEX = "jestersprivilegepodcast.com";
+// BUILD_MANIFEST_PATH, written out: importing it would bundle the feed parser
+// into the Worker. Its test reads the constant, so the two can't part.
+const BUILD_MANIFEST = "/build-manifest.json";
 
 type Env = {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -42,7 +45,14 @@ const worker = {
         sendEmail: emailSender(env.SUBMISSION_EMAIL),
       });
     }
-    return env.ASSETS.fetch(request);
+    const asset = await env.ASSETS.fetch(request);
+    if (url.pathname !== BUILD_MANIFEST) return asset;
+    // A cache can hold the previous deploy's manifest for minutes after one,
+    // misleading the feed check (#346). A _headers rule would not reach this
+    // response: the Worker runs first.
+    const manifest = new Response(asset.body, asset);
+    manifest.headers.set("Cache-Control", "no-store");
+    return manifest;
   },
 
   // A throw marks the scheduled event failed in Workers Logs; Deploy's own

@@ -8,6 +8,7 @@ import { appendFileSync } from "node:fs";
 import { feed } from "@/content/feed";
 import { site } from "@/content/site";
 import { buildRecord } from "@/lib/build-manifest";
+import { fetchWithTimeout } from "@/lib/download";
 import { runFeedCheck } from "@/lib/feed-check";
 
 const outputFile = process.env.GITHUB_OUTPUT;
@@ -16,7 +17,7 @@ const outputFile = process.env.GITHUB_OUTPUT;
 const warn = (message: string) => console.log(`::warning::${message}`);
 
 runFeedCheck(site.url, {
-  fetch: (url) => fetch(url, { signal: AbortSignal.timeout(30_000) }),
+  fetch: fetchWithTimeout,
   // Everything a fresh build would read, asked once. The run's annotations
   // name each Episode left without a Transcript (a new Episode, until
   // Transcribe reaches it, too) and each app whose lookup failed: neither
