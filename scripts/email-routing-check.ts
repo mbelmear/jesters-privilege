@@ -6,7 +6,7 @@
 // The token is read-only (docs/deploy.md, Account prerequisites).
 import { readFileSync } from "node:fs";
 import { site } from "@/content/site";
-import { errorMessage } from "@/lib/download";
+import { errorMessage, fetchWithTimeout } from "@/lib/download";
 import {
   EMAIL_ROUTING_FAILURE,
   runEmailRoutingCheck,
@@ -34,8 +34,7 @@ if (!apiToken || !accountId) {
   }
   if (config !== undefined) {
     runEmailRoutingCheck(config, {
-      fetch: (url, init) =>
-        fetch(url, { ...init, signal: AbortSignal.timeout(30_000) }),
+      fetch: fetchWithTimeout,
       apiToken,
       accountId,
       alias: site.contactEmail,
