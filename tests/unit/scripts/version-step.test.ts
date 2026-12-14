@@ -61,10 +61,11 @@ describe("the pre-commit check of the staged version", () => {
     write(repo.main, "1.0.2");
     commit(repo.main, "two PRs merged");
     fetchMain();
-    spawnSync("git", ["merge", "--quiet", "origin/main"], {
+    const merge = spawnSync("git", ["merge", "--quiet", "origin/main"], {
       cwd: repo.worktree,
       env,
     });
+    expect(merge.status).toBe(1); // a conflict on the version
     stage("1.0.2");
     expect(check()).toMatchObject({ status: 0, stderr: "" });
   });

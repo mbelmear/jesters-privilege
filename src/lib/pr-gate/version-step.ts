@@ -36,34 +36,45 @@ function foundStep(main: Parts, pr: string): string | undefined {
     : "more than one step";
 }
 
+/** `version`'s parts, or an error naming `what` when it isn't x.y.z. */
+function parsed(version: string, what: string): Parts {
+  const parts = parse(version);
+  if (!parts) throw new Error(`${what} ${version} isn't x.y.z`);
+  return parts;
+}
+
 /** The command that sets a version one step above `parts`. */
 const stepCommand = (parts: Parts) =>
   `run npm version <${nextSteps(parts).join("|")}> --no-git-tag-version`;
 
+/** The versions a branch's staged version counts its step from. */
+export interface VersionStarts {
+  /** At the branch's merge-base with origin/main, where it began. */
+  began: string;
+  /** At origin/main, which a merge of main can take. */
+  main: string;
+}
+
 /**
  * What is wrong with a staged version, with the command to fix it, or
- * undefined when it is, or is one step above, any of `starts`: the version
- * where the branch began, main's, and while a merge is under way the merged
- * commit's, so taking main's version in a merge passes. The pre-commit hook
- * runs it (scripts/version-step.ts), so a second bump stops at the commit
- * rather than at the PR gate. The message counts from the first start.
+ * undefined when it is, or is one step above, where the branch began or
+ * main's version, so taking main's version in a merge of main passes. The
+ * pre-commit hook runs it (scripts/version-step.ts), so a second bump stops at
+ * the commit rather than at the PR gate.
  */
 export function stagedVersionProblem(
-  starts: string[],
+  { began, main }: VersionStarts,
   staged: string
 ): string | undefined {
-  const parsed = starts.map((start) => {
-    const parts = parse(start);
-    if (!parts) throw new Error(`the version ${start} isn't x.y.z`);
-    return parts;
-  });
-  const found = parsed.map((parts) => foundStep(parts, staged));
-  if (found.some((step) => step === undefined || step === "no step")) {
+  const beganParts = parsed(began, "the branch's starting version");
+  const found = foundStep(beganParts, staged);
+  const fromMain = foundStep(parsed(main, "main's version"), staged);
+  if (
+    [found, fromMain].some((step) => step === undefined || step === "no step")
+  ) {
     return undefined;
   }
-  const [first] = parsed;
-  if (!first) throw new Error("no version to count a step from");
-  return `found ${found[0]} from ${starts[0]}, where this branch began, to ${staged}; ${stepCommand(first)}`;
+  return `found ${found} from ${began}, where this branch began, to ${staged}; ${stepCommand(beganParts)}`;
 }
 
 /** The version a package.json or package-lock.json names at its top. */
@@ -102,8 +113,7 @@ export function requireVersionStep(
   const main = read("origin/main", "package.json");
   const version = read(head, "package.json");
   const lock = read(head, "package-lock.json");
-  const mainParts = parse(main);
-  if (!mainParts) throw new Error(`main's version ${main} isn't x.y.z`);
+  const mainParts = parsed(main, "main's version");
   const found = foundStep(mainParts, version);
   if (found) {
     throw refusing(
