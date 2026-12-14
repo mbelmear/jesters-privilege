@@ -169,9 +169,11 @@ test.describe("Mobile menu", () => {
     await open.click();
     await expect(menu).toBeVisible();
     // Reduced, Motion skips the slide, so the panel is in place two rendered
-    // frames on. Count frames, not milliseconds: CI's WebKit sometimes renders
-    // none for most of a second (#60). A stall that long would also let the
-    // 200 ms slide finish, so on such a run this can't catch a slide.
+    // frames on, so far on every run. Under load Motion can apply an instant
+    // value a few frames late (#322); #342 moves this test to the method in
+    // docs/testing.md. Count frames, not milliseconds: CI's WebKit sometimes
+    // renders none for most of a second (#60). A stall that long would also
+    // let the 200 ms slide finish, so on such a run this can't catch a slide.
     const transform = await menu.evaluate(async (el) => {
       await new Promise(requestAnimationFrame);
       await new Promise(requestAnimationFrame);

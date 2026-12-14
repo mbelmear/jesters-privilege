@@ -131,8 +131,8 @@ test.describe("Reduced motion", () => {
     // near-second. So read the new bar as it mounts, then every frame until
     // it first has width, which must be the whole track; anything less is a
     // sweep. Returns how far it fell short then, and the milliseconds since
-    // the reading before. One that never moves returns its shortfall after
-    // five seconds.
+    // the reading before. Fails, naming why, if Replay mounts no bar or the
+    // bar has no width five seconds after it mounts.
     const replayAndWatch = () =>
       replay.evaluate(
         (button) =>
@@ -140,10 +140,15 @@ test.describe("Reduced motion", () => {
             const track = button.previousElementSibling;
             if (!track)
               return reject(new Error("Replay has no track before it"));
+            const unmounted = setTimeout(() => {
+              observer.disconnect();
+              reject(new Error("Replay mounted no new bar within 5 s"));
+            }, 5000);
             const observer = new MutationObserver(async () => {
               const bar = track.firstElementChild;
               if (!bar) return;
               observer.disconnect();
+              clearTimeout(unmounted);
               const mounted = performance.now();
               let previous = mounted;
               for (;;) {
@@ -153,7 +158,12 @@ test.describe("Reduced motion", () => {
                 const shortfall = Math.round(width - full);
                 if (Math.round(width) > 0)
                   return resolve({ shortfall, gap: now - previous });
-                if (now - mounted > 5000) return resolve({ shortfall, gap: 0 });
+                if (now - mounted > 5000)
+                  return reject(
+                    new Error(
+                      "The replayed bar had no width 5 s after it mounted"
+                    )
+                  );
                 previous = now;
                 await new Promise(requestAnimationFrame);
               }
@@ -167,11 +177,14 @@ test.describe("Reduced motion", () => {
     // WebKit sometimes renders no frame for most of a second (#60), so a move
     // seen across a gap of half the sweep or more proves nothing: replay and
     // read again.
-    const sweep = motionPresets.processional.duration * 1000;
+    const sweepMs = motionPresets.processional.duration * 1000;
     for (let attempt = 1; ; attempt++) {
       const move = await replayAndWatch();
-      if (move.gap < sweep / 2) {
-        expect(move.shortfall).toBe(0);
+      if (move.gap < sweepMs / 2) {
+        expect(
+          move.shortfall,
+          "how far the replayed bar fell short of its track when it first had width"
+        ).toBe(0);
         return;
       }
       expect(

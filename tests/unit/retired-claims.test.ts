@@ -35,6 +35,14 @@ const RETIRED: [RegExp, string][] = [
     /\btesting\.md(?:`?,? \(?Merging\b|#merging\b)/,
     "merging has its own file, docs/merging.md (#319)",
   ],
+  [
+    /\bawaits two `?requestAnimationFrame`?s\b[^.]*\bmeasures once\b/i,
+    "a timing test reads from mount until the element first moves (#322)",
+  ],
+  [
+    /\bMotion applies even an instant\b[^.]*\bnext (?:rendered )?frame\b/i,
+    "under load Motion can take a few frames to apply an instant value (#322)",
+  ],
 ];
 
 const LEFT_AS_WRITTEN = [
