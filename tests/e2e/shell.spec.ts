@@ -4,6 +4,7 @@ import { listen } from "@/content/listen";
 import { microcopy } from "@/content/microcopy";
 import { shell } from "@/content/shell";
 import { site } from "@/content/site";
+import { motionPresets } from "@/lib/motion";
 import { isPhone } from "./breakpoints";
 
 // Axe samples colors as rendered, so let an opening animation finish first.
@@ -166,21 +167,79 @@ test.describe("Mobile menu", () => {
     await settled(menu);
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
-    await open.click();
-    await expect(menu).toBeVisible();
-    // Reduced, Motion skips the slide, so the panel is in place two rendered
-    // frames on, so far on every run. Under load Motion can apply an instant
-    // value a few frames late (#322); #342 moves this test to the method in
-    // docs/testing.md. Count frames, not milliseconds: CI's WebKit sometimes
-    // renders none for most of a second (#60). A stall that long would also
-    // let the 200 ms slide finish, so on such a run this can't catch a slide.
-    const transform = await menu.evaluate(async (el) => {
-      await new Promise(requestAnimationFrame);
-      // eslint-disable-next-line no-restricted-syntax -- #342 moves this test off a fixed count of frames
-      await new Promise(requestAnimationFrame);
-      return getComputedStyle(el).transform;
-    });
-    expect(transform).toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
+
+    // Opening mounts the panel at its slide's start. Reduced, Motion jumps it
+    // into place, though under load it can take a few frames to apply that
+    // value (#322); with motion, it slides across the courtly preset's 200 ms.
+    // So read the panel as it mounts, then every frame until its transform
+    // first changes, which must be to rest; any offset is a slide. Returns
+    // that transform, and the milliseconds since the reading before. Fails,
+    // naming why, if opening mounts no panel or it hasn't moved five seconds
+    // after it mounts.
+    const openAndWatch = () =>
+      page.evaluate(
+        () =>
+          new Promise<{ transform: string; gap: number }>((resolve, reject) => {
+            const unmounted = setTimeout(() => {
+              observer.disconnect();
+              reject(new Error("Open menu mounted no panel within 5 s"));
+            }, 5000);
+            const observer = new MutationObserver(async () => {
+              const panel = document.querySelector('[role="dialog"]');
+              if (!panel) return;
+              observer.disconnect();
+              clearTimeout(unmounted);
+              const mounted = performance.now();
+              const start = getComputedStyle(panel).transform;
+              let previous = mounted;
+              for (;;) {
+                const now = performance.now();
+                const transform = getComputedStyle(panel).transform;
+                if (transform !== start)
+                  return resolve({ transform, gap: now - previous });
+                if (now - mounted > 5000)
+                  return reject(
+                    new Error(
+                      `The panel still read ${start} 5 s after it mounted`
+                    )
+                  );
+                previous = now;
+                await new Promise(requestAnimationFrame);
+              }
+            });
+            observer.observe(document.body, {
+              childList: true,
+              subtree: true,
+            });
+            document
+              .querySelector<HTMLButtonElement>(
+                'button[aria-haspopup="dialog"]'
+              )
+              ?.click();
+          })
+      );
+
+    // Only a frame gap near the slide's length could hide a slide, and CI's
+    // WebKit sometimes renders no frame for most of a second (#60), so a move
+    // seen across a gap of half the slide or more proves nothing: close,
+    // reopen and read again.
+    const slideMs = motionPresets.courtly.duration * 1000;
+    for (let attempt = 1; ; attempt++) {
+      const move = await openAndWatch();
+      if (move.gap < slideMs / 2) {
+        expect(
+          move.transform,
+          "the panel's transform when it first moved after mounting"
+        ).toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
+        return;
+      }
+      expect(
+        attempt,
+        `the panel moved only across a ${Math.round(move.gap)} ms frame gap on every try`
+      ).toBeLessThan(3);
+      await page.keyboard.press("Escape");
+      await expect(menu).toBeHidden();
+    }
   });
 });
 
