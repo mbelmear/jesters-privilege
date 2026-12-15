@@ -24,6 +24,7 @@ const AVOIDED: [RegExp, string][] = [
   [/\bdeep links?\b/i, "Moment link"],
   [/\bjester history\b/i, "Fools' Gallery"],
   [/\bhistory page\b/i, "Fools' Gallery"],
+  [/\b(?:feed's show|spreaker(?:'s)?(?: show)?) notes\b/i, "Feed notes"],
 ];
 
 // GLOSSARY.md names them to avoid them.

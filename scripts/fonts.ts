@@ -38,8 +38,8 @@ const SOURCE =
 // Source Serif 4's optical-size axis is pinned at its default, as Google
 // serves it when only weight is asked for: the axis more than doubles the file.
 // Its weight axis keeps 400 to 700 of the typeface's 200 to 900: the site sets
-// body text at 400 and 600, and bold (700) for any <strong> or <b> the feed's
-// show notes carry. Cutting the rest took the preloaded upright from 46.2 KB to
+// body text at 400 and 600, and bold (700) for any <strong> or <b> the Feed
+// notes carry. Cutting the rest took the preloaded upright from 46.2 KB to
 // 33.2 KB and the italic from 48.8 KB to 34.6 KB (#94); stopping at 600 would
 // save only 1.4 KB more and leave bold synthesized.
 type VariationAxes = Record<string, number | { min: number; max: number }>;

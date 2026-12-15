@@ -20,7 +20,7 @@ function episode(overrides: Partial<Episode> = {}): Episode {
     publishedAt: new Date("2026-11-02T10:00:00Z"),
     durationSeconds: 3000,
     audioUrl: "https://example.com/ep-1.mp3",
-    showNotesHtml: "<p>Notes</p>",
+    feedNotesHtml: "<p>Notes</p>",
     excerpt: "Notes",
     artworkUrl: "https://example.com/ep-1.jpg",
     transcriptUrl: null,

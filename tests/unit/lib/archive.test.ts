@@ -8,7 +8,7 @@ function episode(title: string, publishedAt: string, number?: number): Episode {
     publishedAt: new Date(publishedAt),
     durationSeconds: 2400,
     audioUrl: `https://example.com/${title}.mp3`,
-    showNotesHtml: "<p>Notes</p>",
+    feedNotesHtml: "<p>Notes</p>",
     excerpt: "Notes",
     artworkUrl: "https://example.com/art.jpg",
     transcriptUrl: null,

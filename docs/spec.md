@@ -154,20 +154,20 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
 ### Feed and Episodes
 
 - Source: the Spreaker RSS feed, shaped exactly like the feed of _Polemical with Dan Collins_, which the same producer publishes.
-- Deploys (production and pull request previews) read the real feed, `https://www.spreaker.com/show/7523831/episodes/feed`. Every other build, CI's tests included, reads a **fixture** with the same structure, so tests never depend on Spreaker. Episode 1 in it is "Celebrity Pastors". It also includes multiple years, a bonus Episode, HTML Show notes, and Transcript links.
+- Deploys (production and pull request previews) read the real feed, `https://www.spreaker.com/show/7523831/episodes/feed`. Every other build, CI's tests included, reads a **fixture** with the same structure, so tests never depend on Spreaker. Episode 1 in it is "Celebrity Pastors". It also includes multiple years, a bonus Episode, HTML Feed notes, and Transcript links.
 - Which feed a build reads is one environment value, `FEED` (docs/deploy.md); the real feed's address is one value, `LIVE_FEED_URL` in `src/content/site.ts`. A production build that isn't reading the real feed fails.
 - **Feed module** (a deep module with a small interface): takes the raw feed text and returns a validated, ordered list of Episodes or throws a descriptive error. An Episode carries:
   - number (absent for bonus and trailer Episodes) and type (full, bonus, trailer)
   - title, slug (for bonus Episodes), publish date and duration
   - audio URL, kept unchanged so Podtrac download counting still works
-  - sanitized Show notes HTML and a plain-text excerpt
+  - sanitized Feed notes HTML and a plain-text excerpt
   - artwork URL
   - Transcript URL, if any
 - Validation fails the build when:
   - two full Episodes share a number
   - a full Episode lacks a number
   - required fields are missing
-- Show notes are sanitized to a small allowlist (paragraphs, line breaks, links, emphasis, lists). Links open safely.
+- The Feed notes are sanitized to a small allowlist (paragraphs, line breaks, links, emphasis, lists). Links open safely. Until #357 has AI write the Show notes from them, the Episode page shows them as its Show notes.
 - **Episode URLs** are `/episodes/<number>`, and unnumbered Episodes use `/episodes/bonus/<title-slug>` (ADR 0002).
 - Zero Episodes is a normal state. It hides the Episodes nav item and any Episode-dependent sections, and the home page says the Episodes have wandered off (written for a feed that comes back empty, now that Episode 1 is out).
 - **Episode Listen links** (GLOSSARY: Listen link): on an Episode, a Listen link opens that Episode in the app. The build looks them up:

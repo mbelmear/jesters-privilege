@@ -55,6 +55,10 @@ const RETIRED: [RegExp, string][] = [
     /\b(?:a ticket's|ticket) PRs? never changes? the version\b/i,
     "every PR bumps the version one step, and Deploy tags it (#338; ADR 0005)",
   ],
+  [
+    /\bmachine[- ](?:generated |made )?transcripts?\b/i,
+    "it is the Transcript, which #357 has AI clean (ADR 0006)",
+  ],
 ];
 
 const LEFT_AS_WRITTEN = [
@@ -98,6 +102,9 @@ describe("retired claims", () => {
     "awaits two `requestAnimationFrame`s inside `evaluate`, and measures once",
     "Count rendered frames instead: await two requestAnimationFrames inside evaluate, then measure once",
     "Motion applies even an instant reduced-motion value on the next frame",
+    "Content that arrives later, such as a machine Transcript, doesn't count",
+    "// Machine Transcripts often run on without punctuation, so a paragraph ends",
+    "Spreaker's machine-generated Transcript of",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });

@@ -20,7 +20,7 @@ type EpisodeDetails = {
   publishedAt: Date;
   durationSeconds: number;
   audioUrl: string;
-  showNotesHtml: string;
+  feedNotesHtml: string;
   excerpt: string;
   artworkUrl: string;
   transcriptUrl: string | null;
@@ -56,11 +56,11 @@ function assertUniqueAddresses(episodes: Episode[]): void {
 }
 
 // What the player needs of an Episode, to play it and to name and link it
-// while it plays. It leaves out the Show notes, so a Play button sends the
+// while it plays. It leaves out the Feed notes, so a Play button sends the
 // browser little.
 export type PlayableEpisode = Episode extends infer E
   ? E extends Episode
-    ? Omit<E, "publishedAt" | "showNotesHtml" | "excerpt" | "transcriptUrl">
+    ? Omit<E, "publishedAt" | "feedNotesHtml" | "excerpt" | "transcriptUrl">
     : never
   : never;
 
@@ -121,8 +121,8 @@ function toEpisode(item: Element, showArtworkUrl: string | undefined): Episode {
   };
 
   const title = required("title", rawTitle);
-  const showNotesHtml = sanitizeShowNotes(
-    required("Show notes", childText(item, "description"))
+  const feedNotesHtml = sanitizeFeedNotes(
+    required("Feed notes", childText(item, "description"))
   );
   const details: EpisodeDetails = {
     guid: required("guid", guid),
@@ -136,8 +136,8 @@ function toEpisode(item: Element, showArtworkUrl: string | undefined): Episode {
       required("duration", childText(item, "itunes:duration"))
     ),
     audioUrl: required("audio URL", childAttribute(item, "enclosure", "url")),
-    showNotesHtml,
-    excerpt: excerpt(showNotesHtml),
+    feedNotesHtml,
+    excerpt: excerpt(feedNotesHtml),
     artworkUrl: required(
       "artwork",
       childAttribute(item, "itunes:image", "href") ?? showArtworkUrl
@@ -164,9 +164,10 @@ function episodeType(episodeLabel: string, value = "full"): EpisodeType {
   return type;
 }
 
-// Show notes are written on Spreaker and shown as-is, minus anything beyond
+// The Feed notes are written on Spreaker and, until #357 has AI write the Show
+// notes from them, shown as-is as the page's Show notes, minus anything beyond
 // simple formatting. Every link opens in a new tab without access to the site.
-function sanitizeShowNotes(html: string): string {
+function sanitizeFeedNotes(html: string): string {
   return sanitizeHtml(html, {
     allowedTags: ["p", "br", "a", "em", "strong", "i", "b", "ul", "ol", "li"],
     allowedAttributes: { a: ["href", "target", "rel"] },
@@ -191,9 +192,9 @@ const LINK_SCHEMES = ["http", "https", "mailto"];
 const EXCERPT_LENGTH = 200;
 
 // Plain text for the archive's short preview, cut at a word boundary.
-function excerpt(showNotesHtml: string): string {
+function excerpt(feedNotesHtml: string): string {
   // Space out the line and block breaks so their words don't run together.
-  const spaced = showNotesHtml.replace(/<(br|\/p|\/li)\b[^>]*>/g, " $&");
+  const spaced = feedNotesHtml.replace(/<(br|\/p|\/li)\b[^>]*>/g, " $&");
   const text = textContent(parseDocument(spaced)).replace(/\s+/g, " ").trim();
   if (text.length <= EXCERPT_LENGTH) return text;
   const cut = text.slice(0, EXCERPT_LENGTH - 1);

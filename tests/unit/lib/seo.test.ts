@@ -18,7 +18,7 @@ const site = {
 
 const details = {
   durationSeconds: 2592,
-  showNotesHtml: "<p>Notes</p>",
+  feedNotesHtml: "<p>Notes</p>",
   artworkUrl: "https://jestersprivilegepodcast.com/brand/logo.png",
   transcriptUrl: null,
 };
