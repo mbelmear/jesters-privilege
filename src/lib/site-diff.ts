@@ -80,36 +80,67 @@ function isPageData(path: string, site: Site): boolean {
 }
 
 /**
- * The distinct values in the data React streams, however it arranged them.
- * The data is rows, "<id>:<JSON>\n", or "<id>:T<length in hex>,<text>" with
- * nothing after it. React numbers a row as it finishes, and may give a value
- * a row of its own or write it in place, so row ids and the "$…" strings that
- * refer to them don't count.
+ * Every value in the data React streams, with its name if it has one, however
+ * React arranged them. React numbers a row as it finishes, and may give a
+ * value a row of its own, named elsewhere by its id, or write it in place. So
+ * a lone value's row is read where it's named, and ids themselves don't count.
  */
 function values(stream: string): string {
-  const found = new Set<string>();
-  let rest = stream;
-  while (rest !== "") {
-    const text = /^[0-9a-f]*:T([0-9a-f]+),/.exec(rest);
-    const end = text
-      ? text[0].length + parseInt(text[1], 16)
-      : rest.indexOf("\n") + 1 || rest.length;
-    if (text) found.add(JSON.stringify(rest.slice(text[0].length, end)));
-    else {
-      const row = rest.slice(0, end).replace(/^[0-9a-f]*:/, "");
-      for (const [value] of row.matchAll(VALUE)) {
-        if (!REFERENCE.test(value)) found.add(value);
-      }
-    }
-    rest = rest.slice(end);
-  }
-  return [...found].sort().join("\n");
+  const rows = rowsOf(stream);
+  const lone = new Map(
+    rows.filter(({ data }) => LONE.test(data)).map((row) => [row.id, row.data])
+  );
+  const named = new Set<string>();
+  const found = rows
+    .filter(({ data }) => !LONE.test(data))
+    .flatMap(({ data }) =>
+      [...data.matchAll(VALUE)].flatMap(([all, name = "", after]) => {
+        const value = name ? after : all;
+        if (!value) return [];
+        const id = REFERENCE.exec(value)?.[1];
+        if (id === undefined) return [name + value];
+        const there = lone.get(id);
+        if (there === undefined) return [];
+        named.add(id);
+        return [name + there];
+      })
+    );
+  const unnamed = [...lone].flatMap(([id, data]) =>
+    named.has(id) ? [] : data
+  );
+  return [...found, ...unnamed].sort().join("\n");
 }
 
-// A JSON string, or a number or word outside one.
-const VALUE = /"(?:[^"\\]|\\.)*"|[\w.+-]+/g;
-// "$2", "$L1f", "$@3" or "$4:props:children".
-const REFERENCE = /^"\$[A-Z@]?[0-9a-f]+(?::[^"]*)?"$/;
+// The stream's rows: "<id>:<JSON>\n", or "<id>:T<length in hex>,<text>" with
+// nothing after it, whose text is given here as JSON too.
+function rowsOf(stream: string): { id: string; data: string }[] {
+  const rows: { id: string; data: string }[] = [];
+  let rest = stream;
+  while (rest !== "") {
+    const [start, id = ""] = /^(?:([0-9a-f]*):)?/.exec(rest) ?? [""];
+    const text = /^T([0-9a-f]+),/.exec(rest.slice(start.length));
+    const from = start.length + (text?.[0].length ?? 0);
+    const line = rest.indexOf("\n");
+    const to = text
+      ? from + parseInt(text[1], 16)
+      : line === -1
+        ? rest.length
+        : line;
+    const data = rest.slice(from, to);
+    rows.push({ id, data: text ? JSON.stringify(data) : data });
+    rest = rest.slice(text ? to : to + 1);
+  }
+  return rows;
+}
+
+// A row that is one value: a string, number or word.
+const LONE = /^(?:"(?:[^"\\]|\\.)*"|[\w.+-]+)$/;
+// Each value in a row, after the name an object gives it, if any. A name whose
+// value is a list or an object isn't a value itself.
+const VALUE =
+  /("(?:[^"\\]|\\.)*":)("(?:[^"\\]|\\.)*"|[\w.+-]+)?|"(?:[^"\\]|\\.)*"|[\w.+-]+/g;
+// The row "$2", "$L1f", "$@3" or "$4:props:children" names.
+const REFERENCE = /^"\$[A-Z@]?([0-9a-f]+)(?::[^"]*)?"$/;
 
 const PARTS = ["body", "head", "scripts", "data"] as const;
 
@@ -120,7 +151,8 @@ function changedPart(before: string, after: string) {
   return PARTS.find((part) => was[part] !== is[part]);
 }
 
-// The scripts Next adds: its code's, by address, and the stream of data.
+// Scripts loaded by address, which are Next's code and Cloudflare's analytics,
+// and the ones that carry React's stream of data.
 const CODE = /<script\b[^>]*\bsrc="[^>]*><\/script>/g;
 const STREAM =
   /<script\b[^>]*>(?:\(self\.__next_f=[^<]*|self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\))<\/script>/g;
@@ -129,8 +161,8 @@ const CODE_PRELOAD = /^<link\b[^>]*\bas="script"/;
 const KEEPS_PLACE = /^<(?:(?:script|style)\b|link\b[^>]*\brel="stylesheet")/;
 
 // A page's body, in order, scripts the site writes included; its head, with
-// what comes before it (the doctype and <html>'s attributes); the addresses of
-// Next's code; and the streamed data.
+// what comes before it (the doctype and <html>'s attributes); its scripts
+// loaded by address; and the streamed data.
 function partsOf(html: string): Record<(typeof PARTS)[number], string> {
   const rest = html.replace(STREAM, "").replace(CODE, "");
   const document = parseDocument(rest);

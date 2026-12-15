@@ -98,6 +98,26 @@ describe("compareSites", () => {
     ).toEqual(["a.html (data)", "a.txt"]);
   });
 
+  it.each([
+    [
+      "to one found elsewhere",
+      '["/gallery","/episodes"]',
+      '["/gallery","/gallery"]',
+    ],
+    [
+      "by trading with another name's",
+      '{"a":true,"b":false}',
+      '{"a":false,"b":true}',
+    ],
+    ["by losing one of two", '["x","x"]', '["x"]'],
+  ])("names page data whose value changed %s", (_, was, is) => {
+    const data = (value: string) => ({
+      "a.html": page(""),
+      "a.txt": `1:${value}\n`,
+    });
+    expect(compare(data(was), data(is)).different).toEqual(["a.txt"]);
+  });
+
   const THEME = "<script>theme()</script>";
   const CSS = ["1", "2"].map((n) => `<link rel="stylesheet" href="/${n}.css">`);
   const LD = '<script type="application/ld+json">';
