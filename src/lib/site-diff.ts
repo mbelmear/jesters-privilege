@@ -2,21 +2,23 @@ import { getElementsByTagName, getOuterHTML } from "domutils";
 import { parseDocument } from "htmlparser2";
 
 // Compares two builds of the site (`out/`), for a refactor that should leave
-// it as main builds it (scripts/site-compare.ts). The files alone can't say:
-// the build ID changes with every build, and React can stream its <script>
-// data in another order, moving a tag within <head> (#247). Anything else
-// that differs is reported, since code and page data can change what a
-// visitor sees as much as a page's HTML does.
+// it as main builds it (scripts/site-compare.ts). The files alone can't say.
+// The build ID changes with every build, and two builds of the same source can
+// arrange a page's scripts, its head's tags and the data React streams into
+// it differently (#247; seen again 2026-12-15). Any other change is a
+// difference, since code and data can change what a visitor sees as much as
+// HTML does.
 
 /** A built site: each file's path within `out/`, and its bytes as latin1. */
 export type Site = ReadonlyMap<string, string>;
 
 export type SiteDiff = {
-  // How many files are the same byte for byte, build ID aside.
+  // How many files are the same byte for byte, the build ID, version and
+  // commit aside.
   identical: number;
-  // Pages, and the data Next fetches for them, holding the same things in
-  // another order.
-  reordered: string[];
+  // Pages, and the data Next fetches for them, that hold the same things
+  // arranged differently.
+  rearranged: string[];
   // Every other file that differs, with which part of a page does, or which
   // side alone has it.
   different: string[];
@@ -25,7 +27,7 @@ export type SiteDiff = {
 export function compareSites(before: Site, after: Site): SiteDiff {
   const a = withoutBuildId(before, "before");
   const b = withoutBuildId(after, "after");
-  const diff: SiteDiff = { identical: 0, reordered: [], different: [] };
+  const diff: SiteDiff = { identical: 0, rearranged: [], different: [] };
   for (const path of [...new Set([...a.keys(), ...b.keys()])].sort()) {
     const was = a.get(path);
     const is = b.get(path);
@@ -35,9 +37,9 @@ export function compareSites(before: Site, after: Site): SiteDiff {
     else if (path.endsWith(".html")) {
       const part = changedPart(was, is);
       if (part) diff.different.push(`${path} (${part})`);
-      else diff.reordered.push(path);
-    } else if (isPageData(path, a) && sorted(was) === sorted(is)) {
-      diff.reordered.push(path);
+      else diff.rearranged.push(path);
+    } else if (isPageData(path, a) && values(was) === values(is)) {
+      diff.rearranged.push(path);
     } else diff.different.push(path);
   }
   return diff;
@@ -77,40 +79,78 @@ function isPageData(path: string, site: Site): boolean {
   return path.endsWith(".txt") && site.has(path.replace(/\.txt$/, ".html"));
 }
 
-const sorted = (text: string) => text.split("\n").sort().join("\n");
+/**
+ * The distinct values in the data React streams, however it arranged them.
+ * The data is rows, "<id>:<JSON>\n", or "<id>:T<length in hex>,<text>" with
+ * nothing after it. React numbers a row as it finishes, and may give a value
+ * a row of its own or write it in place, so row ids and the "$…" strings that
+ * refer to them don't count.
+ */
+function values(stream: string): string {
+  const found = new Set<string>();
+  let rest = stream;
+  while (rest !== "") {
+    const text = /^[0-9a-f]*:T([0-9a-f]+),/.exec(rest);
+    const end = text
+      ? text[0].length + parseInt(text[1], 16)
+      : rest.indexOf("\n") + 1 || rest.length;
+    if (text) found.add(JSON.stringify(rest.slice(text[0].length, end)));
+    else {
+      const row = rest.slice(0, end).replace(/^[0-9a-f]*:/, "");
+      for (const [value] of row.matchAll(VALUE)) {
+        if (!REFERENCE.test(value)) found.add(value);
+      }
+    }
+    rest = rest.slice(end);
+  }
+  return [...found].sort().join("\n");
+}
 
-const PARTS = ["body", "head", "scripts"] as const;
+// A JSON string, or a number or word outside one.
+const VALUE = /"(?:[^"\\]|\\.)*"|[\w.+-]+/g;
+// "$2", "$L1f", "$@3" or "$4:props:children".
+const REFERENCE = /^"\$[A-Z@]?[0-9a-f]+(?::[^"]*)?"$/;
 
-// The first part of a page that changed, order aside, if one did.
+const PARTS = ["body", "head", "scripts", "data"] as const;
+
+// The first part of a page that changed, its arrangement aside, if one did.
 function changedPart(before: string, after: string) {
   const was = partsOf(before);
   const is = partsOf(after);
   return PARTS.find((part) => was[part] !== is[part]);
 }
 
-// Every script but the JSON-LD that search engines read, which stays in its
-// place as the page's text does.
-const SCRIPT =
-  /<script\b(?![^>]*type="application\/ld\+json")[^>]*>[\s\S]*?<\/script>/g;
+// The scripts Next adds: its code's, by address, and the stream of data.
+const CODE = /<script\b[^>]*\bsrc="[^>]*><\/script>/g;
+const STREAM =
+  /<script\b[^>]*>(?:\(self\.__next_f=[^<]*|self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\))<\/script>/g;
+const CODE_PRELOAD = /^<link\b[^>]*\bas="script"/;
+// Tags whose order can matter: a stylesheet, and a script the site writes.
+const KEEPS_PLACE = /^<(?:(?:script|style)\b|link\b[^>]*\brel="stylesheet")/;
 
-// A page's body in order; its head's tags in one order, with what comes
-// before them (the doctype and <html>'s attributes); and its scripts and
-// their preloads, in one order.
+// A page's body, in order, scripts the site writes included; its head, with
+// what comes before it (the doctype and <html>'s attributes); the addresses of
+// Next's code; and the streamed data.
 function partsOf(html: string): Record<(typeof PARTS)[number], string> {
-  const rest = html.replace(SCRIPT, "");
+  const rest = html.replace(STREAM, "").replace(CODE, "");
   const document = parseDocument(rest);
   const [head] = getElementsByTagName("head", document);
   const [body] = getElementsByTagName("body", document);
   const tags = (head?.children ?? []).map((tag) => getOuterHTML(tag));
-  const isPreload = (tag: string) => /^<link\b[^>]*\bas="script"/.test(tag);
+  const preloads = tags.filter((tag) => CODE_PRELOAD.test(tag));
+  const others = tags.filter((tag) => !CODE_PRELOAD.test(tag));
   return {
     body: body ? getOuterHTML(body) : "",
     head: [
       rest.split("<head", 1)[0],
-      ...tags.filter((tag) => !isPreload(tag)).sort(),
+      ...others.filter((tag) => KEEPS_PLACE.test(tag)),
+      ...others.filter((tag) => !KEEPS_PLACE.test(tag)).sort(),
     ].join("\n"),
-    scripts: [...(html.match(SCRIPT) ?? []), ...tags.filter(isPreload)]
-      .sort()
-      .join("\n"),
+    scripts: [...(html.match(CODE) ?? []), ...preloads].sort().join("\n"),
+    data: values(
+      [...html.matchAll(STREAM)]
+        .map(([, chunk]) => (chunk ? String(JSON.parse(chunk)) : ""))
+        .join("")
+    ),
   };
 }

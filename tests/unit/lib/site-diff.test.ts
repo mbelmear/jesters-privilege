@@ -32,34 +32,74 @@ describe("compareSites", () => {
     });
     expect(compare(about(BEFORE), about(AFTER))).toEqual({
       identical: 2,
-      reordered: [],
+      rearranged: [],
       different: [],
     });
   });
 
-  // React can stream its <script> data in another order, moving a tag within
-  // <head> (#247).
-  it("sets apart a page whose scripts and head tags only moved", () => {
+  // The same page as two builds of the same source made it (2026-12-15):
+  // React numbers its data's rows as they finish, gives a value its own row
+  // or writes it in place, and splits the stream into scripts anywhere. "T"
+  // starts a text row, with its length in hex and no line break after it.
+  const ONE = [
+    '1:I[5,["$2"],"Menu"]\n2:"/a.js"\n',
+    '3:T5,M1 2z4:["$","p",null,{"d":"$3","children":["$","$L1",null,{"n":7}]}]\n',
+  ];
+  const TWO = [
+    '9:T5,M1 2z1:"/a.js"\n4:["$","$La",null,{"n":7}]\na:I[5,["$1"],"Me',
+    'nu"]\n3:["$","p",null,{"d":"$9","children":"$4"}]\n',
+  ];
+  const stream = (chunks: string[]) =>
+    chunks
+      .map(
+        (c) => `<script>self.__next_f.push([1,${JSON.stringify(c)}])</script>`
+      )
+      .join("");
+
+  it("sets apart a page whose data, code and tags are only arranged anew", () => {
+    const chunk = (n: number) => `<script src="/${n}.js" async=""></script>`;
     expect(
       compare(
         {
           "a.html": page(
-            "<p>A</p><script>1</script><script>2</script>",
+            `<p>A</p>${chunk(1)}${chunk(2)}${stream(ONE)}`,
             '<title>A</title><meta name="b">'
           ),
-          "a.txt": "1:one\n2:two\n",
+          "a.txt": ONE.join(""),
+          "a/__next._full.txt": ONE.join(""),
         },
         {
           "a.html": page(
-            "<script>2</script><p>A</p><script>1</script>",
+            `${chunk(2)}<p>A</p>${stream(TWO)}${chunk(1)}`,
             '<meta name="b"><title>A</title>'
           ),
-          "a.txt": "2:two\n1:one\n",
+          "a.txt": TWO.join(""),
+          "a/__next._full.txt": TWO.join(""),
         }
       )
-    ).toEqual({ identical: 1, reordered: ["a.html", "a.txt"], different: [] });
+    ).toEqual({
+      identical: 1,
+      rearranged: ["a.html", "a.txt", "a/__next._full.txt"],
+      different: [],
+    });
   });
 
+  it.each([
+    ["a string", "Menu", "Mend"],
+    ["a number", '"n":7', '"n":8'],
+    ["a text row", "M1 2z", "M1 3z"],
+  ])("names page data that changed %s", (_, was, is) => {
+    const changed = ONE.map((chunk) => chunk.replace(was, is));
+    expect(
+      compare(
+        { "a.html": page(stream(ONE)), "a.txt": ONE.join("") },
+        { "a.html": page(stream(changed)), "a.txt": changed.join("") }
+      ).different
+    ).toEqual(["a.html (data)", "a.txt"]);
+  });
+
+  const THEME = "<script>theme()</script>";
+  const CSS = ["1", "2"].map((n) => `<link rel="stylesheet" href="/${n}.css">`);
   const LD = '<script type="application/ld+json">';
   it.each([
     ["body", page("<p>One</p>"), page("<p>Two</p>")],
@@ -72,7 +112,15 @@ describe("compareSites", () => {
     ],
     ["head", page(""), page("").replace("<html>", '<html lang="fr">')],
     ["head", page(""), page("").replace("<!DOCTYPE html>", "")],
-    ["scripts", page("<script>theme()</script>"), page("")],
+    ["head", page("", THEME), page("")],
+    ["body", page("", THEME), page(THEME)],
+    ["head", page("", THEME + CSS[0]), page("", CSS[0] + THEME)],
+    ["head", page("", CSS[0] + CSS[1]), page("", CSS[1] + CSS[0])],
+    [
+      "scripts",
+      page('<script src="/1.js"></script>'),
+      page('<script src="/2.js"></script>'),
+    ],
     [
       "scripts",
       page("", '<link rel="preload" as="script" href="/1.js">'),

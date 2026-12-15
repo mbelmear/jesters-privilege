@@ -1,9 +1,9 @@
 // Compares two builds of the site, to show that a refactor leaves it as main
 // builds it (docs/testing.md, Comparing two builds). Usage:
 //   npm run site:compare -- <before out/> <after out/>
-// Exits 0 only if both hold the same things, the build ID, version, commit
-// and the order of scripts and head tags aside; 1 if anything else differs;
-// 2 if it can't compare them.
+// Exits 0 only if both hold the same things, however Next and React arranged
+// them (src/lib/site-diff.ts); 1 if anything else differs; 2 if it can't
+// compare them. The build ID, version and commit don't count.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { compareSites, type Site } from "../src/lib/site-diff";
@@ -32,7 +32,7 @@ function list(heading: string, paths: string[]) {
 try {
   const diff = compareSites(read(beforeDir), read(afterDir));
   console.log(`Identical: ${diff.identical}`);
-  list("Same, in another order", diff.reordered);
+  list("Same, arranged differently", diff.rearranged);
   list("DIFFERENT", diff.different);
   if (diff.different.length > 0) process.exitCode = 1;
 } catch (error) {

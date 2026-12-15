@@ -61,7 +61,7 @@ const RETIRED: [RegExp, string][] = [
     "write Transcript (GLOSSARY.md; ADR 0006)",
   ],
   [
-    /\bcompare what a visitor gets, not the files\b/i,
+    /\bcompare what a visitor gets, not the files\b|`<head>` tags as a set\b/i,
     "`npm run site:compare` compares two builds (retro of #358)",
   ],
 ];
@@ -111,6 +111,7 @@ describe("retired claims", () => {
     "// Machine Transcripts often run on without punctuation, so a paragraph ends",
     "Spreaker's machine-generated Transcript of",
     "build each side and compare what a visitor gets, not the files",
+    "each page as its `<body>` without scripts, and its `<head>` tags as a set",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });
