@@ -149,7 +149,7 @@ Each push after a review needs its own review first, except clean merges of main
 
 ## Visual PRs
 
-A visual PR is anything a visitor sees that the diff changes. Content that arrives later through the Feed or a workflow, such as a Transcript, doesn't count. A font file counts as visual when it renders differently at any weight the site sets, even by a sub-pixel, as #94's did at 600 and 700.
+A visual PR is anything a visitor sees that the diff changes. Content that arrives later through the Feed or a workflow, such as a Transcript, doesn't count. A font file counts as visual when it renders differently at any weight the site sets, even by a sub-pixel, as #94's did at 600 and 700. The evidence that a refactor isn't visual is a passing `npm run site:compare` (docs/testing.md, Comparing two builds).
 
 Once it is reviewed:
 

@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { repoRoot } from "../paths";
+import { phraseHits } from "../phrase-hits";
 
 // Phrases GLOSSARY.md lists under _Avoid_ that have no other use here, each
 // with the term to write instead (#281 wrote the Jesters as hosts and
@@ -58,18 +59,14 @@ describe("GLOSSARY.md's avoided phrases", () => {
   });
 
   it("appear nowhere but GLOSSARY.md and what's left as written", () => {
-    const found = files.flatMap((path) =>
-      readFileSync(join(repoRoot, path), "utf8")
-        .split("\n")
-        .flatMap((line, i) =>
-          AVOIDED.flatMap(([phrase, instead]) => {
-            const hit = phrase.exec(line);
-            return hit
-              ? [`${path}:${i + 1}: "${hit[0]}", write ${instead}`]
-              : [];
-          })
+    const found = files.flatMap((path) => {
+      const source = readFileSync(join(repoRoot, path), "utf8");
+      return AVOIDED.flatMap(([phrase, instead]) =>
+        phraseHits(source, phrase).map(
+          ({ line, text }) => `${path}:${line}: "${text}", write ${instead}`
         )
-    );
+      );
+    });
 
     expect(found).toEqual([]);
   });

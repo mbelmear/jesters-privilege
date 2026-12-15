@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { repoRoot } from "../paths";
+import { phraseHits } from "../phrase-hits";
 
 // Claims a change made false, each with what is true now. A ticket that
 // changes how the system behaves (a cadence, a trigger, who presses what)
@@ -59,6 +60,10 @@ const RETIRED: [RegExp, string][] = [
     /\bmachine[- ](?:generated |made )?transcripts?\b/i,
     "write Transcript (GLOSSARY.md; ADR 0006)",
   ],
+  [
+    /\bcompare what a visitor gets, not the files\b|`<head>` tags as a set\b/i,
+    "`npm run site:compare` compares two builds (retro of #358)",
+  ],
 ];
 
 const LEFT_AS_WRITTEN = [
@@ -105,6 +110,8 @@ describe("retired claims", () => {
     "Content that arrives later, such as a machine Transcript, doesn't count",
     "// Machine Transcripts often run on without punctuation, so a paragraph ends",
     "Spreaker's machine-generated Transcript of",
+    "build each side and compare what a visitor gets, not the files",
+    "each page as its `<body>` without scripts, and its `<head>` tags as a set",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });
@@ -118,16 +125,14 @@ describe("retired claims", () => {
   });
 
   it("appear nowhere but the ADRs and this file", () => {
-    const found = files.flatMap((path) =>
-      readFileSync(join(repoRoot, path), "utf8")
-        .split("\n")
-        .flatMap((line, i) =>
-          RETIRED.flatMap(([claim, now]) => {
-            const hit = claim.exec(line);
-            return hit ? [`${path}:${i + 1}: "${hit[0]}"; now ${now}`] : [];
-          })
+    const found = files.flatMap((path) => {
+      const source = readFileSync(join(repoRoot, path), "utf8");
+      return RETIRED.flatMap(([claim, now]) =>
+        phraseHits(source, claim).map(
+          ({ line, text }) => `${path}:${line}: "${text}"; now ${now}`
         )
-    );
+      );
+    });
 
     expect(found).toEqual([]);
   });

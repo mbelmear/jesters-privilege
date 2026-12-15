@@ -1,6 +1,6 @@
 {
   "name": "jesters-privilege",
-  "version": "1.1.9",
+  "version": "1.1.10",
   "private": true,
   "scripts": {
     "dev": "npm run images && npm run snapshot && next dev",
@@ -30,6 +30,7 @@
     "lighthouse:spread": "scripts/lighthouse-spread.sh",
     "screenshots": "tsx scripts/screenshots.ts",
     "screenshots:compare": "tsx scripts/screenshots-compare.ts",
+    "site:compare": "tsx scripts/site-compare.ts",
     "compiled-classes": "tsx scripts/compiled-classes.ts",
     "diagrams": "tsx scripts/diagrams.ts",
     "trace": "tsx scripts/trace-summary.ts",
