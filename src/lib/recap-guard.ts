@@ -9,7 +9,7 @@ import { endsSentence } from "./transcript";
 export const RECAP_SENTENCES = { min: 2, max: 3 };
 export const RECAP_CHARACTERS = 400;
 
-// A Recap on one line, with the people the model says it names.
+// A Recap, with the people the model says it names.
 export type RecapAnswer = {
   recap: string;
   jesters: string[];
@@ -130,10 +130,12 @@ function folded(text: string): string {
   const words = text
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
+    .replace(/(?<!\p{L})\p{Lu}(?:[. ]+\p{Lu})+(?!\p{L})/gu, (initials) =>
+      initials.replace(/[. ]/g, "")
+    )
     .toLowerCase()
     .replace(/['’]s(?![\p{L}\p{N}])/gu, "")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .replace(/(?<=^| )(\p{L}) (?=\p{L}(?: |$))/gu, "$1")
     .trim();
   return ` ${words} `;
 }
@@ -177,6 +179,8 @@ function capitalized(words: readonly string[], episode: string): string[] {
         ((opens && j === 0) || quoted) && isOrdinary(name, episode);
       if (/^\p{Lu}/u.test(name) && !ordinary) run.push(name);
       else end();
+      // "Dan's Baptist upbringing" names Dan, then a Baptist.
+      if (/['\u2019]s[^\p{L}]*$/u.test(part)) end();
     }
     if (/[,;:)"'”’]$/.test(word) || endsSentenceAt(words, i)) end();
   }
@@ -199,7 +203,8 @@ function isOrdinary(word: string, episode: string): boolean {
 }
 
 // Whoever the text itself calls a Jester: "Jester Dan", "the Jesters Dan,
-// Aaron and Michael", "a fourth Jester, Dan," and "Dan, a Jester".
+// Aaron and Michael", "a fourth Jester, Dan," and "Dan, a Jester". In lowercase
+// too, so a historical jester by that name fails: the prompt calls them fools.
 function calledJesters(text: string): string[] {
   const name = String.raw`\p{Lu}[\p{L}-]+(?: \p{Lu}[\p{L}-]+)*`;
   const patterns = [

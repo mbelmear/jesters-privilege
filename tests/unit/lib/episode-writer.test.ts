@@ -26,8 +26,8 @@ const TRANSCRIPT = [
   "So Martin Luther walks into a tavern, and Dan",
   "",
   "00:00:04.000 --> 00:00:08.000",
-  "says Redeemer Church had it coming, a Christian church. C.S. Lewis and",
-  "John the Baptist agree with Calvin.",
+  "says Redeemer Church had it coming, a Christian church. Only a C.S. Lewis",
+  "fan and John the Baptist agree with Calvin.",
   "",
 ].join("\n");
 
@@ -245,7 +245,7 @@ describe("runEpisodeWriter", () => {
       "Elijah mocks the prophets of Baal on Mount Carmel. Is sarcasm a gift of the Spirit?"
     );
     expect(prompt).toContain(
-      "So Martin Luther walks into a tavern, and Dan says Redeemer Church had it coming, a Christian church. C.S. Lewis and John the Baptist agree with Calvin."
+      "So Martin Luther walks into a tavern, and Dan says Redeemer Church had it coming, a Christian church. Only a C.S. Lewis fan and John the Baptist agree with Calvin."
     );
     expect(prompt).not.toMatch(/WEBVTT|-->|<p>/);
     expect(schema).toMatchObject({
@@ -302,6 +302,10 @@ describe("runEpisodeWriter", () => {
       [
         "initials inside one",
         "Dan quotes C.S. Lewis at length. Aaron sighs. Michael laughs.",
+      ],
+      [
+        "a capitalized word after a possessive",
+        "Dan's Christian manners fail him. Michael's Calvin does no better.",
       ],
       ["initials at the end", "Elijah heckles. Dan reads C.S."],
       [
