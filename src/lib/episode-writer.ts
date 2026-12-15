@@ -11,7 +11,14 @@ import { errorMessage } from "./download";
 import { piecesFileName, serializePieces, type Piece } from "./episode-pieces";
 import { feedNotesText, type Episode } from "./feed";
 import { isNew, NEW_FOR_DAYS, type TranscribeRun } from "./transcribe";
-import { endsSentence, parseTranscript } from "./transcript";
+import { oneLine } from "./one-line";
+import {
+  recapProblem,
+  RECAP_CHARACTERS,
+  RECAP_SENTENCES,
+  type RecapAnswer,
+} from "./recap-guard";
+import { parseTranscript } from "./transcript";
 
 export type WritableEpisode = Pick<
   Episode,
@@ -48,8 +55,6 @@ export type WriterCopy = {
   voiceGuide: VoiceGuide;
   // The Jesters' full names.
   jesters: readonly string[];
-  // Names to spell as given (docs/spec.md, Transcripts).
-  hardNames: readonly string[];
   // Names no Recap may hold, though an Episode may say them.
   neverNamed: readonly string[];
 };
@@ -117,7 +122,7 @@ export async function runEpisodeWriter(
     io.log(
       recap.status === "written"
         ? `::notice::Saved the Recap of "${episode.title}" in ${fileName}`
-        : `::notice::The Recap of "${episode.title}" failed its guard, so its page goes without one: ${recap.reason}`
+        : `::warning::The Recap of "${episode.title}" failed its guard, so its page goes without one: ${recap.reason}`
     );
   }
   return failed ? 1 : 0;
@@ -151,7 +156,10 @@ async function recapFor(
     };
     const answer = parseRecapAnswer(await model(recapRequest(sources, copy)));
     const recap = oneLine(answer.recap);
-    const reason = recapProblem({ ...answer, recap }, sources, copy);
+    const reason = recapProblem(
+      { ...answer, recap },
+      { ...copy, episode: `${sources.feedNotes} ${sources.transcript}` }
+    );
     return reason === null
       ? { status: "written", text: recap }
       : { status: "failed", reason };
@@ -165,11 +173,8 @@ async function recapFor(
 
 type Sources = { title: string; feedNotes: string; transcript: string };
 
-const RECAP_SENTENCES = { min: 2, max: 3 };
-const RECAP_CHARACTERS = 400;
-
 function recapRequest(sources: Sources, copy: WriterCopy): ModelRequest {
-  const { voiceGuide, jesters, hardNames, neverNamed } = copy;
+  const { voiceGuide, jesters, neverNamed } = copy;
   const bullets = (lines: readonly string[]) =>
     lines.map((line) => `- ${line}`).join("\n");
   return {
@@ -187,7 +192,7 @@ These passages from the site have the right voice. Learn from how they sound, an
 ${bullets(voiceGuide.examples)}
 </examples>
 
-The Transcript was made by a machine, which mishears names. Where the Feed notes spell a name, use that spelling. These are spelled ${hardNames.join(", ")}. Never name the Jesters' own church, ${neverNamed.join(" or ")}.`,
+The Transcript was made by a machine, which mishears names. Where the Feed notes spell a name, use that spelling. Where only the Transcript has it and it looks misheard, leave that person out. Never name the Jesters' own church, ${neverNamed.join(" or ")}.`,
     prompt: `<episode_title>${sources.title}</episode_title>
 
 <feed_notes>
@@ -206,6 +211,7 @@ Write this Episode's Recap: the few lines that open its page, which also show in
 - Plain text: no Markdown, no links, no emoji, no heading.
 - Name a person only if the Feed notes or the Transcript name them, spelled the same way.
 - Capitalize a word inside a sentence only if it's a name.
+- Open each sentence with a plain, common word or with a name from the Episode.
 
 Then list the names of people in your Recap, each exactly as the Recap writes it: the Jesters in jesters, and everyone else in others. Use an empty list for none.`,
     schema: {
@@ -220,9 +226,6 @@ Then list the names of people in your Recap, each exactly as the Recap writes it
     },
   };
 }
-
-// A Recap as the model answers it, with the people it says the Recap names.
-type RecapAnswer = { recap: string; jesters: string[]; others: string[] };
 
 function parseRecapAnswer(value: unknown): RecapAnswer {
   if (
@@ -246,117 +249,4 @@ function parseRecapAnswer(value: unknown): RecapAnswer {
 
 function isStrings(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((v) => typeof v === "string");
-}
-
-// Why the Recap can't be published, or null when it can. The model's lists of
-// who it named are only its word, so the text is checked for names too.
-function recapProblem(
-  { recap, jesters, others }: RecapAnswer,
-  sources: Sources,
-  copy: WriterCopy
-): string | null {
-  if (recap.length > RECAP_CHARACTERS) {
-    return `it has ${recap.length} characters, more than ${RECAP_CHARACTERS}`;
-  }
-  const words = recap.split(" ");
-  if (!endsSentence(words.at(-1) ?? "")) {
-    return "its last sentence isn't finished";
-  }
-  const sentences = words.filter((_, i) => endsSentenceAt(words, i)).length;
-  const { min, max } = RECAP_SENTENCES;
-  if (sentences < min || sentences > max) {
-    return `it has ${sentences} ${sentences === 1 ? "sentence" : "sentences"}, not ${min} or ${max}`;
-  }
-
-  const text = folded(recap);
-  const banned = copy.neverNamed.find((name) => text.includes(folded(name)));
-  if (banned !== undefined) return `it names "${banned}"`;
-
-  const jesterNames = new Set(
-    copy.jesters.flatMap((name) => [name, ...name.split(" ")]).map(folded)
-  );
-  const notAJester = [...jesters, ...calledJesters(recap)]
-    .filter((name) => text.includes(folded(name)))
-    .find((name) => !jesterNames.has(folded(name)));
-  if (notAJester !== undefined) {
-    return `it calls "${oneLine(notAJester)}" a Jester`;
-  }
-
-  const known = (name: string) =>
-    jesterNames.has(folded(name)) || SHOW_WORDS.has(folded(name).trim());
-  const episode = folded(`${sources.feedNotes} ${sources.transcript}`);
-  const stranger =
-    others
-      .filter((name) => text.includes(folded(name)) && !known(name))
-      .find((name) => !episode.includes(folded(name))) ??
-    capitalized(words).find(
-      (word) =>
-        !known(word) &&
-        ![word, word.replace(/s$/, "")].some((form) =>
-          (episode + folded(sources.title)).includes(folded(form))
-        )
-    );
-  return stranger === undefined
-    ? null
-    : `it names "${oneLine(stranger)}", who isn't in the Feed notes or the Transcript`;
-}
-
-// Capitalized words a Recap may use that an Episode might not say: the show's
-// own, and titles, whose name is checked by itself.
-const SHOW_WORDS = new Set(
-  "st dr mr mrs ms jr sr i god christ jesus lord king bible scripture scriptures christian christians church jester jesters privilege episode".split(
-    " "
-  )
-);
-
-const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
-
-// Text as its words alone, so a name matches however it's punctuated, cased or
-// accented: lowercase, without accents or a possessive's 's, a space either
-// side of each word.
-function folded(text: string): string {
-  const words = text
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/['’]s(?![\p{L}\p{N}])/gu, "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-  return ` ${words} `;
-}
-
-// A word that ends like a sentence ends none when the next carries on in
-// lowercase: "Is it a gift?" asks Dan.
-function endsSentenceAt(words: readonly string[], i: number): boolean {
-  return endsSentence(words[i] ?? "") && !/^\p{Ll}/u.test(words[i + 1] ?? "");
-}
-
-// The capitalized words inside sentences: names, mostly. The first word of a
-// sentence, or of a clause after a colon, is capitalized whatever it is.
-function capitalized(words: readonly string[]): string[] {
-  return words
-    .filter((_, i) => {
-      const before = words[i - 1];
-      return (
-        before !== undefined &&
-        !before.endsWith(":") &&
-        !endsSentenceAt(words, i - 1)
-      );
-    })
-    .flatMap((word) => word.split(/[-–—/]/))
-    .map((part) => part.replace(/^[^\p{L}]+|(?:['’]s)?[^\p{L}]*$/gu, ""))
-    .filter((part) => /^\p{Lu}/u.test(part));
-}
-
-// Whoever the text itself calls a Jester: "Jester Dan", "the Jesters Dan,
-// Aaron and Michael".
-function calledJesters(text: string): string[] {
-  const name = String.raw`\p{Lu}[\p{L}-]+(?: \p{Lu}[\p{L}-]+)*`;
-  const list = new RegExp(
-    String.raw`\bJesters? (${name}(?:(?:, and |, | and )${name})*)`,
-    "gu"
-  );
-  return [...text.matchAll(list)].flatMap(([, names = ""]) =>
-    names.split(/, and |, | and /)
-  );
 }

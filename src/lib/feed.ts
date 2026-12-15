@@ -2,6 +2,7 @@ import { getAttributeValue, getElementsByTagName, textContent } from "domutils";
 import { parseDocument } from "htmlparser2";
 import type { Element } from "domhandler";
 import sanitizeHtml from "sanitize-html";
+import { oneLine } from "./one-line";
 
 // The values of itunes:episodeType. Only full Episodes are numbered; the others
 // live at /episodes/bonus/<slug> (ADR 0002).
@@ -203,7 +204,7 @@ const LINK_SCHEMES = ["http", "https", "mailto"];
 export function feedNotesText(feedNotesHtml: string): string {
   // Space out the line and block breaks so their words don't run together.
   const spaced = feedNotesHtml.replace(/<(br|\/p|\/li)\b[^>]*>/g, " $&");
-  return textContent(parseDocument(spaced)).replace(/\s+/g, " ").trim();
+  return oneLine(textContent(parseDocument(spaced)));
 }
 
 const EXCERPT_LENGTH = 200;

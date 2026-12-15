@@ -160,7 +160,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
   - number (absent for bonus and trailer Episodes) and type (full, bonus, trailer)
   - title, slug (for bonus Episodes), publish date and duration
   - audio URL, kept unchanged so Podtrac download counting still works
-  - sanitized Feed notes HTML and a plain-text excerpt
+  - sanitized Feed notes HTML, and the plain text the Episode opens with: its Recap, or an excerpt of the Feed notes without one
   - artwork URL
   - Transcript URL, if any
 - Validation fails the build when:
@@ -219,10 +219,10 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
   - a "Meet the Jesters" strip linking to About
 - **Episodes**: the hymnal index.
   - The latest Episode is featured as the only large card.
-  - Each other Episode is a row: a large Episode number in the display face, then the title, date and length, a two-line excerpt, and play-in-place.
+  - Each other Episode is a row: a large Episode number in the display face, then the title, date and length, two lines of its Recap (or of its Feed notes without one), and play-in-place.
   - Rows are grouped by year. Bonus and trailer Episodes get an orange label and no number. Finished Episodes show a check.
   - The archive stays a single page; search and filters are in `LATER.md`.
-- **Episode**: title, number, date and length; play, with its Episode Listen links as small icons under the player, in alphabetical order as in the footer; Show notes; Transcript; previous/next; Share.
+- **Episode**: title, number, date and length; the Recap, with a note that AI wrote it, or an excerpt of the Feed notes without one; play, with its Episode Listen links as small icons under the player, in alphabetical order as in the footer; Show notes; Transcript; previous/next; Share.
 - Episode Listen links appear only on the home page's latest Episode and on Episode pages: not on the Episodes page's featured card or archive rows.
 - **Fools' Gallery**
   - A timeline in eras: Holy Fools, the Medieval Court, the Renaissance, the Reformation.

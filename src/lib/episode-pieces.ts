@@ -1,11 +1,14 @@
 import { errorMessage } from "./download";
 import type { Episode } from "./feed";
+import { oneLine } from "./one-line";
 
 // The pieces of an Episode's page that AI writes, as the Episode writer
 // (src/lib/episode-writer.ts) saves them: one JSON file per Episode on the
 // `transcripts` branch, beside its Transcript. Builds read them into the feed
 // snapshot (src/lib/episode-feed.ts). The file is laid out to be edited by
-// hand: the writer never rewrites one, and writes it again once it's deleted.
+// hand: the writer never rewrites one. Once it's deleted, the next run writes
+// it again if it takes the Episode: in its first week, or on a run started by
+// hand.
 
 // A piece that failed its guard is kept as failed, with why, and the page
 // uses that piece's fallback.
@@ -126,7 +129,7 @@ function toPiece(value: unknown): Piece | null {
     typeof value.text === "string" &&
     value.text.trim() !== ""
   ) {
-    return { status: "written", text: value.text.replace(/\s+/g, " ").trim() };
+    return { status: "written", text: oneLine(value.text) };
   }
   if (
     value.status === "failed" &&

@@ -25,6 +25,10 @@ const RETIRED: [RegExp, string][] = [
   ],
   [/\buntil #302\b/, "#302 is done (ADR 0004)"],
   [
+    /\bwhen there are none the run ends there\b/i,
+    "Transcribe goes on to the Episode writer with nothing to transcribe (#359)",
+  ],
+  [
     /\bshows? only in CI's HTML report\b/i,
     "tests/e2e/unchecked-reporter.ts names an unchecked pass in the log (retro of #342)",
   ],

@@ -26,7 +26,8 @@ const TRANSCRIPT = [
   "So Martin Luther walks into a tavern, and Dan",
   "",
   "00:00:04.000 --> 00:00:08.000",
-  "says Redeemer Church had it coming, a Christian church.",
+  "says Redeemer Church had it coming, a Christian church. C.S. Lewis and",
+  "John the Baptist agree with Calvin.",
   "",
 ].join("\n");
 
@@ -45,7 +46,7 @@ const passing = answer(PASSING, {
 
 // A transcripts branch holding `files`, where every Episode has the Transcript
 // above, and a fake model that gives `answers` in turn, throwing any that is
-// an Error.
+// an Error. Every answer and error in this file is made up.
 function branch({
   files = {},
   answers = [passing],
@@ -83,7 +84,6 @@ function branch({
 const copy = {
   voiceGuide: content.voiceGuide,
   jesters: content.jesters.map(({ name }) => name),
-  hardNames: ["Stańczyk"],
   neverNamed: ["Redeemer"],
 };
 const scheduled = { now, anyAge: false, pullRequest: false };
@@ -237,7 +237,6 @@ describe("runEpisodeWriter", () => {
       ...content.voiceGuide.rules,
       ...content.voiceGuide.examples,
       "Michael Belmear",
-      "Stańczyk",
     ]) {
       expect(system).toContain(text);
     }
@@ -246,7 +245,7 @@ describe("runEpisodeWriter", () => {
       "Elijah mocks the prophets of Baal on Mount Carmel. Is sarcasm a gift of the Spirit?"
     );
     expect(prompt).toContain(
-      "So Martin Luther walks into a tavern, and Dan says Redeemer Church had it coming, a Christian church."
+      "So Martin Luther walks into a tavern, and Dan says Redeemer Church had it coming, a Christian church. C.S. Lewis and John the Baptist agree with Calvin."
     );
     expect(prompt).not.toMatch(/WEBVTT|-->|<p>/);
     expect(schema).toMatchObject({
@@ -280,7 +279,7 @@ describe("runEpisodeWriter", () => {
       const reason = "it has 1 sentence, not 2 or 3";
       expect(piece).toEqual(failed(reason));
       expect(log).toEqual([
-        `::notice::The Recap of "Mockery and the Prophets" failed its guard, so its page goes without one: ${reason}`,
+        `::warning::The Recap of "Mockery and the Prophets" failed its guard, so its page goes without one: ${reason}`,
       ]);
     });
 
@@ -300,6 +299,23 @@ describe("runEpisodeWriter", () => {
         "Elijah opens a \u201cTavern\u201d tab. The anti-Christian crowd leaves.",
       ],
       ["a Jester by full name", "Aaron Canen keeps score. Michael loses."],
+      [
+        "initials inside one",
+        "Dan quotes C.S. Lewis at length. Aaron sighs. Michael laughs.",
+      ],
+      ["initials at the end", "Elijah heckles. Dan reads C.S."],
+      [
+        "a quoted question with its speaker after it",
+        "\u201cIs it a joke?\u201d Dan asks. Aaron sighs. Michael laughs.",
+      ],
+      [
+        "the faith's and the calendar's own names",
+        "Dan finds the Holy Spirit in the New Testament. Nobody laughs on an American Sunday.",
+      ],
+      [
+        "a name after an ordinary opening word",
+        "Then Elijah heckles. While Martin Luther waits, nobody ducks.",
+      ],
     ])("passes %s", async (_, recap) => {
       const { piece } = await pieceFor(recap);
       expect(piece).toEqual({ status: "written", text: recap });
@@ -334,7 +350,7 @@ describe("runEpisodeWriter", () => {
     });
 
     it("passes exactly 400 characters", async () => {
-      const recap = `Elijah heckles. A${"a".repeat(382)}.`;
+      const recap = `Elijah heckles. Nobody ${"a".repeat(376)}.`;
       expect(recap).toHaveLength(400);
       expect((await pieceFor(recap)).piece).toMatchObject({
         status: "written",
@@ -344,27 +360,63 @@ describe("runEpisodeWriter", () => {
     it.each([
       [
         "someone the model lists who isn't in the Episode",
-        "Calvin walks in. Nobody laughs.",
-        { others: ["Calvin"] },
-        'it names "Calvin", who isn\'t in the Feed notes or the Transcript',
+        "Wesley walks in. Nobody laughs.",
+        { others: ["Wesley"] },
+        'it has "Wesley", which isn\'t in the Feed notes or the Transcript',
       ],
       [
         "someone the model doesn't list",
         "Elijah heckles John Calvin. Nobody laughs.",
         {},
-        'it names "John", who isn\'t in the Feed notes or the Transcript',
+        'it has "John Calvin", which isn\'t in the Feed notes or the Transcript',
+      ],
+      [
+        "someone unlisted who opens a sentence",
+        "Spurgeon walks in with a cigar. Nobody laughs.",
+        {},
+        'it has "Spurgeon", which isn\'t in the Feed notes or the Transcript',
+      ],
+      [
+        "someone unlisted after another's initials",
+        "Dan quotes C.S. Spurgeon. Nobody laughs.",
+        {},
+        'it has "C.S. Spurgeon", which isn\'t in the Feed notes or the Transcript',
+      ],
+      [
+        "one sentence that opens with initials",
+        "C.S. Lewis gets quoted until nobody laughs.",
+        {},
+        "it has 1 sentence, not 2 or 3",
+      ],
+      [
+        "an unlisted Jester with the wrong surname",
+        "Dan Luther walks in. Nobody laughs.",
+        {},
+        'it has "Dan Luther", which isn\'t in the Feed notes or the Transcript',
+      ],
+      [
+        "a fourth Jester named after a comma",
+        "Our fourth Jester, Elijah, mocks the prophets. Nobody laughs.",
+        { others: ["Elijah"] },
+        'it calls "Elijah" a Jester',
+      ],
+      [
+        "a fourth Jester named before a comma",
+        "Elijah, a Jester before it was cool, mocks. Nobody laughs.",
+        { others: ["Elijah"] },
+        'it calls "Elijah" a Jester',
       ],
       [
         "a name whose words are only found apart",
         "Martin Carmel walks in. Nobody laughs.",
         { others: ["Martin Carmel"] },
-        'it names "Martin Carmel", who isn\'t in the Feed notes or the Transcript',
+        'it has "Martin Carmel", which isn\'t in the Feed notes or the Transcript',
       ],
       [
         "part of a longer word as a name",
         "Elijah meets Eli. Nobody laughs.",
         { others: ["Eli"] },
-        'it names "Eli", who isn\'t in the Feed notes or the Transcript',
+        'it has "Eli", which isn\'t in the Feed notes or the Transcript',
       ],
       [
         "a name that's never published, though the Episode says it",

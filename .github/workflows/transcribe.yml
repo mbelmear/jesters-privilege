@@ -40,6 +40,7 @@ on:
       - src/lib/transcribe.ts
       - scripts/episode-writer.ts
       - src/lib/episode-writer.ts
+      - src/lib/recap-guard.ts
       - src/lib/episode-pieces.ts
       - src/lib/claude.ts
 

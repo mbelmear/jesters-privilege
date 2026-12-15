@@ -17,7 +17,7 @@ import { feed } from "@/content/feed";
 import { claudeModel } from "@/lib/claude";
 import { fetchWithTimeout } from "@/lib/download";
 import { runEpisodeWriter } from "@/lib/episode-writer";
-import { CHURCH, HARD_NAMES } from "@/lib/hard-names";
+import { CHURCH } from "@/lib/hard-names";
 import { loadTranscriptText } from "@/lib/transcript";
 
 const dir = process.env.TRANSCRIPTS_DIR;
@@ -40,6 +40,8 @@ async function main(): Promise<number> {
               : null,
           warn: (message) => console.log(`::warning::${message}`),
         }),
+      // runEpisodeWriter never asks on a pull request either; with no model to
+      // ask, a bug there can't spend money.
       model: key && !pullRequest ? claudeModel(key) : null,
       save: (fileName, text) => writeFile(inBranch(fileName), text),
       log: (line) => console.log(line),
@@ -47,7 +49,6 @@ async function main(): Promise<number> {
     {
       voiceGuide: content.voiceGuide,
       jesters: content.jesters.map(({ name }) => name),
-      hardNames: HARD_NAMES.filter((name) => name !== CHURCH),
       neverNamed: [CHURCH],
     },
     {

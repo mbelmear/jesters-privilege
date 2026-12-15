@@ -88,7 +88,7 @@ export function refusalErrors(
 }
 
 // What the workflow's plan step logs, sets as `needed`, and exits with. With
-// nothing new to transcribe the run ends at the plan, so the plan names and
+// nothing new to transcribe no Transcribe step runs, so the plan names and
 // fails on what it refused, before Whisper is built; otherwise the Transcribe
 // step does, after saving the new ones (runTranscribe).
 export function planStep(plan: TranscribePlan<TranscribableEpisode>): {
