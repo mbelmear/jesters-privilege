@@ -49,7 +49,7 @@ A book mentioned in an Episode, shown with its cover, title, author, and the Jes
 _Avoid_: Link preview, product card
 
 **Transcript**:
-The text of what was said in an Episode, shown on the Episode page: made by machine, then cleaned by AI without changing a spoken word, or as the machine made it when a cleanup fails its check.
+The text of what was said in an Episode, made by machine and cleaned by AI, shown on the Episode page.
 _Avoid_: Captions, subtitles
 
 **Listen link**:
