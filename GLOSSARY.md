@@ -24,12 +24,32 @@ _Avoid_: Using "king" for listeners or leaders
 One published installment of the show, as it appears in the podcast feed.
 _Avoid_: Show (for a single installment), post
 
+**Feed notes**:
+What the Jesters write for an Episode when they publish it to the podcast host, footer included; every podcast app shows them. The site reads them but shows its own Show notes.
+_Avoid_: Description, Spreaker notes, Show notes (for this text)
+
 **Show notes**:
-The description written for an Episode when it is published to the podcast host, which the site displays as-is.
+The Episode page's write-up of an Episode, written by AI in the Jesters' voice from its Feed notes and Transcript.
 _Avoid_: Notes, description, summary
 
+**Recap**:
+A short, witty summary of an Episode, written by AI, that opens its page.
+_Avoid_: Summary, blurb, excerpt, hook
+
+**Chapter**:
+A titled stretch of an Episode, written by AI, opened by a Moment link to where it starts.
+_Avoid_: Section, segment, takeaway
+
+**Margin note**:
+A pointer beside what was said in an Episode, naming the passage, book, or person being quoted or mentioned, with a link. It points; it never says what anyone meant.
+_Avoid_: Annotation, gloss, footnote, reference
+
+**Book card**:
+A book mentioned in an Episode, shown with its cover, title, author, and the Jesters' link to it.
+_Avoid_: Link preview, product card
+
 **Transcript**:
-The machine-generated text of an Episode, shown on the Episode page.
+The text of what was said in an Episode, made by machine and cleaned by AI, shown on the Episode page.
 _Avoid_: Captions, subtitles
 
 **Listen link**:
