@@ -1,6 +1,6 @@
 import type { EpisodePage } from "@/lib/content";
 
-// The Episode page's interface words. Its title, Show notes, date, and length
+// The Episode page's interface words. Its title, Feed notes, date, and length
 // come from the Feed (feed.ts).
 export const episodePage = {
   episode: "Episode",

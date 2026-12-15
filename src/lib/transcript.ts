@@ -26,7 +26,7 @@ export function currentParagraph(
 // A paragraph ends at the first sentence end or pause after this many words,
 // so a one-line exchange ("Amen.") stays with what follows.
 const MIN_WORDS = 40;
-// Machine Transcripts often run on without punctuation, so a paragraph ends
+// Transcripts often run on without punctuation, so a paragraph ends
 // at the cue that takes it to this length, sentence end or not.
 const MAX_WORDS = 120;
 // Silence between cues long enough to read as a pause. Speech in Spreaker's

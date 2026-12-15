@@ -32,7 +32,7 @@ function item(fields: Partial<ItemFields> = {}): string {
     pubDate: "Thu, 12 Nov 2026 12:00:00 +0000",
     audioUrl: "https://dts.podtrac.com/redirect.mp3/example.mp3",
     duration: "1800",
-    description: "<![CDATA[Show notes.]]>",
+    description: "<![CDATA[Feed notes.]]>",
     episode: "1",
     episodeType: "full",
     image: "https://example.com/episode.jpg",
@@ -67,8 +67,8 @@ describe("parseFeed", () => {
     const episode = parseFeed(fixture).find(
       (e) => e.type === "full" && e.number === 1
     );
-    const { showNotesHtml, excerpt, ...rest } = episode ?? {};
-    expect(showNotesHtml).toContain(
+    const { feedNotesHtml, excerpt, ...rest } = episode ?? {};
+    expect(feedNotesHtml).toContain(
       "Every court needs a Fool, and every age has its celebrity pastors."
     );
     expect(excerpt).toMatch(/^Every court needs a Fool/);
@@ -164,7 +164,7 @@ describe("parseFeed", () => {
     ["publish date", { pubDate: null }],
     ["audio URL", { audioUrl: null }],
     ["duration", { duration: null }],
-    ["Show notes", { description: null }],
+    ["Feed notes", { description: null }],
   ])("fails when an Episode is missing its %s", (field, fields) => {
     expect(() =>
       parseFeed(feed(item({ title: "Celebrity Pastors", ...fields })))
@@ -225,7 +225,7 @@ describe("parseFeed", () => {
     ).toThrow("Feed has no <channel>; is this an RSS feed?");
   });
 
-  it("sanitizes Show notes to paragraphs, line breaks, links, emphasis, and lists", () => {
+  it("sanitizes the Feed notes to paragraphs, line breaks, links, emphasis, and lists", () => {
     const description = [
       '<p style="color:red">Hello <strong>there</strong><script>alert(1)</script></p>',
       "<h2>Heading</h2><br />",
@@ -235,13 +235,13 @@ describe("parseFeed", () => {
     const [episode] = parseFeed(
       feed(item({ description: `<![CDATA[${description}]]>` }))
     );
-    expect(episode.showNotesHtml).toBe(
+    expect(episode.feedNotesHtml).toBe(
       "<p>Hello <strong>there</strong></p>Heading<br />" +
         "<em>a</em> <b>b</b> <i>c</i><ol><li>one</li></ol><ul><li>two</li></ul>"
     );
   });
 
-  it("makes Show notes links open safely in a new tab, and drops unsafe ones", () => {
+  it("makes Feed notes links open safely in a new tab, and drops unsafe ones", () => {
     const description = [
       '<a href="https://www.instagram.com/jestersprivilege/" target="_self" onclick="x()">Instagram</a>',
       '<a href="mailto:hello@jestersprivilegepodcast.com">Email</a>',
@@ -250,14 +250,14 @@ describe("parseFeed", () => {
     const [episode] = parseFeed(
       feed(item({ description: `<![CDATA[${description}]]>` }))
     );
-    expect(episode.showNotesHtml).toBe(
+    expect(episode.feedNotesHtml).toBe(
       '<a href="https://www.instagram.com/jestersprivilege/" target="_blank" rel="noopener noreferrer">Instagram</a> ' +
         '<a href="mailto:hello@jestersprivilegepodcast.com" target="_blank" rel="noopener noreferrer">Email</a> ' +
         "<a>Bad</a>"
     );
   });
 
-  it("gives each Episode a plain-text excerpt of its Show notes", () => {
+  it("gives each Episode a plain-text excerpt of its Feed notes", () => {
     const [episode] = parseFeed(
       feed(
         item({

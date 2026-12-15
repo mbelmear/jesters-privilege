@@ -10,7 +10,7 @@ const details = {
   publishedAt: new Date("2027-01-14T12:00:00Z"),
   durationSeconds: 2577,
   audioUrl: "https://dts.podtrac.com/redirect.mp3/example.mp3",
-  showNotesHtml: "<p>Aquinas on wit.</p>",
+  feedNotesHtml: "<p>Aquinas on wit.</p>",
   excerpt: "Aquinas thought a good joke could be a virtue.",
   artworkUrl: "https://example.com/art.jpg",
   transcriptUrl: null,
