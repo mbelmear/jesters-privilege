@@ -111,7 +111,7 @@ describe("compareSites", () => {
     ],
     ["by losing one of two", '["x","x"]', '["x"]'],
     ["by renaming a list", '{"a":[1]}', '{"b":[1]}'],
-    ["by losing a named row", '{"a":"$2","b":1}\\n2:[3]', '{"b":1}\\n2:[3]'],
+    ["by losing a named row", '{"a":"$2","b":1}\n2:[3]', '{"b":1}\n2:[3]'],
   ])("names page data whose value changed %s", (_, was, is) => {
     const data = (value: string) => ({
       "a.html": page(""),
