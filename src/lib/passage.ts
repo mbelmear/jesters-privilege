@@ -4,8 +4,8 @@
 // injected, so nothing here talks to Crossway or Cloudflare.
 //
 // The text only passes through: it is never sent to an AI system, nor stored
-// in a page or the repo (ADR 0006). The edge keeps a passage, or that there is
-// none, for an hour.
+// in a page or the repo (ADR 0006). The edge keeps a passage, or a
+// "not-found", for an hour.
 
 export type Passage = {
   // As the ESV API writes it: "Ephesians 2:8–9".
@@ -17,8 +17,8 @@ export type Passage = {
 };
 
 // Why the endpoint gave no passage: the request isn't shaped like a Bible
-// reference, the ESV has no such passage, this Worker has no key (previews),
-// or the ESV API couldn't answer.
+// reference, the ESV has no such passage or its API won't give it whole, this
+// Worker has no key (previews), or the ESV API couldn't answer.
 export type PassageError = "invalid" | "not-found" | "no-key" | "unavailable";
 
 // What the page reads to show the passage or fall back to its link.
@@ -50,8 +50,8 @@ const CACHE_SECONDS = 60 * 60;
 // One book, its number first if it has one, then a chapter, a verse, or a range
 // of either: "John 3", "1 John 4:7-5:2", "Song of Solomon 2:1". The chapter is
 // required, so no request asks for a whole book by name. A book is one word,
-// since the ESV API makes what it can of more: asked on 2026-12-15 for "Dan is
-// quoting Ephesians 2:8", it gave Daniel 1.
+// but for Song of Solomon, since the ESV API makes what it can of more: asked
+// on 2026-12-15 for "Dan is quoting Ephesians 2:8", it gave Daniel 1.
 const REFERENCE =
   /^(?:(?:[1-3]|first|second|third) )?(?:song of (?:solomon|songs)|[a-z]{1,20}\.?) (\d{1,3})(?::(\d{1,3}))?(?:-(\d{1,3})(?::(\d{1,3}))?)?$/i;
 

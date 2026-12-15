@@ -240,9 +240,10 @@ describe("Worker", () => {
         env
       );
 
-    // The ESV API's answer to the reference each test asks for, its canonical
-    // reference and verse numbers recorded on 2026-12-15 (#363). It counts as
-    // made up for its passage: no ESV text is stored in the repo (ADR 0006).
+    // The ESV API's answer to the reference each test asks for ("Eph 2:8-9" for
+    // `ephesians`), its canonical reference and verse numbers recorded on
+    // 2026-12-15 (#363). It counts as made up for its passage: no ESV text is
+    // stored in the repo (ADR 0006).
     const passageAnswer = (canonical: string, first: number, last: number) =>
       madeUpResponse({
         canonical,
@@ -315,7 +316,7 @@ describe("Worker", () => {
       ["Psalm 1-36", passageAnswer("Psalms 1–36:1", 19001001, 19036001)],
       ["Genesis 1-20", passageAnswer("Genesis 1–20:4", 1001001, 1020004)],
     ])(
-      "says not found for %s, which it doesn't have",
+      "says not found for %s, rather than give another passage",
       async (asked, answer) => {
         fakeFetch(() => answer);
 

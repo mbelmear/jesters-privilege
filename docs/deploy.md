@@ -114,7 +114,7 @@ To try it locally, put Turnstile's always-pass test secret in `.dev.vars` (`TURN
 | ------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | 200    | `{ "ok": true, "reference": …, "html": …, "url": … }` | The reference as the ESV API writes it, the passage in Crossway's markup ending in its "(ESV)" notice, and its page on esv.org |
 | 400    | `{ "ok": false, "error": "invalid" }`                 | Not shaped like a Bible reference; the ESV API wasn't asked                                                                    |
-| 404    | `{ "ok": false, "error": "not-found" }`               | The ESV has no such passage                                                                                                    |
+| 404    | `{ "ok": false, "error": "not-found" }`               | The ESV has no such passage, or the ESV API won't give it whole                                                                |
 | 502    | `{ "ok": false, "error": "unavailable" }`             | The ESV API couldn't be reached, refused the key, or gave an answer the Worker can't read; the Worker's logs say which         |
 | 503    | `{ "ok": false, "error": "no-key" }`                  | This Worker has no `ESV_API_KEY`, as on every preview                                                                          |
 
