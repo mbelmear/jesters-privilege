@@ -33,7 +33,7 @@ The Episode page's write-up of an Episode, written by AI in the Jesters' voice f
 _Avoid_: Notes, description, summary
 
 **Recap**:
-A short, witty summary of an Episode, written by AI, that opens its page and stands for it in the Episode list and in link previews.
+A short, witty summary of an Episode, written by AI, that opens its page.
 _Avoid_: Summary, blurb, excerpt, hook
 
 **Chapter**:
@@ -49,7 +49,7 @@ A book mentioned in an Episode, shown with its cover, title, author, and the Jes
 _Avoid_: Link preview, product card
 
 **Transcript**:
-The text of an Episode, made by machine and cleaned by AI without changing a spoken word, shown on the Episode page.
+The text of what was said in an Episode, shown on the Episode page: made by machine, then cleaned by AI without changing a spoken word, or as the machine made it when a cleanup fails its check.
 _Avoid_: Captions, subtitles
 
 **Listen link**:
