@@ -18,7 +18,8 @@
   ],
   // Submit emails go only to the show's Gmail, a verified Email Routing
   // destination; the hello@ alias isn't one (src/worker/adapters.ts).
-  // TURNSTILE_SECRET_KEY is a Worker secret, uploaded by the deploy workflow.
+  // TURNSTILE_SECRET_KEY is a Worker secret, uploaded by the deploy workflow,
+  // as is the Passage endpoint's ESV_API_KEY (src/lib/passage.ts).
   "send_email": [
     {
       "name": "SUBMISSION_EMAIL",

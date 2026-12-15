@@ -218,6 +218,8 @@ export type Shell = {
     // Crossway's notice for Scripture quoted from the ESV, worded as
     // crossway.org/permissions requires.
     readonly esvNotice: Copy;
+    // The ESV API's terms ask for this link on every page that shows its text.
+    readonly esvLink: { readonly href: string; readonly label: string };
   };
 };
 

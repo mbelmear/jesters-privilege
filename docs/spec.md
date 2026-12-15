@@ -132,7 +132,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
 ### Platform and hosting
 
 - Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, built as a **static export** (ADR 0001). The default Cache Components and Partial Prefetching features are disabled because they need a server.
-- Hosted on **Cloudflare Workers with static assets**: one Worker serves the exported site and handles the Submit endpoint.
+- Hosted on **Cloudflare Workers with static assets**: one Worker serves the exported site and handles the Submit and Passage endpoints.
 - Domain **`jestersprivilegepodcast.com`**, registered on Cloudflare Registrar, with DNS on Cloudflare. No misspelling domain. (`jestersprivilege.com` belongs to an unrelated party.)
 - Email: Cloudflare Email Routing forwards `hello@jestersprivilegepodcast.com` to the show's Gmail, `thejestersprivilegepodcast@gmail.com`, a verified destination address.
 - Analytics: Cloudflare Web Analytics, which is cookieless and needs no banner.
@@ -254,6 +254,12 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
 - The email sender and the Turnstile verifier are injected, so the handler can be tested without Cloudflare.
 - Submissions are not stored anywhere else.
 
+### Passage endpoint
+
+- The Worker handles `GET /api/passage` for one Bible reference (#357, #363): it returns the ESV's text of it, its canonical reference and its esv.org link, or a clear "not found". It rejects anything not shaped like a Bible reference without asking the ESV API.
+- The key stays on the Worker. Previews have none and answer "no key".
+- The text is cached at the edge for an hour, and is never stored in a page or the repo, nor sent to an AI system (ADR 0006).
+
 ### Design system
 
 - **Principle**: modern construction, deliberate historical callbacks.
@@ -278,7 +284,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
   2. Explore: the nav sections (Episodes, Fools' Gallery, About, Speak Freely)
   3. Listen: the show's Listen links as icons, in alphabetical order
   4. Follow: the social links as icons, in alphabetical order (YouTube Shorts sits here; the channel itself is a Listen link)
-  5. a bottom strip: the contact email, the privacy note, © year, and the ESV notice
+  5. a bottom strip: the contact email, the privacy note, © year, and the ESV notice with its link to www.esv.org
 - **Motion**: the Motion library, loaded lightweight. Shared presets: a slow "processional" ease for reveals and a quicker "courtly" one for menus. Reduced motion is respected site-wide.
 - **Navigation**:
   - a slim top header, transparent over hero paintings and solid and compact on scroll
@@ -315,7 +321,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
   The pages don't need to match the landing page word for word, but each one should use its metaphor and vocabulary (the King who needs no jester, the church who is dearly loved yet can wander, her courtiers, fools for Christ, the motley), never contradict it, and point back to it where that comes naturally. The landing-page text itself is final and doesn't change. Before approving any draft copy, check it against this principle. (Set by the Jesters on #6, 2026-11-02.)
 
 - **Voice: witty, always.** The Jesters are silver-tongued fools using the gift for the church's good, so every piece of copy carries their wit: jokes strewn about, the working messages included. Clear first, funny second: an error still says exactly what happened and what to do. Never invent facts about real people or the church for a joke. (Set by Michael, 2026-11-03.)
-- **Scripture is quoted from the ESV**, with Crossway's notice in the footer. Its wording is Crossway's, required for digital works (crossway.org/permissions, checked 2026-11-04); check it again whenever Crossway updates the ESV text edition:
+- **Scripture is quoted from the ESV**, with Crossway's notice in the footer. Its wording is Crossway's, required for digital works (crossway.org/permissions, checked 2026-11-04); check it again whenever Crossway updates the ESV text edition. A link to www.esv.org follows it, as the ESV API's terms ask of every page that shows its text (api.esv.org, read 2026-12-14):
 
   > Scripture quotations are from the ESV® Bible (The Holy Bible, English Standard Version®), © 2001 by Crossway, a publishing ministry of Good News Publishers. ESV Text Edition: 2025. The ESV text may not be quoted in any publication made available to the public by a Creative Commons license. The ESV may not be translated in whole or in part into any other language. Used by permission. All rights reserved.
 
@@ -343,7 +349,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
 - **Seams**, chosen as high as possible:
   1. **Feed**: raw feed text in, validated Episodes or a descriptive error out. Fixture-driven, covering every validation rule, sanitizing, and ordering.
   2. **Transcript**: WebVTT text in, timestamped paragraphs out. Making one sits behind an injected transcriber, so the workflow's logic is tested without Whisper.
-  3. **Submit handler**: a request (plus an injected sender and Turnstile verifier) in, a response and the sent email out. It lives in the Worker (`src/worker/index.ts`), which routes `POST /api/submit` to `handleSubmit` (`src/lib/submit.ts`) and supplies the real sender and verifier.
+  3. **Submit handler**: a request (plus an injected sender and Turnstile verifier) in, a response and the sent email out. It lives in the Worker (`src/worker/index.ts`), which routes `POST /api/submit` to `handleSubmit` (`src/lib/submit.ts`) and supplies the real sender and verifier. The Passage handler (`src/lib/passage.ts`) is tested at the same seam, with a fake ESV API and edge cache.
   4. **Player store**: commands in, state out, against a fake audio adapter. Covers resume, finished marks, speed, and seeking from the Transcript.
   5. **Components**: rendered with React Testing Library, asserting what a user sees, including every missing-input and empty state, with jest-axe accessibility assertions.
   6. **Built site**: Playwright drives the exported site.

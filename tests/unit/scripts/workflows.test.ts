@@ -417,6 +417,96 @@ describe("the preview job", () => {
   });
 });
 
+// The Worker's secrets go up with each production deploy, and only there: a
+// preview without the ESV key answers "no key" (src/lib/passage.ts).
+describe("the production deploy's Worker secrets", () => {
+  const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
+  const [, step = ""] = workflow.split("      - id: ship\n");
+  const script = (
+    /^ {8}run: \|\n((?: {10}.*\n)+)/m.exec(step)?.[1] ?? ""
+  ).replace(/^ {10}/gm, "");
+
+  // Runs the step as GitHub does (`bash -e`), with an npx that prints the
+  // secrets file wrangler would upload.
+  const ship = (secrets: { [name: string]: string }) => {
+    const dir = mkdtempSync(join(tmpdir(), "ship-"));
+    try {
+      const { status, stdout } = spawnSync(
+        "bash",
+        [
+          "-e",
+          "-c",
+          `npx() { echo "uploaded $(jq -c . "$RUNNER_TEMP/secrets.json")"; }\n${script}`,
+        ],
+        {
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            TURNSTILE_SECRET_KEY: "turnstile",
+            DEPLOY_DISPATCH_TOKEN: "dispatch",
+            ESV_API_KEY: "esv",
+            ...secrets,
+            GITHUB_SHA: "0123456789abcdef",
+            GITHUB_OUTPUT: join(dir, "output"),
+            RUNNER_TEMP: dir,
+          },
+        }
+      );
+      const uploaded = /^uploaded (.*)$/m.exec(stdout)?.[1];
+      return {
+        status,
+        warnings: stdout.match(/^::warning::\w+/gm) ?? [],
+        uploaded:
+          uploaded === undefined ? null : (JSON.parse(uploaded) as unknown),
+      };
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  };
+
+  it("uploads each one", () => {
+    expect(ship({})).toEqual({
+      status: 0,
+      warnings: [],
+      uploaded: {
+        TURNSTILE_SECRET_KEY: "turnstile",
+        DEPLOY_DISPATCH_TOKEN: "dispatch",
+        ESV_API_KEY: "esv",
+      },
+    });
+    expect(step).toContain("ESV_API_KEY: ${{ secrets.ESV_API_KEY }}\n");
+  });
+
+  // wrangler keeps a secret the file leaves out, where an empty one would
+  // replace it.
+  it("leaves out one that isn't set, with a warning, and still deploys", () => {
+    expect(ship({ ESV_API_KEY: "" })).toEqual({
+      status: 0,
+      warnings: ["::warning::ESV_API_KEY"],
+      uploaded: {
+        TURNSTILE_SECRET_KEY: "turnstile",
+        DEPLOY_DISPATCH_TOKEN: "dispatch",
+      },
+    });
+    expect(ship({ DEPLOY_DISPATCH_TOKEN: "" })).toEqual({
+      status: 0,
+      warnings: ["::warning::DEPLOY_DISPATCH_TOKEN"],
+      uploaded: { TURNSTILE_SECRET_KEY: "turnstile", ESV_API_KEY: "esv" },
+    });
+  });
+
+  it("stops without Turnstile's", () => {
+    expect(ship({ TURNSTILE_SECRET_KEY: "" })).toMatchObject({
+      status: 1,
+      uploaded: null,
+    });
+  });
+
+  it("hands the ESV key to no other step", () => {
+    expect(workflow.match(/secrets\.ESV_API_KEY/g)).toHaveLength(1);
+  });
+});
+
 // A saved Transcript or Recap publishes when Transcribe starts Deploy itself,
 // not at the next feed check, which GitHub may run hours late (#298). Only a
 // run that pushed one starts it.

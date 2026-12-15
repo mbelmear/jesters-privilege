@@ -106,6 +106,26 @@ Each Submission becomes one email from `submit@` to the show's Gmail, `thejester
 
 To try it locally, put Turnstile's always-pass test secret in `.dev.vars` (`TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA`) and run `npx wrangler dev` with a built `out/`; the email binding is simulated and prints the message.
 
+## Passage endpoint
+
+`GET /api/passage?reference=Ephesians+2:8-9` (`src/lib/passage.ts`, wired up in `src/worker/`) answers with the ESV's text of one Bible reference: a book, a chapter, and optionally a verse or a range. It answers with JSON:
+
+| Status | Body                                                  | Meaning                                                                                                                        |
+| ------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 200    | `{ "ok": true, "reference": …, "html": …, "url": … }` | The reference as the ESV API writes it, the passage in Crossway's markup ending in its "(ESV)" notice, and its page on esv.org |
+| 400    | `{ "ok": false, "error": "invalid" }`                 | Not shaped like a Bible reference; the ESV API wasn't asked                                                                    |
+| 404    | `{ "ok": false, "error": "not-found" }`               | The ESV has no such passage, or the ESV API won't give it whole                                                                |
+| 502    | `{ "ok": false, "error": "unavailable" }`             | The ESV API couldn't be reached, refused the key, or gave an answer the Worker can't read; the Worker's logs say which         |
+| 503    | `{ "ok": false, "error": "no-key" }`                  | This Worker has no `ESV_API_KEY`, as on every preview                                                                          |
+
+The ESV API answers 200 with no passages for a book it doesn't know, but moves a chapter or verse that doesn't exist to the nearest one that does ("Ephesians 9:1" gives 6:1) and cuts a passage too long for it ("Psalm 1-36" ends at 36:1), each as a plain success (asked on 2026-12-15). So the Worker compares the verses it got with the ones asked for, and says `not-found` when they differ (`isWhatWasAsked`).
+
+Cloudflare's edge keeps each 200 and 404 for an hour per reference (`CACHE_SECONDS`), and a visitor's browser may too. The ESV API allows 5,000 requests a day, 1,000 an hour and 60 a minute (#357); past that, or if it refuses the key, the endpoint answers 502, and the panel #364 builds offers only the esv.org link. The text is never stored in a page or the repo, nor sent to an AI system (ADR 0006), so an agent checking the live endpoint prints only the answer's shape, never `html`:
+
+```bash
+curl -sS 'https://jestersprivilegepodcast.com/api/passage?reference=Ephesians+2:8-9' | jq '.html |= "\(length) characters"'
+```
+
 ## Account prerequisites
 
 These Cloudflare settings can only be made by a human in the dashboard, and nothing in the repo sets them. Nightly checks the two Email Routing ones each night with a read-only token (`npm run email-routing-check`, logic in `src/lib/email-routing-check.ts`) and fails, opening its "Nightly is failing" issue, when either is wrong. A missing workers.dev subdomain or Always Use HTTPS fails a run already, as each says, and a token missing a permission fails the run that needs it.
@@ -120,10 +140,12 @@ These Cloudflare settings can only be made by a human in the dashboard, and noth
 
 Create a GitHub deployment environment named `production` with a deployment branch policy allowing only the branch `main`. Feed-check deployments, the Worker's and the schedule's, use this environment too, so leave required deployment reviewers disabled for unattended publishing.
 
-| Location                        | Secrets                                                                                                                                                                                                                                                                      |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GitHub `production` environment | `PRODUCTION_CLOUDFLARE_API_TOKEN`, `PRODUCTION_CLOUDFLARE_ACCOUNT_ID`, `PRODUCTION_TURNSTILE_SITE_KEY`, `PRODUCTION_TURNSTILE_SECRET_KEY`, `DEPLOY_DISPATCH_TOKEN`                                                                                                           |
-| GitHub repository               | `PREVIEW_CLOUDFLARE_API_TOKEN`, `PREVIEW_CLOUDFLARE_ACCOUNT_ID`, `PREVIEW_TURNSTILE_SITE_KEY`, `PREVIEW_TURNSTILE_SECRET_KEY`, plus `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_READ_TOKEN` for Nightly, and, from the launch (#368), `ANTHROPIC_API_KEY` for the Episode writer |
+| Location                        | Secrets                                                                                                                                                                                                                                                                                                              |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GitHub `production` environment | `PRODUCTION_CLOUDFLARE_API_TOKEN`, `PRODUCTION_CLOUDFLARE_ACCOUNT_ID`, `PRODUCTION_TURNSTILE_SITE_KEY`, `PRODUCTION_TURNSTILE_SECRET_KEY`, `DEPLOY_DISPATCH_TOKEN`                                                                                                                                                   |
+| GitHub repository               | `PREVIEW_CLOUDFLARE_API_TOKEN`, `PREVIEW_CLOUDFLARE_ACCOUNT_ID`, `PREVIEW_TURNSTILE_SITE_KEY`, `PREVIEW_TURNSTILE_SECRET_KEY`, plus `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_READ_TOKEN` for Nightly, `ESV_API_KEY` for the Passage endpoint, and, from the launch (#368), `ANTHROPIC_API_KEY` for the Episode writer |
+
+`ESV_API_KEY` is Crossway's key for the ESV API (api.esv.org), which the Passage endpoint sends with each request. Each production deploy uploads it to the Worker as a Worker secret, and one without it goes ahead with a `::warning::`, wrangler keeping the key the Worker last had. Previews never get it.
 
 `DEPLOY_DISPATCH_TOKEN` lets the Worker start Deploy (Triggers, ADR 0004). It's a fine-grained personal access token whose resource owner is `mbelmear`, for this repository only, with **Actions: write** and nothing else (GitHub adds **Metadata: read**), expiring 366 days after it's made. GitHub can't narrow it to one workflow, so it can run and manage any of this repository's workflow runs, but it can't push or read secrets. Each production deploy uploads it to the Worker as a Worker secret, as it does `TURNSTILE_SECRET_KEY`, and a deploy without it goes ahead with a `::warning::`, since the site works without it (CODING_STANDARDS.md, Secrets); wrangler keeps the token the Worker last had, and with none the backstop fails (Triggers). `scripts/deploy-dispatch-token-wizard.sh` makes it: it opens GitHub's new-token page pre-filled, checks the pasted token can read Deploy (only a dispatch would prove it can write, so the first hour's run is the real check), and saves it to the `production` environment. A saved token reaches the Worker only with the next production deploy, so the wizard then starts one on `main` (`deploy_main`), checks its log has no missing-token annotation, and waits, unless told not to, for the Worker's first run named "Feed check started by the Worker" (`wait_for_worker_run`), which proves the token can start runs. #304 renews it before it expires.
 
