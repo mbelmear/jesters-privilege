@@ -25,7 +25,7 @@ const RETIRED: [RegExp, string][] = [
   ],
   [/\buntil #302\b/, "#302 is done (ADR 0004)"],
   [
-    /\bthe preview reads the live feed\b|\b(?:production|deploys), previews,? (?:and )?the feed check\b/i,
+    /\bthe preview reads the live feed\b|\breads the live feed, so name addresses the preview has\b|\b(?:production|deploys), previews,? (?:and )?the feed check\b|\bproduction and pull request previews\b|\bgets (?:its own|a Cloudflare) \W*preview URL\b|\bevery build but a deploy reads the fixture\b/i,
     "a PR gets a second preview, which reads the fixture (retro of #359)",
   ],
   [
@@ -120,6 +120,9 @@ describe("retired claims", () => {
     "Spreaker's machine-generated Transcript of",
     "build each side and compare what a visitor gets, not the files",
     "each page as its `<body>` without scripts, and its `<head>` tags as a set",
+    "Deploys (production and pull request previews) read the real feed",
+    "Every pull request gets a Cloudflare **preview URL**, posted on the",
+    "it reads the live feed, so name addresses the preview has",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });

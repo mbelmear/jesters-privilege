@@ -210,7 +210,7 @@ flowchart LR
   Ticket[GitHub issue] --> WT[Worktree + branch]
   WT --> PR[Pull request]
   PR --> CI[CI: Jest, build,<br/>Playwright, Lighthouse,<br/>workflow lint]
-  PR --> Preview[Preview URL<br/>pr-N on workers.dev]
+  PR --> Preview[Two preview URLs<br/>pr-N and pr-N-fixture<br/>on workers.dev]
   PR --> Review[Code review]
   Review -->|review-passed| Gate[PR gate status]
   CI --> Merge{Merge button}

@@ -2,9 +2,9 @@
 // change to it on words nobody made up for its tests: #359's guard passed
 // every test it had, and review still found invented names that got through.
 // Run by scripts/try-recap.ts.
-import { feedNotesText, type Episode } from "./feed";
-import { recapProblem, type RecapRules } from "./recap-guard";
-import { parseTranscript } from "./transcript";
+import { checkRecap, sourcesOf } from "./episode-writer";
+import type { Episode } from "./feed";
+import type { RecapRules } from "./recap-guard";
 
 type TriedEpisode = Pick<
   Episode,
@@ -43,14 +43,12 @@ export async function tryRecaps(
       continue;
     }
     tried = true;
-    const words = [
-      feedNotesText(episode.feedNotesHtml),
-      ...parseTranscript(vtt).map((paragraph) => paragraph.text),
-    ].join(" ");
+    const sources = sourcesOf(episode, vtt);
     for (const recap of recaps) {
-      const reason = recapProblem(
+      const reason = checkRecap(
         { recap, jesters: [], others: [] },
-        { ...rules, episode: words }
+        sources,
+        rules
       );
       io.log(
         reason === null

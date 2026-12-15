@@ -17,6 +17,7 @@ import {
   RECAP_CHARACTERS,
   RECAP_SENTENCES,
   type RecapAnswer,
+  type RecapRules,
 } from "./recap-guard";
 import { parseTranscript } from "./transcript";
 
@@ -147,19 +148,10 @@ async function recapFor(
       );
       return null;
     }
-    const sources: Sources = {
-      title: episode.title,
-      feedNotes: feedNotesText(episode.feedNotesHtml),
-      transcript: parseTranscript(vtt)
-        .map(({ text }) => text)
-        .join("\n"),
-    };
+    const sources = sourcesOf(episode, vtt);
     const answer = parseRecapAnswer(await model(recapRequest(sources, copy)));
     const recap = oneLine(answer.recap);
-    const reason = recapProblem(
-      { ...answer, recap },
-      { ...copy, episode: `${sources.feedNotes} ${sources.transcript}` }
-    );
+    const reason = checkRecap({ ...answer, recap }, sources, copy);
     return reason === null
       ? { status: "written", text: recap }
       : { status: "failed", reason };
@@ -172,6 +164,28 @@ async function recapFor(
 }
 
 type Sources = { title: string; feedNotes: string; transcript: string };
+
+// What the pieces are written from, given the Episode's Transcript as WebVTT.
+export function sourcesOf(
+  episode: Pick<Episode, "title" | "feedNotesHtml">,
+  vtt: string
+): Sources {
+  return {
+    title: episode.title,
+    feedNotes: feedNotesText(episode.feedNotesHtml),
+    transcript: parseTranscript(vtt)
+      .map(({ text }) => text)
+      .join("\n"),
+  };
+}
+
+// The Recap's guard, held to its Episode's sources; `npm run try-recap` asks
+// it the same way.
+export const checkRecap = (
+  answer: RecapAnswer,
+  { feedNotes, transcript }: Sources,
+  rules: Omit<RecapRules, "episode">
+) => recapProblem(answer, { ...rules, episode: `${feedNotes} ${transcript}` });
 
 function recapRequest(sources: Sources, copy: WriterCopy): ModelRequest {
   const { voiceGuide, jesters, neverNamed } = copy;

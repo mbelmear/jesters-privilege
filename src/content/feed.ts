@@ -34,10 +34,11 @@ export const feedSnapshot = fileSnapshotStore(FEED_SNAPSHOT, {
   writeFile: (path, text) => writeFile(inRepo(path), text),
 });
 
-// Deploys read the live feed (FEED=live); every other build reads a fixture
-// shaped like it, whose Episodes are draft copy, so tests never depend on
-// Spreaker. `FEED=empty` builds the site with no Episodes, as before Episode 1,
-// to test the coming-soon state (docs/testing.md). Spotify is asked only of
+// Production and a PR's first preview read the live feed (FEED=live); every
+// other build reads a fixture shaped like it, whose Episodes are draft copy,
+// so tests never depend on Spreaker. `FEED=empty` builds the site with no
+// Episodes, as before Episode 1, to test the coming-soon state
+// (docs/testing.md). Spotify is asked only of
 // the live feed, with the key the deploy passes in (SPOTIFY_CLIENT_ID and
 // SPOTIFY_CLIENT_SECRET); without it every Episode's Spotify link opens the
 // show, and the run says the key is missing (`spotifyKey`).

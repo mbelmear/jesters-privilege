@@ -5,6 +5,7 @@
 //   npm run try-recap -- <file>
 import { readFileSync } from "node:fs";
 import { feed } from "@/content/feed";
+import { parseFeed } from "@/lib/feed";
 import { tryRecaps } from "@/lib/try-recap";
 import { recapRules } from "./recap-rules";
 
@@ -15,13 +16,13 @@ if (!path) {
 }
 
 async function main(file: string): Promise<number> {
-  const { transcripts } = await feed.lookUp();
+  const found = await feed.lookUp();
   return tryRecaps(
     readFileSync(file, "utf8"),
-    await feed.freshEpisodes(),
+    parseFeed(found.feed),
     recapRules,
     {
-      transcript: async ({ guid }) => transcripts.get(guid) ?? null,
+      transcript: async ({ guid }) => found.transcripts.get(guid) ?? null,
       log: (line) => console.log(line),
     }
   );

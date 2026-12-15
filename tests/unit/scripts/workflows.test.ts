@@ -343,7 +343,8 @@ describe("the preview job", () => {
       HEAD_SHA: "0123456789abcdef",
       ...env,
     });
-  // Made up, in the shape of wrangler's own line.
+  // Made up, in the shape of wrangler's own line, as is every other answer the
+  // fakes below give.
   const wrangler = `npx() {
   echo "wrangler given $(cat out/which): $*"
   echo "Version Preview Alias URL: https://$7-jesters-privilege-preview.example.workers.dev"
