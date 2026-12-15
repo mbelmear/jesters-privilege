@@ -42,7 +42,7 @@ const files = execFileSync("git", ["ls-files"], {
   // Everything a person or an agent reads: docs, content, code, scripts and
   // their messages, workflows, config and styles. The lockfile only names
   // packages.
-  .filter((path) => /\.(md|ts|tsx|yml|yaml|sh|json|css)$/.test(path))
+  .filter((path) => /\.(md|ts|tsx|yml|yaml|sh|json|css|vtt|xml)$/.test(path))
   .filter((path) => !LEFT_AS_WRITTEN.includes(path))
   .filter((path) => existsSync(join(repoRoot, path)));
 

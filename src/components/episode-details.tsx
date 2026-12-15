@@ -98,7 +98,7 @@ export function EpisodeDetails({
         >
           {copy.showNotes}
         </h2>
-        {/* The Feed notes, until #357 writes the Show notes. The Feed module
+        {/* The Feed notes, until #361 writes the Show notes. The Feed module
             sanitized them to simple formatting. */}
         <div
           className="text-lg [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-3 [&_a:hover]:decoration-2 [&_li]:mt-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&>ol]:my-4 [&>p]:my-4 [&>ul]:my-4"

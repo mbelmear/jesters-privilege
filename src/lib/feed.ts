@@ -164,7 +164,7 @@ function episodeType(episodeLabel: string, value = "full"): EpisodeType {
   return type;
 }
 
-// The Feed notes are written on Spreaker and, until #357 has AI write the Show
+// The Feed notes are written on Spreaker and, until #361 has AI write the Show
 // notes from them, shown as-is as the page's Show notes, minus anything beyond
 // simple formatting. Every link opens in a new tab without access to the site.
 function sanitizeFeedNotes(html: string): string {

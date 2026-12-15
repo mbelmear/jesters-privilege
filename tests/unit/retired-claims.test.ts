@@ -57,7 +57,7 @@ const RETIRED: [RegExp, string][] = [
   ],
   [
     /\bmachine[- ](?:generated |made )?transcripts?\b/i,
-    "it is the Transcript, which #357 has AI clean (ADR 0006)",
+    "write Transcript (GLOSSARY.md; ADR 0006)",
   ],
 ];
 
@@ -71,7 +71,7 @@ const files = execFileSync("git", ["ls-files"], {
   encoding: "utf8",
 })
   .split("\n")
-  .filter((path) => /\.(md|ts|tsx|mjs|yml|yaml|sh|json)$/.test(path))
+  .filter((path) => /\.(md|ts|tsx|mjs|yml|yaml|sh|json|vtt|xml)$/.test(path))
   .filter(
     (path) => !path.startsWith("docs/adr/") && !LEFT_AS_WRITTEN.includes(path)
   )

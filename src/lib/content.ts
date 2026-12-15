@@ -284,7 +284,7 @@ export type Home = {
 export type EpisodePage = EpisodeLabels & {
   // How an Episode's length reads: "43 min", "1 hr 5 min".
   readonly units: TimeUnits;
-  // Heads the Show notes: until #357 writes them, the Feed notes.
+  // Heads the Show notes: until #361 writes them, the Feed notes.
   readonly showNotes: string;
   // The Transcript section: its heading, the button that opens the collapsed
   // preview, the words read before a timestamp ("Play from 4:05"), and the

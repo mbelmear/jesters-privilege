@@ -100,7 +100,7 @@ A build runs `npm run build`, which is three steps:
 
 Which feed a build reads is the `FEED` environment value (`src/lib/feed-source.ts`): `live` for the Spreaker feed, which deploys, previews, the feed check, Transcribe and `npm run launch-check` read; `fixture` (the default) for `src/content/feed-fixture.xml`, so tests never depend on Spreaker; and `empty` for a feed with no Episodes. A production build that isn't reading the live feed fails.
 
-**The Feed module** (`src/lib/feed.ts`) takes the raw feed text and returns validated Episodes or throws an error naming the Episode and the rule it broke: two full Episodes sharing a number, a full Episode without one, a missing required field. The Feed notes are sanitized to a small allowlist; until #357 has AI write the Show notes from them, the Episode page shows them as its Show notes. A failure fails the build, and the last good deploy stays live.
+**The Feed module** (`src/lib/feed.ts`) takes the raw feed text and returns validated Episodes or throws an error naming the Episode and the rule it broke: two full Episodes sharing a number, a full Episode without one, a missing required field. The Feed notes are sanitized to a small allowlist; until #361 has AI write the Show notes from them, the Episode page shows them as its Show notes. A failure fails the build, and the last good deploy stays live.
 
 **Episode addresses** come from the feed's episode number: `/episodes/1`, and `/episodes/bonus/<title-slug>` for unnumbered bonus and trailer Episodes ([ADR 0002](adr/0002-episode-urls-use-episode-number.md)).
 
