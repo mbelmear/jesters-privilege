@@ -139,6 +139,13 @@ describe("SiteFooter", () => {
     expect(footer()).toHaveTextContent(shell.footer.esvNotice.text);
   });
 
+  // The ESV API's terms ask for it on every page that shows the text.
+  it("links the ESV notice to www.esv.org", () => {
+    renderFooter();
+    const notice = within(footer()).getByText(/^Scripture quotations are/);
+    expect(links(notice)).toEqual([["www.esv.org", "https://www.esv.org"]]);
+  });
+
   it("has no detectable accessibility violations", async () => {
     const { container } = renderFooter(everyLink);
     expect(await axe(container)).toHaveNoViolations();

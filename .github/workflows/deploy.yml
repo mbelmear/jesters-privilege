@@ -262,20 +262,22 @@ jobs:
       # site works without it, so a deploy lacking it goes ahead with a
       # warning, as one lacking Spotify's key does (CODING_STANDARDS.md,
       # Secrets): wrangler keeps a secret the file leaves out, and the backstop
-      # fails once the Worker stops starting feed checks.
+      # fails once the Worker stops starting feed checks. ESV_API_KEY, which the
+      # passage endpoint reads (src/lib/passage.ts), is left out the same way.
       - id: ship
         run: |
           if [ -z "$TURNSTILE_SECRET_KEY" ]; then
             echo "::error::Production Turnstile secret must be configured"
             exit 1
           fi
-          if [ -n "$DEPLOY_DISPATCH_TOKEN" ]; then
-            jq -n '{TURNSTILE_SECRET_KEY: env.TURNSTILE_SECRET_KEY, DEPLOY_DISPATCH_TOKEN: env.DEPLOY_DISPATCH_TOKEN}' \
-              > "$RUNNER_TEMP/secrets.json"
-          else
+          if [ -z "$DEPLOY_DISPATCH_TOKEN" ]; then
             echo "::warning::DEPLOY_DISPATCH_TOKEN isn't set, so the Worker keeps the token it last had, if any, to start feed checks (docs/deploy.md, Credentials)"
-            jq -n '{TURNSTILE_SECRET_KEY: env.TURNSTILE_SECRET_KEY}' > "$RUNNER_TEMP/secrets.json"
           fi
+          if [ -z "$ESV_API_KEY" ]; then
+            echo "::warning::ESV_API_KEY isn't set, so the Worker keeps the key it last had, if any, to fetch ESV passages (docs/deploy.md, Credentials)"
+          fi
+          jq -n 'env | {TURNSTILE_SECRET_KEY, DEPLOY_DISPATCH_TOKEN, ESV_API_KEY}
+            | with_entries(select(.value != ""))' > "$RUNNER_TEMP/secrets.json"
           npx wrangler deploy --message "${GITHUB_SHA::7}" \
             --secrets-file "$RUNNER_TEMP/secrets.json"
           echo "shipped=true" >> "$GITHUB_OUTPUT"
@@ -284,6 +286,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.PRODUCTION_CLOUDFLARE_ACCOUNT_ID }}
           TURNSTILE_SECRET_KEY: ${{ secrets.PRODUCTION_TURNSTILE_SECRET_KEY }}
           DEPLOY_DISPATCH_TOKEN: ${{ secrets.DEPLOY_DISPATCH_TOKEN }}
+          ESV_API_KEY: ${{ secrets.ESV_API_KEY }}
       - run: scripts/smoke-check.sh "$GITHUB_SHA"
 
   # Every PR bumps the version (#338; ADR 0005), so each push to main tags its

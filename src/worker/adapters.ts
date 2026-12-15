@@ -1,7 +1,9 @@
-// The Cloudflare side of the Submit endpoint: the Turnstile verifier and email
-// sender that src/lib/submit.ts takes as injected dependencies.
+// The outside services the Worker's endpoints take as injected dependencies:
+// the Turnstile verifier and email sender for src/lib/submit.ts, and the ESV
+// API for src/lib/passage.ts.
 
 import { site } from "@/content/site";
+import type { LookUpPassage, Verse } from "@/lib/passage";
 import type { Email, SubmitDeps } from "@/lib/submit";
 
 // Where Submissions go. Cloudflare's send_email binding only delivers to a
@@ -77,4 +79,69 @@ export function emailSender(
   return async (email: Email) => {
     await binding.send({ from: FROM, to: SUBMISSION_INBOX, ...email });
   };
+}
+
+const ESV_URL = "https://api.esv.org/v3/passage/html/";
+
+// The words alone: no headings, footnotes or player, nor the reference, which
+// the answer gives apart. The short copyright, "(ESV)" after the text, stays.
+const ESV_OPTIONS = {
+  "include-headings": "false",
+  "include-subheadings": "false",
+  "include-footnotes": "false",
+  "include-passage-references": "false",
+  "include-audio-link": "false",
+};
+
+export function esvLookup(key: string, fetch: Fetch): LookUpPassage {
+  return async (reference) => {
+    const query = new URLSearchParams({ q: reference, ...ESV_OPTIONS });
+    const response = await fetch(`${ESV_URL}?${query}`, {
+      headers: { Authorization: `Token ${key}` },
+    });
+    // A refused key is a 403, not a 401 (asked on 2026-12-15).
+    if (!response.ok) {
+      throw new Error(`The ESV API answered ${response.status}`);
+    }
+    return readEsvAnswer(await response.json());
+  };
+}
+
+// The ESV API's docs don't say how it reports a reference it can't resolve.
+// Asked on 2026-12-15 for "Hezekiah 1:1", it answered 200 with an empty
+// `canonical`, `parsed` and `passages`. A chapter or verse that doesn't exist
+// in a real book gets a passage all the same: isWhatWasAsked
+// (src/lib/passage.ts) catches those.
+function readEsvAnswer(answer: unknown): Awaited<ReturnType<LookUpPassage>> {
+  if (
+    typeof answer !== "object" ||
+    answer === null ||
+    !("canonical" in answer && "parsed" in answer && "passages" in answer) ||
+    typeof answer.canonical !== "string" ||
+    !Array.isArray(answer.parsed) ||
+    !Array.isArray(answer.passages)
+  ) {
+    throw new Error("The ESV API answered without a list of passages");
+  }
+  if (answer.passages.length === 0) return null;
+  const html = answer.passages[0];
+  const range = answer.parsed[0];
+  if (typeof html !== "string" || !Array.isArray(range)) {
+    throw new Error("The ESV API answered with a passage it didn't place");
+  }
+  return {
+    reference: answer.canonical,
+    html,
+    first: readVerse(range[0]),
+    last: readVerse(range[1]),
+  };
+}
+
+// The ESV API numbers a verse by its book, chapter and verse: Ephesians 2:8 is
+// 49002008.
+function readVerse(id: unknown): Verse {
+  if (typeof id !== "number") {
+    throw new Error("The ESV API answered with a verse that isn't a number");
+  }
+  return { chapter: Math.floor(id / 1000) % 1000, verse: id % 1000 };
 }

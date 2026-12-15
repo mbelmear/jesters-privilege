@@ -47,6 +47,7 @@ flowchart LR
   Visitor((Visitor)) --> Worker
   Worker --> Assets
   Worker -->|POST /api/submit| Email
+  Worker -->|GET /api/passage| ESV[ESV API]
   Email --> Gmail[Show's Gmail]
 ```
 
@@ -59,6 +60,7 @@ flowchart LR
 | Transcripts | whisper.cpp on GitHub's runners, saved to a `transcripts` branch                   | `.github/workflows/transcribe.yml`               |
 | Recaps      | Claude, asked once per Episode, saved to the same branch                           | `src/lib/episode-writer.ts`, `src/lib/claude.ts` |
 | Submissions | The Worker's `POST /api/submit`, Turnstile, Cloudflare email binding               | `src/lib/submit.ts`, `src/worker/adapters.ts`    |
+| Passages    | The Worker's `GET /api/passage`, the ESV API, Cloudflare's edge cache              | `src/lib/passage.ts`, `src/worker/adapters.ts`   |
 | Analytics   | Cloudflare Web Analytics (cookieless), production builds only                      | `src/lib/analytics.ts`                           |
 | CI/CD       | GitHub Actions, `wrangler`                                                         | `.github/workflows/`                             |
 
@@ -138,10 +140,13 @@ The Transcript module (`src/lib/transcript.ts`) groups WebVTT cues into timestam
 
 - `www.jestersprivilegepodcast.com/<path>` answers with a 301 to the apex.
 - `POST /api/submit` goes to the Submit handler.
+- `GET /api/passage` goes to the Passage handler.
 - Its Cron Trigger (`triggers` in `wrangler.jsonc`, production only) calls `scheduled` every hour, which starts Deploy's feed check through GitHub's API (`src/lib/feed-check-start.ts`, [`deploy.md`](deploy.md), Triggers).
 - Everything else is served from `out/`, with the themed 404 page for a missing path; `/build-manifest.json` with `Cache-Control: no-store`, so no cache keeps a previous deploy's copy ([`deploy.md`](deploy.md), #346).
 
 **Submit** (`src/lib/submit.ts`) validates the Submission, drops honeypot hits silently, verifies the Cloudflare Turnstile token server-side, and sends one email to the show's Gmail through the Worker's `send_email` binding. Nothing is stored. The Turnstile verifier and the email sender are injected (`src/worker/adapters.ts`), so the handler is tested without Cloudflare. The request and response shapes are in [`deploy.md`](deploy.md), Submit endpoint.
+
+**Passage** (`src/lib/passage.ts`) answers with the ESV's text of one Bible reference, for the Scripture Margin notes' panel (#364), which nothing on the site shows yet. It refuses anything not shaped like a reference, asks the ESV API with the Worker's key, checks the passage that came back is the one asked for, and keeps the answer at the edge for an hour. The ESV API and the cache are injected too. Its answers are in [`deploy.md`](deploy.md), Passage endpoint.
 
 ## Inside the app
 

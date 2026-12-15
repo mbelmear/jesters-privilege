@@ -33,11 +33,11 @@ const linkClass = cn(
  * A map of the site (docs/spec.md, Design system, Footer): the logo and the
  * site's description; Explore, its sections; Listen, the show's apps; Follow,
  * its social accounts; then a strip with the contact email, the privacy note,
- * copyright, and the ESV notice. Stacked on phones. Each Listen link and
- * social link is an icon with a hidden name, and shows once it's filled in.
- * Both columns list their icons alphabetically by name, so a new link takes
- * its place on its own (Michael, 2026-11-22); the Episode page keeps the
- * apps' own order.
+ * copyright, and the ESV notice with its link. Stacked on phones. Each Listen
+ * link and social link is an icon with a hidden name, and shows once it's
+ * filled in. Both columns list their icons alphabetically by name, so a new
+ * link takes its place on its own (Michael, 2026-11-22); the Episode page
+ * keeps the apps' own order.
  * Footer UI text is semibold, like the header's, so the shell loads one Barlow
  * weight.
  */
@@ -129,7 +129,12 @@ export function SiteFooter({
           <p className="font-ui font-semibold">
             © {year} {site.name}
           </p>
-          <p className="max-w-prose text-xs">{copy.esvNotice.text}</p>
+          <p className="max-w-prose text-xs">
+            {copy.esvNotice.text}{" "}
+            <a href={copy.esvLink.href} className={linkClass}>
+              {copy.esvLink.label}
+            </a>
+          </p>
         </div>
       </div>
     </footer>
