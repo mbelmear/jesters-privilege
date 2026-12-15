@@ -4,6 +4,7 @@
 import { EMAIL_ROUTING_FAILURE } from "./email-routing-check";
 import { flakyTests } from "./flaky-tests";
 import { NEAR_TIMEOUT } from "./near-timeout";
+import { PASSAGE_FAILURE } from "./passage-check";
 import { TERMINAL_COLOR } from "./terminal-color";
 
 export const NIGHTLY_ISSUE_TITLE = "Nightly is failing";
@@ -78,7 +79,14 @@ export function nightlyReport(
   const nearTimeout = errorsStarting(NEAR_TIMEOUT, log);
   const flaky = flakyTests(log.replace(TERMINAL_COLOR, ""));
   const emailRouting = errorsStarting(EMAIL_ROUTING_FAILURE, log);
-  const named = [...tests, ...nearTimeout, ...flaky, ...emailRouting];
+  const passage = errorsStarting(PASSAGE_FAILURE, log);
+  const named = [
+    ...tests,
+    ...nearTimeout,
+    ...flaky,
+    ...emailRouting,
+    ...passage,
+  ];
   const zizmor = failedJobNames.includes(ZIZMOR_JOB);
   // zizmor's job has no tests, so it never needs the "No test is named" line.
   const otherJobs = failedJobNames.filter((name) => name !== ZIZMOR_JOB);
@@ -120,6 +128,11 @@ export function nightlyReport(
     ...(emailRouting.length
       ? [
           "docs/deploy.md, Account prerequisites, says how Email Routing should be set up in the Cloudflare dashboard.",
+        ]
+      : []),
+    ...(passage.length
+      ? [
+          "docs/deploy.md, Passage endpoint, says what each of its errors means. `npm run passage-check` asks it again.",
         ]
       : []),
     ...(zizmor

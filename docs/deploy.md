@@ -120,11 +120,13 @@ To try it locally, put Turnstile's always-pass test secret in `.dev.vars` (`TURN
 
 The ESV API answers 200 with no passages for a book it doesn't know, but moves a chapter or verse that doesn't exist to the nearest one that does ("Ephesians 9:1" gives 6:1) and cuts a passage too long for it ("Psalm 1-36" ends at 36:1), each as a plain success (asked on 2026-12-15). So the Worker compares the verses it got with the ones asked for, and says `not-found` when they differ (`isWhatWasAsked`).
 
-Cloudflare's edge keeps each 200 and 404 for an hour per reference (`CACHE_SECONDS`), and a visitor's browser may too. The ESV API allows 5,000 requests a day, 1,000 an hour and 60 a minute (#357); past that, or if it refuses the key, the endpoint answers 502, and the panel #364 builds offers only the esv.org link. The text is never stored in a page or the repo, nor sent to an AI system (ADR 0006), so an agent checking the live endpoint prints only the answer's shape, never `html`:
+Cloudflare's edge keeps each 200 and 404 for an hour per reference (`CACHE_SECONDS`). A browser is told to keep a fresh one for an hour too, but one from the edge's cache for 4 (seen live on 2026-12-15; the code sets only the hour). The ESV API allows 5,000 requests a day, 1,000 an hour and 60 a minute (#357); past that, or if it refuses the key, the endpoint answers 502, and the panel #364 builds offers only the esv.org link. The text is never stored in a page or the repo, nor sent to an AI system (ADR 0006), so an agent checking the live endpoint prints only the answer's shape, never `html`:
 
 ```bash
 curl -sS 'https://jestersprivilegepodcast.com/api/passage?reference=Ephesians+2:8-9' | jq '.html |= "\(length) characters"'
 ```
+
+Nightly asks the live endpoint for 1 Chronicles 1:24, a verse few visitors will have left in the edge's cache (`npm run passage-check`, logic in `src/lib/passage-check.ts`) and fails, opening its "Nightly is failing" issue, when it gives no passage, naming the endpoint's error but none of the text. The panel #364 builds would then show only the link, and nothing else reports it.
 
 ## Account prerequisites
 
@@ -146,6 +148,12 @@ Create a GitHub deployment environment named `production` with a deployment bran
 | GitHub repository               | `PREVIEW_CLOUDFLARE_API_TOKEN`, `PREVIEW_CLOUDFLARE_ACCOUNT_ID`, `PREVIEW_TURNSTILE_SITE_KEY`, `PREVIEW_TURNSTILE_SECRET_KEY`, plus `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_READ_TOKEN` for Nightly, `ESV_API_KEY` for the Passage endpoint, and, from the launch (#368), `ANTHROPIC_API_KEY` for the Episode writer |
 
 `ESV_API_KEY` is Crossway's key for the ESV API (api.esv.org), which the Passage endpoint sends with each request. Each production deploy uploads it to the Worker as a Worker secret, and one without it goes ahead with a `::warning::`, wrangler keeping the key the Worker last had. Previews never get it.
+
+**To ask a service something only its saved key can** (how it reports a bad request, a field's format), run the call in GitHub Actions, since a secret can't be read back. This reaches the repository's secrets; the `production` environment's are only for `main`. Ask Michael first, saying what will be called and what its public log will show. Then, as #363 did:
+
+1. On a temporary branch, add a workflow that starts on a push to that branch alone, with `permissions: {}`, the key in its one step's `env:`, and the key passed to `curl` on stdin (`-H @-`).
+2. Print only the answer's shape: status, field names, counts, lengths. For the ESV API never print a passage (ADR 0006).
+3. Push, read the run's log, then delete the branch here and on GitHub. The run and its log stay, so link them from the PR.
 
 `DEPLOY_DISPATCH_TOKEN` lets the Worker start Deploy (Triggers, ADR 0004). It's a fine-grained personal access token whose resource owner is `mbelmear`, for this repository only, with **Actions: write** and nothing else (GitHub adds **Metadata: read**), expiring 366 days after it's made. GitHub can't narrow it to one workflow, so it can run and manage any of this repository's workflow runs, but it can't push or read secrets. Each production deploy uploads it to the Worker as a Worker secret, as it does `TURNSTILE_SECRET_KEY`, and a deploy without it goes ahead with a `::warning::`, since the site works without it (CODING_STANDARDS.md, Secrets); wrangler keeps the token the Worker last had, and with none the backstop fails (Triggers). `scripts/deploy-dispatch-token-wizard.sh` makes it: it opens GitHub's new-token page pre-filled, checks the pasted token can read Deploy (only a dispatch would prove it can write, so the first hour's run is the real check), and saves it to the `production` environment. A saved token reaches the Worker only with the next production deploy, so the wizard then starts one on `main` (`deploy_main`), checks its log has no missing-token annotation, and waits, unless told not to, for the Worker's first run named "Feed check started by the Worker" (`wait_for_worker_run`), which proves the token can start runs. #304 renews it before it expires.
 
