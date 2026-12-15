@@ -126,7 +126,7 @@ Cloudflare's edge keeps each 200 and 404 for an hour per reference (`CACHE_SECON
 curl -sS 'https://jestersprivilegepodcast.com/api/passage?reference=Ephesians+2:8-9' | jq '.html |= "\(length) characters"'
 ```
 
-Nightly asks the live endpoint for Ephesians 2:8 (`npm run passage-check`, logic in `src/lib/passage-check.ts`) and fails, opening its "Nightly is failing" issue, when it gives no passage, naming the endpoint's error but none of the text. Visitors would see only the link, and nothing else reports it.
+Nightly asks the live endpoint for 1 Chronicles 1:24, a verse few visitors will have left in the edge's cache (`npm run passage-check`, logic in `src/lib/passage-check.ts`) and fails, opening its "Nightly is failing" issue, when it gives no passage, naming the endpoint's error but none of the text. The panel #364 builds would then show only the link, and nothing else reports it.
 
 ## Account prerequisites
 
@@ -149,7 +149,7 @@ Create a GitHub deployment environment named `production` with a deployment bran
 
 `ESV_API_KEY` is Crossway's key for the ESV API (api.esv.org), which the Passage endpoint sends with each request. Each production deploy uploads it to the Worker as a Worker secret, and one without it goes ahead with a `::warning::`, wrangler keeping the key the Worker last had. Previews never get it.
 
-**To ask a service something only its saved key can** (how it reports a bad request, a field's format), run the call in GitHub Actions, since a secret can't be read back. Ask Michael first, saying what will be called and what its public log will show. Then, as #363 did:
+**To ask a service something only its saved key can** (how it reports a bad request, a field's format), run the call in GitHub Actions, since a secret can't be read back. This reaches the repository's secrets; the `production` environment's are only for `main`. Ask Michael first, saying what will be called and what its public log will show. Then, as #363 did:
 
 1. On a temporary branch, add a workflow that starts on a push to that branch alone, with `permissions: {}`, the key in its one step's `env:`, and the key passed to `curl` on stdin (`-H @-`).
 2. Print only the answer's shape: status, field names, counts, lengths. For the ESV API never print a passage (ADR 0006).

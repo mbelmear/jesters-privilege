@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
   # A pull request that changes the failure report runs it, writing nothing.
   # One that changes the Email Routing check's files, listed next, or the
-  # address it checks (wrangler.jsonc) runs that too: it only reads. So does one
-  # that changes the Passage check's. One that changes .github runs everything
-  # but Firefox: the zizmor audit is the point.
+  # address it checks (wrangler.jsonc), or the Passage check's, runs both
+  # checks: they only read. One that changes .github runs everything but
+  # Firefox: the zizmor audit is the point.
   pull_request:
     paths:
       - scripts/report-nightly.ts

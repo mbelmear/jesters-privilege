@@ -2,10 +2,11 @@ import type { Fetch } from "@/lib/download";
 import { runPassageCheck } from "@/lib/passage-check";
 
 const ADDRESS =
-  "https://jestersprivilegepodcast.com/api/passage?reference=Ephesians+2%3A8";
+  "https://jestersprivilegepodcast.com/api/passage?reference=1+Chronicles+1%3A24";
 const TEXT = "Words of the passage.";
 
-// The endpoint's own answers, as src/lib/passage.ts writes them.
+// The endpoint's answers as src/lib/passage.ts writes them, and made-up ones it
+// shouldn't give.
 const reply = (status: number, body: unknown) => ({
   ok: status === 200,
   status,
@@ -34,13 +35,18 @@ const failure = (problem: string) =>
 describe("runPassageCheck", () => {
   it("passes when the live endpoint gives the passage, printing none of it", async () => {
     const { code, lines, asked } = await check(() =>
-      reply(200, { ok: true, reference: "Ephesians 2:8", html: TEXT, url: "" })
+      reply(200, {
+        ok: true,
+        reference: "1 Chronicles 1:24",
+        html: TEXT,
+        url: "",
+      })
     );
 
     expect(asked).toEqual([ADDRESS]);
     expect(code).toBe(0);
     expect(lines).toEqual([
-      "::notice::The Passage endpoint is answering: it gave Ephesians 2:8",
+      "::notice::The Passage endpoint is answering: it gave 1 Chronicles 1:24",
     ]);
   });
 
@@ -48,6 +54,7 @@ describe("runPassageCheck", () => {
     [502, "unavailable"],
     [503, "no-key"],
     [404, "not-found"],
+    [400, "invalid"],
   ])("fails on a %s, naming its error", async (status, error) => {
     expect(
       await check(() => reply(status, { ok: false, error }))
@@ -61,7 +68,8 @@ describe("runPassageCheck", () => {
     for (const body of [
       `<p>${TEXT}</p>`,
       { ok: true, reference: "John 3:16", html: TEXT },
-      { ok: true, reference: "Ephesians 2:8", html: "" },
+      { ok: true, reference: "1 Chronicles 1:24", html: "" },
+      { reference: "1 Chronicles 1:24", html: TEXT },
       null,
     ]) {
       expect(await check(() => reply(200, body))).toMatchObject({
