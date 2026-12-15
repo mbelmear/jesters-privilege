@@ -118,9 +118,9 @@ To try it locally, put Turnstile's always-pass test secret in `.dev.vars` (`TURN
 | 502    | `{ "ok": false, "error": "unavailable" }`             | The ESV API couldn't be reached, refused the key, or gave an answer the Worker can't read; the Worker's logs say which         |
 | 503    | `{ "ok": false, "error": "no-key" }`                  | This Worker has no `ESV_API_KEY`, as on every preview                                                                          |
 
-The ESV API answers 200 with no passages for a book it doesn't know, but moves a chapter or verse that doesn't exist to the nearest one that does ("Ephesians 9:1" gives 6:1) and cuts a passage too long for it, each as a plain success (asked on 2026-12-15). So the Worker compares the verses it got with the ones asked for, and says `not-found` when they differ (`isWhatWasAsked`).
+The ESV API answers 200 with no passages for a book it doesn't know, but moves a chapter or verse that doesn't exist to the nearest one that does ("Ephesians 9:1" gives 6:1) and cuts a passage too long for it ("Psalm 1-36" ends at 36:1), each as a plain success (asked on 2026-12-15). So the Worker compares the verses it got with the ones asked for, and says `not-found` when they differ (`isWhatWasAsked`).
 
-Cloudflare's edge keeps each 200 and 404 for an hour per reference (`CACHE_SECONDS`), which, with no request made until a visitor taps, keeps the site far inside the ESV API's limits. The text is stored nowhere else and never sent to an AI system (ADR 0006), so an agent checking the live endpoint prints only the answer's shape, never `html`:
+Cloudflare's edge keeps each 200 and 404 for an hour per reference (`CACHE_SECONDS`), and a visitor's browser may too. The ESV API allows 5,000 requests a day, 1,000 an hour and 60 a minute (#357); past that, or if it refuses the key, the endpoint answers 502, and the panel #364 builds offers only the esv.org link. The text is never stored in a page or the repo, nor sent to an AI system (ADR 0006), so an agent checking the live endpoint prints only the answer's shape, never `html`:
 
 ```bash
 curl -sS 'https://jestersprivilegepodcast.com/api/passage?reference=Ephesians+2:8-9' | jq '.html |= "\(length) characters"'

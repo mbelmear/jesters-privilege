@@ -132,7 +132,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
 ### Platform and hosting
 
 - Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, built as a **static export** (ADR 0001). The default Cache Components and Partial Prefetching features are disabled because they need a server.
-- Hosted on **Cloudflare Workers with static assets**: one Worker serves the exported site and handles the Submit endpoint.
+- Hosted on **Cloudflare Workers with static assets**: one Worker serves the exported site and handles the Submit and Passage endpoints.
 - Domain **`jestersprivilegepodcast.com`**, registered on Cloudflare Registrar, with DNS on Cloudflare. No misspelling domain. (`jestersprivilege.com` belongs to an unrelated party.)
 - Email: Cloudflare Email Routing forwards `hello@jestersprivilegepodcast.com` to the show's Gmail, `thejestersprivilegepodcast@gmail.com`, a verified destination address.
 - Analytics: Cloudflare Web Analytics, which is cookieless and needs no banner.

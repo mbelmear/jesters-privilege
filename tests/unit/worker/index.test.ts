@@ -240,9 +240,9 @@ describe("Worker", () => {
         env
       );
 
-    // The ESV API's answer, its canonical reference and verse numbers recorded
-    // on 2026-12-15. It counts as made up for its passage: no ESV text is
-    // stored in the repo (ADR 0006).
+    // The ESV API's answer to the reference each test asks for, its canonical
+    // reference and verse numbers recorded on 2026-12-15 (#363). It counts as
+    // made up for its passage: no ESV text is stored in the repo (ADR 0006).
     const passageAnswer = (canonical: string, first: number, last: number) =>
       madeUpResponse({
         canonical,
@@ -309,7 +309,11 @@ describe("Worker", () => {
       ["John 3:99", passageAnswer("John 3:36", 43003036, 43003036)],
       ["John 3:30-99", passageAnswer("John 3:30–36", 43003030, 43003036)],
       ["John 3:9-4", passageAnswer("John 3:4–9", 43003004, 43003009)],
+      ["Ephesians 9", passageAnswer("Ephesians 6", 49006001, 49006024)],
       ["Psalm 1-150", passageAnswer("Psalms 1–36:1", 19001001, 19036001)],
+      // Cut inside the last chapter asked for.
+      ["Psalm 1-36", passageAnswer("Psalms 1–36:1", 19001001, 19036001)],
+      ["Genesis 1-20", passageAnswer("Genesis 1–20:4", 1001001, 1020004)],
     ])(
       "says not found for %s, which it doesn't have",
       async (asked, answer) => {
@@ -331,8 +335,11 @@ describe("Worker", () => {
         "First Corinthians 13:4",
         passageAnswer("1 Corinthians 13:4", 46013004, 46013004),
       ],
-      // Not asked for real: numbered as the ones above are.
       ["Jude 3-5", passageAnswer("Jude 3–5", 65001003, 65001005)],
+      ["3 John 1-4", passageAnswer("3 John 1–4", 64001001, 64001004)],
+      ["Eph. 2:8", passageAnswer("Ephesians 2:8", 49002008, 49002008)],
+      ["John 3-4:2", passageAnswer("John 3–4:2", 43003001, 43004002)],
+      ["Psalm 1-35", passageAnswer("Psalms 1–35", 19001001, 19035028)],
       ["Psalm 23", passageAnswer("Psalm 23", 19023001, 19023006)],
       ["Matthew 5-7", passageAnswer("Matthew 5–7", 40005001, 40007029)],
       ["1 John 4:7-5:2", passageAnswer("1 John 4:7–5:2", 62004007, 62005002)],
@@ -355,6 +362,8 @@ describe("Worker", () => {
       "Ephesians 2:8&include-headings=true",
       "<script>alert(1)</script>",
       "what does the Bible say about jesters",
+      // The ESV API reads words like these as a reference to Daniel 1.
+      "Dan is quoting Ephesians 1",
       `${"a".repeat(60)} 2`,
     ])("turns away %p without asking the ESV API", async (reference) => {
       const esv = fakeFetch(() => ephesians);
@@ -403,7 +412,7 @@ describe("Worker", () => {
     it.each([
       [
         "refuses the key",
-        // Recorded 2026-12-15: its answer to a key that isn't one.
+        // Recorded 2026-12-15 with curl: its answer to a key that isn't one.
         recordedResponse(
           "2026-12-15",
           { detail: "Invalid application key in Authorization header." },

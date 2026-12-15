@@ -23,12 +23,15 @@ const BUILD_MANIFEST = "/build-manifest.json";
 // Cloudflare's edge cache, which TypeScript's DOM types leave out of `caches`.
 declare const caches: { default: PassageDeps["cache"] };
 
+// Wrapped: the Workers runtime refuses a detached global fetch.
+const callFetch = (url: string, init?: RequestInit) => fetch(url, init);
+
 type Env = {
   ASSETS: { fetch(request: Request): Promise<Response> };
   TURNSTILE_SECRET_KEY: string;
   // Set on production only: the preview Worker has no Cron Trigger.
   DEPLOY_DISPATCH_TOKEN?: string;
-  // Set on production only: a preview's passage panel offers just the link.
+  // Set on production only: a preview answers "no key".
   ESV_API_KEY?: string;
   SUBMISSION_EMAIL: SendEmailBinding;
 };
@@ -45,11 +48,7 @@ const worker = {
         return new Response(null, { status: 405, headers: { Allow: "POST" } });
       }
       return handleSubmit(request, {
-        // Wrapped: the Workers runtime refuses a detached global fetch.
-        verifyTurnstile: turnstileVerifier(
-          env.TURNSTILE_SECRET_KEY,
-          (url, init) => fetch(url, init)
-        ),
+        verifyTurnstile: turnstileVerifier(env.TURNSTILE_SECRET_KEY, callFetch),
         sendEmail: emailSender(env.SUBMISSION_EMAIL),
       });
     }
@@ -58,10 +57,7 @@ const worker = {
         return new Response(null, { status: 405, headers: { Allow: "GET" } });
       }
       return handlePassage(request, {
-        lookUp: env.ESV_API_KEY
-          ? // Wrapped: the Workers runtime refuses a detached global fetch.
-            esvLookup(env.ESV_API_KEY, (url, init) => fetch(url, init))
-          : null,
+        lookUp: env.ESV_API_KEY ? esvLookup(env.ESV_API_KEY, callFetch) : null,
         cache: caches.default,
       });
     }
@@ -78,11 +74,8 @@ const worker = {
   // A throw marks the scheduled event failed in Workers Logs; Deploy's own
   // schedule notices when none has started a feed check for 3 hours.
   async scheduled(_controller: unknown, env: Env): Promise<void> {
-    await startFeedCheck(
-      env.DEPLOY_DISPATCH_TOKEN,
-      // Wrapped: the Workers runtime refuses a detached global fetch.
-      (url, init) => fetch(url, init),
-      (line) => console.log(line)
+    await startFeedCheck(env.DEPLOY_DISPATCH_TOKEN, callFetch, (line) =>
+      console.log(line)
     );
   },
 };
