@@ -7,8 +7,9 @@ on:
   workflow_dispatch:
   # A pull request that changes the failure report runs it, writing nothing.
   # One that changes the Email Routing check's files, listed next, or the
-  # address it checks (wrangler.jsonc) runs that too: it only reads. One that
-  # changes .github runs everything but Firefox: the zizmor audit is the point.
+  # address it checks (wrangler.jsonc) runs that too: it only reads. So does one
+  # that changes the Passage check's. One that changes .github runs everything
+  # but Firefox: the zizmor audit is the point.
   pull_request:
     paths:
       - scripts/report-nightly.ts
@@ -21,6 +22,8 @@ on:
       - scripts/email-routing-check.ts
       - src/lib/email-routing-check.ts
       - src/lib/email-destination.ts
+      - scripts/passage-check.ts
+      - src/lib/passage-check.ts
       - wrangler.jsonc
       - .github/**
 
@@ -89,6 +92,21 @@ jobs:
           CLOUDFLARE_READ_TOKEN: ${{ secrets.CLOUDFLARE_READ_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
+  # Asks the live Passage endpoint for one verse: a refused ESV key or a changed
+  # ESV API shows nowhere else but the Worker's logs (docs/deploy.md, Passage
+  # endpoint). Not in the deploy's smoke check, where an ESV outage would fail a
+  # good deploy.
+  passage:
+    name: Passage endpoint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: npm run passage-check
+
   # zizmor online: an action with a GitHub security advisory, or a pinned
   # commit that isn't the action's own. Lint workflows and the commit hook run
   # it offline, so nothing else checks GitHub (#178). Nightly isn't a required
@@ -109,7 +127,7 @@ jobs:
   # issue, or adds to the one still open. See scripts/report-nightly.ts.
   report:
     name: Report the failure
-    needs: [firefox, email-routing, zizmor]
+    needs: [firefox, email-routing, passage, zizmor]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 10

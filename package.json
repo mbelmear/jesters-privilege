@@ -1,6 +1,6 @@
 {
   "name": "jesters-privilege",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "scripts": {
     "dev": "npm run images && npm run snapshot && next dev",
@@ -59,7 +59,8 @@
     "report-deploy": "tsx scripts/report-deploy.ts",
     "dropped-tests": "tsx scripts/dropped-tests.ts",
     "vulnerable-copies": "tsx scripts/vulnerable-copies.ts",
-    "email-routing-check": "tsx scripts/email-routing-check.ts"
+    "email-routing-check": "tsx scripts/email-routing-check.ts",
+    "passage-check": "tsx scripts/passage-check.ts"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",

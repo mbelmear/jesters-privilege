@@ -132,6 +132,23 @@ describe("nightlyReport", () => {
     expect(report).not.toContain("No test is named");
   });
 
+  // The Passage check's ::error:: line, made up in the same form.
+  it("names a failed Passage check, and where its fix is", () => {
+    const failed =
+      'Passage check failed: https://jestersprivilegepodcast.com/api/passage?reference=Ephesians+2%3A8 answered 502 "unavailable"';
+    const report = nightlyReport(
+      RUN,
+      `2026-12-16T09:01:12.0000000Z ##[error]${failed}`
+    );
+    expect(report).toContain(`- ${failed}`);
+    expect(report).toContain("docs/deploy.md, Passage endpoint");
+    expect(report).not.toContain("No test is named");
+  });
+
+  it("leaves the Passage fix out when only tests failed", () => {
+    expect(nightlyReport(RUN, LOG)).not.toContain("Passage endpoint");
+  });
+
   it("names failed tests and Email Routing together", () => {
     const report = nightlyReport(RUN, `${LOG}\n${EMAIL_ROUTING_LOG}`);
     expect(report).toContain("- Email Routing check failed:");
