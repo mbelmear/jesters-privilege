@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { repoRoot } from "../paths";
+import { phraseHits } from "../phrase-hits";
 
 // Claims a change made false, each with what is true now. A ticket that
 // changes how the system behaves (a cadence, a trigger, who presses what)
@@ -118,16 +119,14 @@ describe("retired claims", () => {
   });
 
   it("appear nowhere but the ADRs and this file", () => {
-    const found = files.flatMap((path) =>
-      readFileSync(join(repoRoot, path), "utf8")
-        .split("\n")
-        .flatMap((line, i) =>
-          RETIRED.flatMap(([claim, now]) => {
-            const hit = claim.exec(line);
-            return hit ? [`${path}:${i + 1}: "${hit[0]}"; now ${now}`] : [];
-          })
+    const found = files.flatMap((path) => {
+      const source = readFileSync(join(repoRoot, path), "utf8");
+      return RETIRED.flatMap(([claim, now]) =>
+        phraseHits(source, claim).map(
+          ({ line, text }) => `${path}:${line}: "${text}"; now ${now}`
         )
-    );
+      );
+    });
 
     expect(found).toEqual([]);
   });
