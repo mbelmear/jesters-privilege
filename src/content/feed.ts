@@ -18,7 +18,7 @@ const fixture = (path: string) =>
     {
       path,
       transcripts: "src/content/transcripts",
-      savedTranscripts: "src/content/saved-transcripts",
+      savedFiles: "src/content/saved-transcripts",
       appleLookup: "src/content/apple-lookup-fixture.json",
       standsInFor: LIVE_FEED_URL,
     },
@@ -48,7 +48,7 @@ export const feed = createEpisodeFeed(
       live: liveSource(
         {
           url: LIVE_FEED_URL,
-          savedTranscripts:
+          savedFiles:
             "https://raw.githubusercontent.com/mbelmear/jesters-privilege/transcripts/",
           spotifyKey: () =>
             spotifyKey({

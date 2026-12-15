@@ -94,7 +94,7 @@ function EpisodeRow({
         {/* Two lines, set inline: a two-line clamp class would join the
             stylesheet every page loads (CODING_STANDARDS.md, Performance). */}
         <p className="line-clamp-3" style={{ WebkitLineClamp: 2 }}>
-          {episode.excerpt}
+          {episode.opening.text}
         </p>
         <div className="mt-2">
           <PlayEpisodeButton

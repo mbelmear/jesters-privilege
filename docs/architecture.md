@@ -13,12 +13,13 @@ flowchart LR
     Apple[Apple Podcasts lookup]
     Spotify[Spotify Web API]
     TB[(transcripts branch)]
+    Claude[Claude API]
   end
 
   subgraph GitHub Actions
     Check[Feed check<br/>hourly]
     Build[Build<br/>snapshot + next build]
-    Transcribe[Transcribe<br/>Whisper]
+    Transcribe[Transcribe<br/>Whisper, then the Episode writer]
   end
 
   subgraph Cloudflare
@@ -36,7 +37,8 @@ flowchart LR
   Apple --> Build
   Spotify --> Build
   TB --> Build
-  Transcribe -->|pushes .vtt| TB
+  Claude -->|Recap| Transcribe
+  Transcribe -->|pushes .vtt and .json| TB
   Worker -->|hourly Cron Trigger| Check
   Check -->|rebuild=true| Build
   Check -->|new Episode deployed| Transcribe
@@ -48,20 +50,21 @@ flowchart LR
   Email --> Gmail[Show's Gmail]
 ```
 
-| Piece       | Technology                                                                         | Where                                         |
-| ----------- | ---------------------------------------------------------------------------------- | --------------------------------------------- |
-| Pages       | Next.js 16 (App Router, `output: "export"`), React 19, TypeScript, Tailwind CSS v4 | `src/app/`, `src/components/`                 |
-| Hosting     | One Cloudflare Worker with static assets, custom domains                           | `wrangler.jsonc`, `src/worker/`               |
-| Content     | Typed content files, validated at build time                                       | `src/content/`, `src/lib/content.ts`          |
-| Episodes    | The Spreaker RSS feed, read once per build                                         | `src/lib/feed.ts`, `src/lib/episode-feed.ts`  |
-| Transcripts | whisper.cpp on GitHub's runners, saved to a `transcripts` branch                   | `.github/workflows/transcribe.yml`            |
-| Submissions | The Worker's `POST /api/submit`, Turnstile, Cloudflare email binding               | `src/lib/submit.ts`, `src/worker/adapters.ts` |
-| Analytics   | Cloudflare Web Analytics (cookieless), production builds only                      | `src/lib/analytics.ts`                        |
-| CI/CD       | GitHub Actions, `wrangler`                                                         | `.github/workflows/`                          |
+| Piece       | Technology                                                                         | Where                                            |
+| ----------- | ---------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Pages       | Next.js 16 (App Router, `output: "export"`), React 19, TypeScript, Tailwind CSS v4 | `src/app/`, `src/components/`                    |
+| Hosting     | One Cloudflare Worker with static assets, custom domains                           | `wrangler.jsonc`, `src/worker/`                  |
+| Content     | Typed content files, validated at build time                                       | `src/content/`, `src/lib/content.ts`             |
+| Episodes    | The Spreaker RSS feed, read once per build                                         | `src/lib/feed.ts`, `src/lib/episode-feed.ts`     |
+| Transcripts | whisper.cpp on GitHub's runners, saved to a `transcripts` branch                   | `.github/workflows/transcribe.yml`               |
+| Recaps      | Claude, asked once per Episode, saved to the same branch                           | `src/lib/episode-writer.ts`, `src/lib/claude.ts` |
+| Submissions | The Worker's `POST /api/submit`, Turnstile, Cloudflare email binding               | `src/lib/submit.ts`, `src/worker/adapters.ts`    |
+| Analytics   | Cloudflare Web Analytics (cookieless), production builds only                      | `src/lib/analytics.ts`                           |
+| CI/CD       | GitHub Actions, `wrangler`                                                         | `.github/workflows/`                             |
 
 ## From feed to live site
 
-No one presses a button when an Episode comes out. The Jesters publish it on Spreaker, and within about 1¼ hours the site lists it, then its Transcript once Whisper has made it ([ADR 0004](adr/0004-feed-check-started-by-cloudflare-cron.md)). Each arrow below is a step in the Worker (`scheduled` in `src/worker/index.ts`, on the hourly Cron Trigger in `wrangler.jsonc`'s `triggers`), `.github/workflows/deploy.yml` (the `feed-check`, `deploy` and `start-transcribe` jobs) or `.github/workflows/transcribe.yml` (its Transcribe step, which runs `scripts/transcribe.ts`, then Push to the transcripts branch and Start Deploy):
+No one presses a button when an Episode comes out. The Jesters publish it on Spreaker, and within about 1¼ hours the site lists it, then its Transcript and Recap once Whisper and Claude have made them ([ADR 0004](adr/0004-feed-check-started-by-cloudflare-cron.md)). Each arrow below is a step in the Worker (`scheduled` in `src/worker/index.ts`, on the hourly Cron Trigger in `wrangler.jsonc`'s `triggers`), `.github/workflows/deploy.yml` (the `feed-check`, `deploy` and `start-transcribe` jobs) or `.github/workflows/transcribe.yml` (its Transcribe step, which runs `scripts/transcribe.ts`, its Episode writer step, which runs `scripts/episode-writer.ts`, then Push to the transcripts branch and Start Deploy):
 
 ```mermaid
 sequenceDiagram
@@ -80,10 +83,11 @@ sequenceDiagram
   Deploy->>Site: Deploy to production ships the Episode
   Deploy->>Transcribe: Start Transcribe (from-feed-check)
   Transcribe->>Spreaker: Downloads the Episode's audio
-  Transcribe->>Branch: Pushes the Episode's .vtt
+  Note over Transcribe: With ANTHROPIC_API_KEY set,<br/>Claude writes the Recap
+  Transcribe->>Branch: Pushes the Episode's .vtt and .json
   Transcribe->>Deploy: Start Deploy (feed-check off)
-  Deploy->>Branch: The build reads the Transcript
-  Deploy->>Site: Deploy to production ships it
+  Deploy->>Branch: The build reads the Transcript and Recap
+  Deploy->>Site: Deploy to production ships them
   Note over Site: /build-manifest.json lists the Transcript
   Note over Deploy,Transcribe: Backstop: GitHub's own schedules, below
 ```
@@ -95,7 +99,7 @@ GitHub's own schedules are the backstop: Deploy's at 17 past every second hour, 
 A build runs `npm run build`, which is three steps:
 
 1. **`npm run images`** (`scripts/images.ts`) makes every image the content shows in each width `next/image` may ask for, in AVIF and WebP, plus phone crops around each painting's focal point. A static export has no image server, so `next.config.ts` points `next/image` at these files through a custom loader (`src/lib/image-loader.ts`). Unchanged images are skipped.
-2. **`npm run snapshot`** (`scripts/snapshot.ts`) asks the outside world everything the build needs, **once**: the feed, every Episode's Transcript, and each podcast app's lookup of the Episodes. It writes the answer to `.feed-snapshot.json`. Next renders pages in several worker processes, and a network read in each could succeed in one and fail in another, leaving pages that disagree with each other; reading one snapshot rules that out (`src/lib/episode-feed.ts`).
+2. **`npm run snapshot`** (`scripts/snapshot.ts`) asks the outside world everything the build needs, **once**: the feed, every Episode's Transcript and AI-written pieces, and each podcast app's lookup of the Episodes. It writes the answer to `.feed-snapshot.json`. Next renders pages in several worker processes, and a network read in each could succeed in one and fail in another, leaving pages that disagree with each other; reading one snapshot rules that out (`src/lib/episode-feed.ts`).
 3. **`next build`** renders every page and the build manifest from the content files and the snapshot into `out/`.
 
 Which feed a build reads is the `FEED` environment value (`src/lib/feed-source.ts`): `live` for the Spreaker feed, which deploys, previews, the feed check, Transcribe and `npm run launch-check` read; `fixture` (the default) for `src/content/feed-fixture.xml`, so tests never depend on Spreaker; and `empty` for a feed with no Episodes. A production build that isn't reading the live feed fails.
@@ -114,7 +118,19 @@ The feed check (`scripts/feed-check.ts`, logic in `src/lib/feed-check.ts`) build
 
 Spreaker makes no Transcripts, so the site makes its own ([ADR 0003](adr/0003-site-makes-its-own-transcripts.md)). Transcribe takes the Episodes in their first week (`NEW_FOR_DAYS` in `src/lib/transcribe.ts`) with neither a feed-linked Transcript nor a saved one, transcribes each once with whisper.cpp, and saves it as `<episode-guid>.vtt` on the `transcripts` branch, which builds read. Transcribe's own schedule retries what a failed run missed, and the feed check catches any Transcript a failed deploy left out. Because an Episode with a saved file is never transcribed again, a hand fix to its file sticks. An older Episode with nothing saved fails a run that the schedule or Deploy started rather than spend an hour of Whisper on it; a run started by hand remakes it ([`deploy.md`](deploy.md), Transcripts).
 
-On the page, the Transcript module (`src/lib/transcript.ts`) groups WebVTT cues into timestamped paragraphs. The full text is always in the HTML for search engines; tapping a timestamp seeks the player.
+### The Episode writer
+
+Claude writes the **Recap**, the two or three sentences that open an Episode's page, and nobody reads it before it publishes ([ADR 0006](adr/0006-ai-written-episode-text-publishes-unreviewed.md)). The Episode writer (`src/lib/episode-writer.ts`, run by `scripts/episode-writer.ts` as a step of the Transcribe workflow) takes each Episode that has a Transcript and no saved pieces, under Transcribe's first-week rule, and:
+
+1. **Asks** the model for a Recap and the names in it, as JSON. The prompt holds the voice guide (`src/content/voice-guide.ts`), the Feed notes and the Transcript. The model comes in as a function: `src/lib/claude.ts` is Claude, and names the model in one place (`MODEL`); tests pass a fake.
+2. **Guards** the answer (`recapProblem`): two or three finished sentences, 400 characters at most, no Jester but Michael, Dan and Aaron, no other name that the Feed notes and Transcript don't hold, and never the Jesters' church. It errs toward failing: a capitalized word inside a sentence counts as a name.
+3. **Saves** the Recap, or that it failed and why, as `<episode-guid>.json` beside the Transcript (`src/lib/episode-pieces.ts`). A saved file is never rewritten, so a hand edit sticks.
+
+The feed snapshot carries the saved pieces, and the Episode feed turns them into each Episode's `opening`: the Recap, or an excerpt of the Feed notes when there is none. The Episode page, the Episode list, the latest-Episode panel and the page's descriptions for search and link previews all show that `opening`; the Episode page also says when AI wrote it. The writer stays off until the secret `ANTHROPIC_API_KEY` is set, and never calls Claude on a pull request ([`deploy.md`](deploy.md), Episode writer).
+
+### Transcripts on the page
+
+The Transcript module (`src/lib/transcript.ts`) groups WebVTT cues into timestamped paragraphs. The full text is always in the HTML for search engines; tapping a timestamp seeks the player.
 
 ## Serving
 

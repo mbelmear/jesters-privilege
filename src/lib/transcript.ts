@@ -68,7 +68,7 @@ export function parseTranscript(vtt: string): Transcript {
 // sentence, though one after "I" ("so did I.") does.
 const ABBREVIATION = /(?:^|\s)(?:[A-HJ-Z]|Dr|Mr|Mrs|Ms|St|Jr|Sr|vs)\.$/;
 
-function endsSentence(text: string): boolean {
+export function endsSentence(text: string): boolean {
   return /[.!?]["'”’)]*$/.test(text) && !ABBREVIATION.test(text);
 }
 

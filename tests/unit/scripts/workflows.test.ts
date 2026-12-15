@@ -278,9 +278,9 @@ describe("the names scripts read", () => {
   });
 });
 
-// A saved Transcript publishes when Transcribe starts Deploy itself, not at the
-// next feed check, which GitHub may run hours late (#298). Only a run that
-// pushed one starts it.
+// A saved Transcript or Recap publishes when Transcribe starts Deploy itself,
+// not at the next feed check, which GitHub may run hours late (#298). Only a
+// run that pushed one starts it.
 describe("Transcribe's push", () => {
   const text = readFileSync(".github/workflows/transcribe.yml", "utf8");
   const script = (
@@ -333,22 +333,50 @@ ${script}`,
     expect(output).toBe("");
   });
 
+  const steps = text.split(/^(?= {6}- )/m);
+  const stepWith = (part: string) =>
+    steps.find((step) => step.includes(part)) ?? "";
+  const conditionOf = (step: string) =>
+    /^ {8}if: (?:>-\n)?((?: {10}.*\n)+|.*\n)/m
+      .exec(step)?.[1]
+      ?.replace(/\s+/g, " ")
+      .trim();
+
+  // Every call the Episode writer makes costs money (#359).
+  it("gives the Anthropic key to the Episode writer's step alone, and never on a pull request", () => {
+    const writer = stepWith("npm run episode-writer");
+    expect(steps.filter((step) => step.includes("secrets.ANTHROPIC"))).toEqual([
+      writer,
+    ]);
+    expect(writer).toContain(
+      "ANTHROPIC_API_KEY: ${{ github.event_name != 'pull_request' && secrets.ANTHROPIC_API_KEY || '' }}\n"
+    );
+    expect(writer).toContain(
+      "PULL_REQUEST: ${{ github.event_name == 'pull_request' }}\n"
+    );
+  });
+
+  // With nothing to transcribe, the plan ends the Whisper steps but not these;
+  // without the branch's checkout there is nowhere to write.
+  it("writes and pushes whether or not there was anything to transcribe, if the branch was checked out", () => {
+    expect(conditionOf(stepWith("npm run episode-writer"))).toBe(
+      "\"!cancelled() && steps.branch.outcome == 'success'\""
+    );
+    expect(conditionOf(stepWith("git push origin transcripts"))).toBe(
+      "!cancelled() && github.event_name != 'pull_request' && steps.branch.outcome == 'success'"
+    );
+    expect(stepWith("id: branch")).toContain("git worktree add");
+  });
+
   // The step that starts Deploy, from its `- name:` to the next step.
-  const dispatch =
-    text
-      .split(/^(?= {6}- )/m)
-      .find((step) => step.includes("gh workflow run deploy.yml")) ?? "";
+  const dispatch = stepWith("gh workflow run deploy.yml");
 
   it("starts a production Deploy", () => {
     expect(dispatch).toMatch(/^ {10}gh workflow run deploy\.yml --ref main$/m);
   });
 
   it("starts it only after a push, and never from a pull request", () => {
-    const condition = /^ {8}if: (?:>-\n)?((?: {10}.*\n)+|.*\n)/m
-      .exec(dispatch)?.[1]
-      ?.replace(/\s+/g, " ")
-      .trim();
-    expect(condition).toBe(
+    expect(conditionOf(dispatch)).toBe(
       "github.event_name != 'pull_request' && steps.push.outputs.pushed == 'true'"
     );
   });

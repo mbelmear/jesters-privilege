@@ -60,6 +60,24 @@ describe("EpisodeDetails", () => {
     expect(screen.getByText("38 min")).toBeInTheDocument();
   });
 
+  const recapNote = content.episodePage.recapNote.text;
+
+  it("opens with the Episode's Recap, saying beside it that AI wrote it", () => {
+    renderEpisode(["2"]);
+    const recap = screen.getByText(
+      /^Paul called himself a fool for Christ, and the holy/
+    );
+    expect(recap).toHaveTextContent("barefoot in winter with stones to throw");
+    expect(recap.nextElementSibling).toHaveTextContent(recapNote);
+  });
+
+  it("opens with the Feed notes' excerpt, and no word of AI, without a Recap", () => {
+    renderEpisode(["bonus", "listener-confessions-christmas-edition"]);
+    const header = screen.getByRole("article").querySelector("header");
+    expect(header).toHaveTextContent(/A short bonus for the season\..*…/);
+    expect(screen.queryByText(recapNote)).not.toBeInTheDocument();
+  });
+
   it("labels a bonus Episode in place of a number", () => {
     renderEpisode(["bonus", "listener-confessions-christmas-edition"]);
     expect(screen.getByRole("article")).toHaveTextContent(

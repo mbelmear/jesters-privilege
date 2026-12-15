@@ -161,7 +161,7 @@ export function episodeJsonLd(series: Series, episode: Episode): JsonLd {
     ...(episode.type === "full" && { episodeNumber: episode.number }),
     url: absoluteUrl(site, episodePath(episode)),
     datePublished: publishDateAttribute(episode.publishedAt),
-    description: episode.excerpt,
+    description: episode.opening.text,
     timeRequired: isoDuration(episode.durationSeconds),
     associatedMedia: { "@type": "MediaObject", contentUrl: episode.audioUrl },
     partOfSeries: {

@@ -55,18 +55,18 @@ function feedLabel(name: FeedName): string {
   }
 }
 
-// The Spreaker feed, with the site's own Transcripts on the `transcripts`
-// branch, read at its raw address. Builds read the branch here; Transcribe
-// decides what's saved from its own git checkout of it instead (`isSaved` in
-// scripts/transcribe.ts), with its own token.
+// The Spreaker feed, with the site's own Transcripts and AI-written pieces on
+// the `transcripts` branch, read at its raw address. Builds read the branch
+// here; Transcribe decides what's saved from its own git checkout of it instead
+// (`isSaved` in scripts/transcribe.ts), with its own token.
 export function liveSource(
   {
     url,
-    savedTranscripts,
+    savedFiles,
     spotifyKey,
   }: {
     url: string;
-    savedTranscripts: string;
+    savedFiles: string;
     spotifyKey: SpotifyAccess["key"];
   },
   fetch: Fetch
@@ -75,20 +75,20 @@ export function liveSource(
     address: url,
     feedText: () => downloadText("Feed", url, fetch),
     hostTranscript: fetch,
-    async savedTranscript(fileName) {
-      const address = savedTranscripts + encodeURIComponent(fileName);
+    async savedFile(fileName) {
+      const address = savedFiles + encodeURIComponent(fileName);
       let response: TextResponse;
       try {
         response = await fetch(address);
       } catch (error: unknown) {
         throw new Error(
-          `Saved Transcript ${address} couldn't be reached: ${errorMessage(error)}`
+          `${address} couldn't be reached: ${errorMessage(error)}`
         );
       }
       if (response.status === 404) return null;
       if (!response.ok) {
         throw new Error(
-          `Saved Transcript ${address} answered ${response.status} ${response.statusText}`
+          `${address} answered ${response.status} ${response.statusText}`
         );
       }
       return response.text();
@@ -99,7 +99,7 @@ export function liveSource(
 }
 
 // A fixture shaped like the live feed: its Transcripts in a folder beside it,
-// named like the ones Spreaker serves; its saved ones in another, standing in
+// named like the ones Spreaker serves; its saved files in another, standing in
 // for the branch; and Apple's lookup of its Episodes in a file. It never asks
 // Spotify. Its Episodes are draft copy, and `standsInFor` is the feed address
 // it pretends to be.
@@ -107,13 +107,13 @@ export function fixtureSource(
   {
     path,
     transcripts,
-    savedTranscripts,
+    savedFiles,
     appleLookup,
     standsInFor,
   }: {
     path: string;
     transcripts: string;
-    savedTranscripts: string;
+    savedFiles: string;
     appleLookup: string;
     standsInFor: string;
   },
@@ -129,9 +129,9 @@ export function fixtureSource(
     feedText: () => readFile(path),
     hostTranscript: (url) =>
       answer(readFile(join(transcripts, basename(new URL(url).pathname)))),
-    async savedTranscript(fileName) {
+    async savedFile(fileName) {
       try {
-        return await readFile(join(savedTranscripts, fileName));
+        return await readFile(join(savedFiles, fileName));
       } catch (error: unknown) {
         if (isMissingFile(error)) return null;
         throw error;

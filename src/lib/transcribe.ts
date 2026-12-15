@@ -52,6 +52,14 @@ export type TranscribePlan<E> = { transcribe: E[]; refused: E[] };
 // minutes later; that run goes red naming it, and Run workflow transcribes it.
 export type TranscribeRun = { now: Date; anyAge: boolean };
 
+// Whether an Episode is in its first week as the run starts.
+export function isNew(
+  episode: Pick<Episode, "publishedAt">,
+  { now }: Pick<TranscribeRun, "now">
+): boolean {
+  return now.getTime() - episode.publishedAt.getTime() <= NEW_FOR_MS;
+}
+
 // Which Episodes a run transcribes. A scheduled run takes only new ones: an
 // older Episode needing a Transcript means the branch lost a file or was read
 // wrong, so it's refused rather than sent to Whisper. A run started by hand
@@ -59,13 +67,13 @@ export type TranscribeRun = { now: Date; anyAge: boolean };
 export async function planTranscripts<E extends TranscribableEpisode>(
   episodes: readonly E[],
   io: Pick<TranscribeIO, "isSaved">,
-  { now, anyAge }: TranscribeRun
+  run: TranscribeRun
 ): Promise<TranscribePlan<E>> {
   const needed = await needingTranscripts(episodes, io);
-  const isNew = (e: E) => now.getTime() - e.publishedAt.getTime() <= NEW_FOR_MS;
+  const taken = (e: E) => run.anyAge || isNew(e, run);
   return {
-    transcribe: needed.filter((e) => anyAge || isNew(e)),
-    refused: needed.filter((e) => !anyAge && !isNew(e)),
+    transcribe: needed.filter(taken),
+    refused: needed.filter((e) => !taken(e)),
   };
 }
 

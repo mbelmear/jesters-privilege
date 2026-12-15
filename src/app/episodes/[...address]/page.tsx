@@ -41,7 +41,7 @@ export async function generateMetadata({
   return pageMetadata(content.site, {
     path: episodePath(episode),
     title,
-    description: episode.excerpt,
+    description: episode.opening.text,
     card: { path: episodeCardPath(episode), alt: title },
   });
 }

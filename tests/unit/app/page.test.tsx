@@ -48,7 +48,9 @@ describe("Home", () => {
     await renderHome();
     expect(
       screen.getByRole("region", { name: "Latest Episode" })
-    ).toHaveTextContent("Is Humor a Virtue?");
+    ).toHaveTextContent(
+      /Is Humor a Virtue\?.*Aquinas called never joking a vice/
+    );
   });
 
   it("has no Listen on row: the hero leads straight into the latest Episode", async () => {

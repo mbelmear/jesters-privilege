@@ -21,7 +21,7 @@ describe("liveSource", () => {
     liveSource(
       {
         url,
-        savedTranscripts: BRANCH,
+        savedFiles: BRANCH,
         spotifyKey: () => ({ kind: "incomplete", reason: "no key" }),
       },
       fetch
@@ -67,7 +67,7 @@ describe("liveSource", () => {
     });
   });
 
-  describe("savedTranscript", () => {
+  describe("savedFile", () => {
     const fileName = "https%3A%2F%2Fapi.spreaker.com%2Fepisode%2F1.vtt";
     const onBranch = `${BRANCH}https%253A%252F%252Fapi.spreaker.com%252Fepisode%252F1.vtt`;
 
@@ -77,27 +77,27 @@ describe("liveSource", () => {
         asked.push(u);
         return response(200, "OK", "WEBVTT");
       });
-      expect(await source.savedTranscript(fileName)).toBe("WEBVTT");
+      expect(await source.savedFile(fileName)).toBe("WEBVTT");
       // The file name is a path segment of its own, percent signs and all.
       expect(asked).toEqual([onBranch]);
     });
 
     it("finds none saved when the branch has no such file", async () => {
       const source = live(() => response(404, "Not Found"));
-      expect(await source.savedTranscript(fileName)).toBeNull();
+      expect(await source.savedFile(fileName)).toBeNull();
     });
 
     it("fails when the branch answers with an error", async () => {
       const source = live(() => response(503, "Service Unavailable"));
-      await expect(source.savedTranscript(fileName)).rejects.toThrow(
-        `Saved Transcript ${onBranch} answered 503 Service Unavailable`
+      await expect(source.savedFile(fileName)).rejects.toThrow(
+        `${onBranch} answered 503 Service Unavailable`
       );
     });
 
     it("fails when the branch can't be reached", async () => {
       const source = live(() => Promise.reject(new TypeError("fetch failed")));
-      await expect(source.savedTranscript(fileName)).rejects.toThrow(
-        `Saved Transcript ${onBranch} couldn't be reached: fetch failed`
+      await expect(source.savedFile(fileName)).rejects.toThrow(
+        `${onBranch} couldn't be reached: fetch failed`
       );
     });
   });
@@ -120,7 +120,7 @@ describe("fixtureSource", () => {
       {
         path: "src/content/feed-fixture.xml",
         transcripts: "src/content/transcripts",
-        savedTranscripts: "src/content/saved-transcripts",
+        savedFiles: "src/content/saved-transcripts",
         appleLookup: "src/content/apple-lookup-fixture.json",
         standsInFor: url,
       },
@@ -152,17 +152,15 @@ describe("fixtureSource", () => {
     const source = fixture({
       [`src/content/saved-transcripts/${fileName}`]: "WEBVTT",
     });
-    expect(await source.savedTranscript(fileName)).toBe("WEBVTT");
-    expect(await source.savedTranscript("other.vtt")).toBeNull();
+    expect(await source.savedFile(fileName)).toBe("WEBVTT");
+    expect(await source.savedFile("other.vtt")).toBeNull();
   });
 
   it("fails when its saved Transcripts' folder can't be read", async () => {
     const source = fixture({}, () =>
       Promise.reject(new Error("EACCES: denied"))
     );
-    await expect(source.savedTranscript("any.vtt")).rejects.toThrow(
-      "EACCES: denied"
-    );
+    await expect(source.savedFile("any.vtt")).rejects.toThrow("EACCES: denied");
   });
 
   it("answers Apple's lookup from a file, so tests never depend on Apple, and never asks Spotify", async () => {

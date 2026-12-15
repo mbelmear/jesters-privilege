@@ -27,7 +27,7 @@ type Props = {
 
 /**
  * The newest Episode, set like a hymn board: its number large in the display
- * face beside the title, date, length, and excerpt, with a button to play it in
+ * face beside the title, date, length, and opening, with a button to play it in
  * the player, and any Listen links under it. Bonus and trailer Episodes carry
  * an orange label in place of a number. Before any Episode is published, it
  * says one is on its way.
@@ -115,7 +115,7 @@ function EpisodeCard({
             {formatListeningTime(episode.durationSeconds, copy.units)}
           </p>
         )}
-        <p className="line-clamp-3">{episode.excerpt}</p>
+        <p className="line-clamp-3">{episode.opening.text}</p>
         <div className="mt-2 flex flex-col items-start gap-2">
           <PlayEpisodeButton
             episode={playableEpisode(episode)}
