@@ -3,6 +3,7 @@
  */
 import { spawnSync } from "node:child_process";
 import {
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -275,6 +276,143 @@ describe("the names scripts read", () => {
     expect(readFileSync(".github/workflows/deploy.yml", "utf8")).toContain(
       "name: Preview URL\n"
     );
+  });
+});
+
+// A Jester reviews a change on the live feed's Episodes, and on the fixture's
+// when the live ones don't have what it shows yet (#371's Recap).
+describe("the preview job", () => {
+  const job =
+    /^ {2}preview:\n(?:(?: {4}.*)?\n)+/m.exec(
+      readFileSync(".github/workflows/deploy.yml", "utf8")
+    )?.[0] ?? "";
+  const steps = job.split(/^(?= {6}- )/m);
+  const script = (name: string) =>
+    (
+      steps
+        .find((step) => step.includes(`- name: ${name}\n`))
+        ?.split(/^ {8}run: \|\n/m)[1] ?? ""
+    ).replace(/^ {10}/gm, "");
+
+  // Runs a step's script with the shell functions in `fakes` in place of the
+  // commands it calls, as GitHub runs it (`bash -e`), in a folder holding both
+  // builds.
+  const run = (
+    name: string,
+    fakes: string,
+    env: { [name: string]: string }
+  ) => {
+    const dir = mkdtempSync(join(tmpdir(), "preview-"));
+    try {
+      for (const build of ["live", "fixture"]) {
+        mkdirSync(join(dir, `out-${build}`));
+        writeFileSync(join(dir, `out-${build}`, "which"), build);
+      }
+      const output = join(dir, "output");
+      writeFileSync(output, "");
+      const result = spawnSync(
+        "bash",
+        ["-e", "-c", `${fakes}\n${script(name)}`],
+        {
+          cwd: dir,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            ...env,
+            GITHUB_OUTPUT: output,
+            RUNNER_TEMP: dir,
+          },
+        }
+      );
+      return {
+        status: result.status,
+        stdout: result.stdout,
+        output: readFileSync(output, "utf8"),
+      };
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  };
+
+  const upload = (fakes: string, env = {}) =>
+    run("Upload the preview versions", fakes, {
+      CLOUDFLARE_API_TOKEN: "token",
+      CLOUDFLARE_ACCOUNT_ID: "account",
+      TURNSTILE_SECRET_KEY: "secret",
+      PR: "7",
+      HEAD_SHA: "0123456789abcdef",
+      ...env,
+    });
+  // Made up, in the shape of wrangler's own line.
+  const wrangler = `npx() {
+  echo "wrangler given $(cat out/which): $*"
+  echo "Version Preview Alias URL: https://$7-jesters-privilege-preview.example.workers.dev"
+}`;
+
+  it("builds the live feed's Episodes, then the fixture's, keeping each", () => {
+    const builds = steps.filter((step) => step.includes("npm run build"));
+    expect(
+      builds.map((step) => [
+        /^ {10}FEED: (\w+)$/m.exec(step)?.[1],
+        /mv out (\S+)/.exec(step)?.[1],
+      ])
+    ).toEqual([
+      ["live", "out-live"],
+      ["fixture", "out-fixture"],
+    ]);
+    for (const step of builds) {
+      expect(step).toContain("SITE_ENV: preview\n");
+      expect(step).not.toContain("CLOUDFLARE_API_TOKEN");
+    }
+  });
+
+  it("uploads each build at its own address", () => {
+    const { status, stdout, output } = upload(wrangler);
+    expect(stdout).toMatch(/given live: .*--preview-alias pr-7 /);
+    expect(stdout).toMatch(/given fixture: .*--preview-alias pr-7-fixture /);
+    expect(output).toBe(
+      [
+        "live=https://pr-7-jesters-privilege-preview.example.workers.dev",
+        "fixture=https://pr-7-fixture-jesters-privilege-preview.example.workers.dev",
+        "",
+      ].join("\n")
+    );
+    expect(status).toBe(0);
+  });
+
+  it("fails when wrangler fails, prints no address, or has no credentials", () => {
+    expect(upload("npx() { return 1; }").status).not.toBe(0);
+    const silent = upload("npx() { echo uploaded; }");
+    expect(silent.stdout).toContain(
+      "::error::wrangler printed no preview URL for pr-7"
+    );
+    expect(silent.status).toBe(1);
+    const keyless = upload(wrangler, { TURNSTILE_SECRET_KEY: "" });
+    expect(keyless.stdout).not.toContain("wrangler given");
+    expect(keyless.status).toBe(1);
+  });
+
+  // The PR gate reads the comment's first address
+  // (src/lib/pr-gate/snapshot.ts).
+  it("posts both addresses, the live feed's first", () => {
+    const { status, stdout } = run(
+      "Post the preview URLs on the pull request",
+      'gh() { if [ "$1" = pr ]; then printf "%s" "$5"; fi; }',
+      {
+        LIVE: "https://pr-7-a.workers.dev",
+        FIXTURE: "https://pr-7-fixture-a.workers.dev",
+        PR: "7",
+        HEAD_SHA: "0123456789abcdef",
+        GITHUB_REPOSITORY: "o/r",
+      }
+    );
+    expect(status).toBe(0);
+    expect(stdout).toMatch(/^<!-- deploy-preview -->\n/);
+    expect(stdout.match(/https:\S+/g)).toEqual([
+      "https://pr-7-a.workers.dev",
+      "https://pr-7-fixture-a.workers.dev",
+    ]);
+    expect(stdout).toContain("Built from 0123456789abcdef.");
   });
 });
 

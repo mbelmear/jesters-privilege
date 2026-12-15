@@ -1,16 +1,17 @@
 name: Deploy
 
-# Builds the static export and ships it to Cloudflare with wrangler.
-# Pushes to main and the Run workflow button deploy to production; each pull
-# request from this repo's own branches gets its own preview URL, posted as a
-# comment (Dependabot's and forks' run without secrets, so they skip it, and a
-# docs-only one has no page to preview). The feed check deploys only when
-# the feed has an Episode the live site lacks, or an Episode has gained an
-# Episode Listen link or a Transcript. The site Worker's hourly Cron Trigger
-# starts it (ADR 0004), and GitHub's schedule runs it too, as a backstop that
-# also fails when the Worker has stopped. Transcribe (transcribe.yml) starts
-# this workflow itself once it pushes a Transcript, so the feed check only
-# catches the Transcripts it missed. See docs/deploy.md.
+# Builds the static export and ships it to Cloudflare with wrangler. Pushes to
+# main and the Run workflow button deploy to production; each pull request
+# from this repo's own branches gets two preview URLs, posted as a comment:
+# its build of the live feed, and of the fixture (Dependabot's and forks' run
+# without secrets, so they skip it, and a docs-only one has no page to
+# preview). The feed check deploys only when the feed has an Episode the live
+# site lacks, or an Episode has gained an Episode Listen link or a Transcript.
+# The site Worker's hourly Cron Trigger starts it (ADR 0004), and GitHub's
+# schedule runs it too, as a backstop that also fails when the Worker has
+# stopped. Transcribe (transcribe.yml) starts this workflow itself once it
+# pushes a Transcript, so the feed check only catches the Transcripts it
+# missed. See docs/deploy.md.
 
 # The runs the Worker started carry this name, which is how the backstop and
 # the Deploy report find them (src/lib/feed-check-start.ts); every other run
@@ -88,10 +89,13 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/image-cache
-      - run: npm run build
+      # One build for each preview: the real Episodes, then the fixture's,
+      # which have what the real ones don't have yet, such as a Recap (#371).
+      - run: |
+          npm run build
+          mv out out-live
         env:
           BUILD_COMMIT: ${{ github.event.pull_request.head.sha }}
-          # The Jesters review previews against the real Episodes.
           FEED: live
           # Marks pages that use draft content with the DRAFT ribbon.
           SITE_ENV: preview
@@ -101,13 +105,21 @@ jobs:
           # without them logs the lookup as failed, naming each missing secret.
           SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
           SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
-      - name: Upload a preview version
+      - run: |
+          npm run build
+          mv out out-fixture
+        env:
+          BUILD_COMMIT: ${{ github.event.pull_request.head.sha }}
+          FEED: fixture
+          SITE_ENV: preview
+          TURNSTILE_SITE_KEY: ${{ secrets.PREVIEW_TURNSTILE_SITE_KEY }}
+      - name: Upload the preview versions
         id: upload
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.PREVIEW_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.PREVIEW_CLOUDFLARE_ACCOUNT_ID }}
           TURNSTILE_SECRET_KEY: ${{ secrets.PREVIEW_TURNSTILE_SECRET_KEY }}
-          ALIAS: pr-${{ github.event.pull_request.number }}
+          PR: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$TURNSTILE_SECRET_KEY" ]; then
@@ -115,28 +127,38 @@ jobs:
             exit 1
           fi
           jq -n '{TURNSTILE_SECRET_KEY: env.TURNSTILE_SECRET_KEY}' > "$RUNNER_TEMP/secrets.json"
-          npx wrangler versions upload --config wrangler.preview.jsonc --preview-alias "$ALIAS" \
-            --secrets-file "$RUNNER_TEMP/secrets.json" \
-            --message "PR #${{ github.event.pull_request.number }} at ${HEAD_SHA::7}" \
-            | tee upload.log
-          url=$(grep -oE "https://$ALIAS-[a-z0-9.-]+\.workers\.dev" upload.log | head -1)
-          if [ -z "$url" ]; then
-            echo "::error::wrangler printed no preview URL for $ALIAS"
-            exit 1
-          fi
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-      - name: Post the preview URL on the pull request
+          # Uploads the build of feed $1 at the alias $2, and sets output $1 to
+          # its address. wrangler.preview.jsonc uploads what is in out/.
+          upload() {
+            rm -rf out
+            mv "out-$1" out
+            npx wrangler versions upload --config wrangler.preview.jsonc --preview-alias "$2" \
+              --secrets-file "$RUNNER_TEMP/secrets.json" \
+              --message "PR #$PR at ${HEAD_SHA::7}, $1 feed" \
+              | tee upload.log
+            url=$(grep -oE "https://$2-[a-z0-9.-]+\.workers\.dev" upload.log | head -1)
+            if [ -z "$url" ]; then
+              echo "::error::wrangler printed no preview URL for $2"
+              exit 1
+            fi
+            echo "$1=$url" >> "$GITHUB_OUTPUT"
+          }
+          upload live "pr-$PR"
+          upload fixture "pr-$PR-fixture"
+      - name: Post the preview URLs on the pull request
         env:
           GH_TOKEN: ${{ github.token }}
-          URL: ${{ steps.upload.outputs.url }}
+          LIVE: ${{ steps.upload.outputs.live }}
+          FIXTURE: ${{ steps.upload.outputs.fixture }}
           PR: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           # The marker finds this workflow's comment so each push edits it in
           # place, whatever else gets posted on the pull request.
           marker="<!-- deploy-preview -->"
-          body=$(printf '%s\n**Preview:** %s\n\nBuilt from %s. This comment updates on every push.' \
-            "$marker" "$URL" "$HEAD_SHA")
+          # The PR gate reads the first address (src/lib/pr-gate/snapshot.ts).
+          body=$(printf '%s\n**Preview:** %s\n\n**Preview with test Episodes:** %s (made-up Episodes, for what the real ones do not have yet)\n\nBuilt from %s. This comment updates on every push.' \
+            "$marker" "$LIVE" "$FIXTURE" "$HEAD_SHA")
           id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
             --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -1)
           if [ -n "$id" ]; then

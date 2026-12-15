@@ -61,6 +61,10 @@ To move or rename a doc section, add a retired claim for the old pointer first, 
 
 A browser test that times an animation under about 400 ms waits for its PR's CI before review: `npm run under-load` doesn't reproduce CI WebKit's frame gaps, and #351 passed 80 of 80 under load, then failed its first CI run (docs/testing.md, Browser tests (Playwright)).
 
+### Before review: a guard on AI writing
+
+Try a new or changed guard on the live Episodes before review, and put the output in the PR body: `npm run try-recap -- <file>` for the Recap's (CODING_STANDARDS.md, TypeScript, says what to try).
+
 ### Before review: first-screen cost
 
 The gate refuses a PR that changes the header, the footer or the root layout unless its body carries `npm run lighthouse:compare` output (CODING_STANDARDS.md, Performance; `src/lib/pr-gate/first-screen-cost.ts`). So run it before review and add its figures to the body: #233 reached review without it. The pre-commit hook says so when a commit touches one of those files (`scripts/first-screen-reminder.sh`; `scripts/first-screen-files.sh` lists them).
@@ -156,7 +160,11 @@ Once it is reviewed:
 1. **Check the built page** with `npm run screenshots -- <path>`: phone and desktop, light and dark, kept local. The PR names each command and what it showed, as #244 did.
    - For a state reached by interaction, use `--click "<button>"` and the other steps in `scripts/screenshots.ts`'s header; `--storage <key>=<json>` for one from this device's history; `--element <selector>` for just the header or footer.
    - For a change that should leave the rest of the page as it was, shoot the same commands at `origin/main` before changing anything. `npm run screenshots:compare -- <before> <after>` names each shot that changed and the rectangle that did, as #249's label was 165×21 on the phone.
-2. **Comment on the PR** what the Jester should look at on the preview. CI posts its URL; it reads the live feed, so name addresses the preview has.
+2. **Comment on the PR**, for a Jester who hasn't read the ticket, in this order:
+   - **What visitors will see** once it merges.
+   - **What's added but switched off**, and what turns it on. Leave out when nothing is.
+   - **What they aren't approving yet**: draft wording, a piece a later ticket builds. Leave out when nothing is.
+   - **Where to look**, by address. CI posts two previews: one reads the live feed, the other the fixture's made-up Episodes, for what no live Episode has yet. #371's comment opened with pages to look at, and Michael asked "what all did we change? im confused what im approving".
 3. **Apply the `ready-for-human` label** with `npm run mark-ready -- <n>` (`scripts/mark-ready.ts`, its logic in `src/lib/pr-gate/mark-ready.ts`; it reads the first-screen files through `scripts/pr-gate-first-screen.ts`). It refuses an unreviewed head, waits for the head's checks and preview, and refuses unless all pass and it merges cleanly.
 4. **Wait for a Jester to approve.** Do not merge them yourself.
 

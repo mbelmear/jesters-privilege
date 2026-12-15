@@ -39,6 +39,7 @@ on:
       - scripts/transcribe.ts
       - src/lib/transcribe.ts
       - scripts/episode-writer.ts
+      - scripts/recap-rules.ts
       - src/lib/episode-writer.ts
       - src/lib/recap-guard.ts
       - src/lib/episode-pieces.ts

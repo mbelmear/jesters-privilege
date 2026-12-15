@@ -145,7 +145,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
   - a manual **Run workflow** button
 - The site publishes a small build manifest (the identity of the newest Episode it was built with, and which Episodes it had Transcripts and Episode Listen links for), which the feed check compares against.
 - If the feed can't be reached or fails validation, the build fails and the last good deploy stays live. A failed workflow emails whoever GitHub notifies for that run (`docs/deploy.md`, Triggers).
-- Every pull request gets a Cloudflare **preview URL**, posted on the pull request, except one changing only `docs/**` or top-level Markdown, which has no page to preview.
+- Every pull request gets two Cloudflare **preview URLs**, posted on the pull request, one with the real Episodes and one with the fixture's, except one changing only `docs/**` or top-level Markdown, which has no page to preview.
 - Review and merge policy:
   - **Logic and infrastructure** pull requests are merged by the agent only when CI is fully green and an automated `code-review` pass finds nothing serious.
   - **Visual** pull requests wait for a Jester's approval of the preview URL.
@@ -154,7 +154,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
 ### Feed and Episodes
 
 - Source: the Spreaker RSS feed, shaped exactly like the feed of _Polemical with Dan Collins_, which the same producer publishes.
-- Deploys (production and pull request previews) read the real feed, `https://www.spreaker.com/show/7523831/episodes/feed`. Every other build, CI's tests included, reads a **fixture** with the same structure, so tests never depend on Spreaker. Episode 1 in it is "Celebrity Pastors". It also includes multiple years, a bonus Episode, HTML Feed notes, and Transcript links.
+- Deploys (production and a pull request's first preview) read the real feed, `https://www.spreaker.com/show/7523831/episodes/feed`. Every other build, CI's tests and the second preview included, reads a **fixture** with the same structure, so tests never depend on Spreaker. Episode 1 in it is "Celebrity Pastors". It also includes multiple years, a bonus Episode, HTML Feed notes, and Transcript links.
 - Which feed a build reads is one environment value, `FEED` (docs/deploy.md); the real feed's address is one value, `LIVE_FEED_URL` in `src/content/site.ts`. A production build that isn't reading the real feed fails.
 - **Feed module** (a deep module with a small interface): takes the raw feed text and returns a validated, ordered list of Episodes or throws a descriptive error. An Episode carries:
   - number (absent for bonus and trailer Episodes) and type (full, bonus, trailer)

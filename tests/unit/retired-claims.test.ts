@@ -25,6 +25,10 @@ const RETIRED: [RegExp, string][] = [
   ],
   [/\buntil #302\b/, "#302 is done (ADR 0004)"],
   [
+    /\bthe preview reads the live feed\b|\b(?:production|deploys), previews,? (?:and )?the feed check\b/i,
+    "a PR gets a second preview, which reads the fixture (retro of #359)",
+  ],
+  [
     /\bwhen there are none the run ends there\b/i,
     "Transcribe goes on to the Episode writer with nothing to transcribe (#359)",
   ],
