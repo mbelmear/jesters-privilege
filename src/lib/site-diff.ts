@@ -1,11 +1,12 @@
 import { getElementsByTagName, getOuterHTML } from "domutils";
 import { parseDocument } from "htmlparser2";
 
-// Compares two builds of the site (`out/`) as a visitor gets them, for a
-// refactor that should leave it as main builds it (scripts/site-compare.ts).
-// The files alone can't say: the build ID and chunk hashes can change with
-// every build, and React's streamed <script> data can arrive in another
-// order, moving a tag within <head> (#247).
+// Compares two builds of the site (`out/`), for a refactor that should leave
+// it as main builds it (scripts/site-compare.ts). The files alone can't say:
+// the build ID changes with every build, and React can stream its <script>
+// data in another order, moving a tag within <head> (#247). Anything else
+// that differs is reported, since code and page data can change what a
+// visitor sees as much as a page's HTML does.
 
 /** A built site: each file's path within `out/`, and its bytes as latin1. */
 export type Site = ReadonlyMap<string, string>;
@@ -13,11 +14,10 @@ export type Site = ReadonlyMap<string, string>;
 export type SiteDiff = {
   // How many files are the same byte for byte, build ID aside.
   identical: number;
-  // Pages that differ only in scripts or the order of their head's tags.
-  sameToVisitors: string[];
-  // Next's code and page data, whose names and contents hold hashes.
-  nextFiles: string[];
-  // Everything else that changed, with which part of a page did, or which
+  // Pages, and the data Next fetches for them, holding the same things in
+  // another order.
+  reordered: string[];
+  // Every other file that differs, with which part of a page does, or which
   // side alone has it.
   different: string[];
 };
@@ -25,24 +25,20 @@ export type SiteDiff = {
 export function compareSites(before: Site, after: Site): SiteDiff {
   const a = withoutBuildId(before, "before");
   const b = withoutBuildId(after, "after");
-  const diff: SiteDiff = {
-    identical: 0,
-    sameToVisitors: [],
-    nextFiles: [],
-    different: [],
-  };
+  const diff: SiteDiff = { identical: 0, reordered: [], different: [] };
   for (const path of [...new Set([...a.keys(), ...b.keys()])].sort()) {
     const was = a.get(path);
     const is = b.get(path);
-    const others = isNextFile(path, a, b) ? diff.nextFiles : diff.different;
-    if (was === undefined) others.push(`${path} (only after)`);
-    else if (is === undefined) others.push(`${path} (only before)`);
+    if (was === undefined) diff.different.push(`${path} (only after)`);
+    else if (is === undefined) diff.different.push(`${path} (only before)`);
     else if (was === is) diff.identical++;
     else if (path.endsWith(".html")) {
       const part = changedPart(was, is);
       if (part) diff.different.push(`${path} (${part})`);
-      else diff.sameToVisitors.push(path);
-    } else others.push(path);
+      else diff.reordered.push(path);
+    } else if (isPageData(path, a) && sorted(was) === sorted(is)) {
+      diff.reordered.push(path);
+    } else diff.different.push(path);
   }
   return diff;
 }
@@ -74,38 +70,47 @@ function withoutRelease(path: string, text: string): string {
     : text;
 }
 
-// Code and styles under _next/, and the data Next fetches to move between
-// pages: a page's own .txt, and the pieces of it named __next.*.txt.
-function isNextFile(path: string, before: Site, after: Site): boolean {
-  if (path.startsWith("_next/")) return true;
+// The data Next fetches to move between pages: a page's own .txt, and the
+// pieces of it named __next.*.txt. robots.txt, say, is neither.
+function isPageData(path: string, site: Site): boolean {
   if (/(?:^|\/)__next\.[^/]*\.txt$/.test(path)) return true;
-  const page = path.replace(/\.txt$/, ".html");
-  return page !== path && (before.has(page) || after.has(page));
+  return path.endsWith(".txt") && site.has(path.replace(/\.txt$/, ".html"));
 }
 
+const sorted = (text: string) => text.split("\n").sort().join("\n");
+
+const PARTS = ["body", "head", "scripts"] as const;
+
+// The first part of a page that changed, order aside, if one did.
 function changedPart(before: string, after: string) {
-  const was = visitorsView(before);
-  const is = visitorsView(after);
-  if (was.body !== is.body) return "body";
-  return was.head === is.head ? undefined : "head";
+  const was = partsOf(before);
+  const is = partsOf(after);
+  return PARTS.find((part) => was[part] !== is[part]);
 }
 
-// A page's body without the scripts it runs, and its head's tags in one
-// order, without those scripts or their preloads.
-function visitorsView(html: string): { head: string; body: string } {
-  const document = parseDocument(html.replace(SCRIPT, ""));
-  const [head] = getElementsByTagName("head", document);
-  const [body] = getElementsByTagName("body", document);
-  return {
-    head: (head?.children ?? [])
-      .map((tag) => getOuterHTML(tag))
-      .filter((tag) => !/^<link\b[^>]*\bas="script"/.test(tag))
-      .sort()
-      .join("\n"),
-    body: body ? getOuterHTML(body) : "",
-  };
-}
-
-// Every script but the JSON-LD that search engines read.
+// Every script but the JSON-LD that search engines read, which stays in its
+// place as the page's text does.
 const SCRIPT =
   /<script\b(?![^>]*type="application\/ld\+json")[^>]*>[\s\S]*?<\/script>/g;
+
+// A page's body in order; its head's tags in one order, with what comes
+// before them (the doctype and <html>'s attributes); and its scripts and
+// their preloads, in one order.
+function partsOf(html: string): Record<(typeof PARTS)[number], string> {
+  const rest = html.replace(SCRIPT, "");
+  const document = parseDocument(rest);
+  const [head] = getElementsByTagName("head", document);
+  const [body] = getElementsByTagName("body", document);
+  const tags = (head?.children ?? []).map((tag) => getOuterHTML(tag));
+  const isPreload = (tag: string) => /^<link\b[^>]*\bas="script"/.test(tag);
+  return {
+    body: body ? getOuterHTML(body) : "",
+    head: [
+      rest.split("<head", 1)[0],
+      ...tags.filter((tag) => !isPreload(tag)).sort(),
+    ].join("\n"),
+    scripts: [...(html.match(SCRIPT) ?? []), ...tags.filter(isPreload)]
+      .sort()
+      .join("\n"),
+  };
+}

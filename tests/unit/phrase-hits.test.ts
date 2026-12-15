@@ -30,6 +30,12 @@ describe("phraseHits", () => {
     ]);
   });
 
+  it("finds one that ends its paragraph", () => {
+    expect(phraseHits("/* his red nose */\n", /red nose$/)).toEqual([
+      { line: 1, text: "red nose" },
+    ]);
+  });
+
   it("finds every one", () => {
     expect(
       phraseHits("jester's red nose, jester's red\nnose", phrase)
@@ -49,6 +55,9 @@ describe("phraseHits", () => {
       1
     );
     expect(phraseHits("awaits two\n\nframes, measures once", gap)).toEqual([]);
+    expect(
+      phraseHits("/*\n * awaits two\n */\nframes, measures once", gap)
+    ).toEqual([]);
   });
 
   it("keeps an issue number that starts a line", () => {

@@ -1,10 +1,11 @@
 // Compares two builds of the site, to show that a refactor leaves it as main
 // builds it (docs/testing.md, Comparing two builds). Usage:
 //   npm run site:compare -- <before out/> <after out/>
-// Exits 1 if a visitor could see a difference. Next's own code and page data
-// are listed but don't fail it, since their names and contents hold hashes.
-import { globSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+// Exits 0 only if both hold the same things, the build ID, version, commit
+// and the order of scripts and head tags aside; 1 if anything else differs;
+// 2 if it can't compare them.
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import { compareSites, type Site } from "../src/lib/site-diff";
 
 const [beforeDir, afterDir] = process.argv.slice(2);
@@ -16,9 +17,10 @@ if (!beforeDir || !afterDir) {
 // latin1 keeps every byte, so an image compares as exactly as a page does.
 const read = (dir: string): Site =>
   new Map(
-    globSync("**/*", { cwd: dir })
-      .filter((path) => statSync(join(dir, path)).isFile())
-      .map((path) => [path, readFileSync(join(dir, path), "latin1")])
+    readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => join(entry.parentPath, entry.name))
+      .map((path) => [relative(dir, path), readFileSync(path, "latin1")])
   );
 
 function list(heading: string, paths: string[]) {
@@ -29,12 +31,11 @@ function list(heading: string, paths: string[]) {
 
 try {
   const diff = compareSites(read(beforeDir), read(afterDir));
-  console.log(`Identical, build ID aside: ${diff.identical}`);
-  list("Same to a visitor (scripts or head order differ)", diff.sameToVisitors);
-  list("Next's code and page data that changed", diff.nextFiles);
+  console.log(`Identical: ${diff.identical}`);
+  list("Same, in another order", diff.reordered);
   list("DIFFERENT", diff.different);
   if (diff.different.length > 0) process.exitCode = 1;
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
-  process.exit(1);
+  process.exitCode = 2;
 }

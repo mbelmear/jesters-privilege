@@ -60,6 +60,10 @@ const RETIRED: [RegExp, string][] = [
     /\bmachine[- ](?:generated |made )?transcripts?\b/i,
     "write Transcript (GLOSSARY.md; ADR 0006)",
   ],
+  [
+    /\bcompare what a visitor gets, not the files\b/i,
+    "`npm run site:compare` compares two builds (retro of #358)",
+  ],
 ];
 
 const LEFT_AS_WRITTEN = [
@@ -106,6 +110,7 @@ describe("retired claims", () => {
     "Content that arrives later, such as a machine Transcript, doesn't count",
     "// Machine Transcripts often run on without punctuation, so a paragraph ends",
     "Spreaker's machine-generated Transcript of",
+    "build each side and compare what a visitor gets, not the files",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });
