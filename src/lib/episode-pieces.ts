@@ -1,0 +1,142 @@
+import { errorMessage } from "./download";
+import type { Episode } from "./feed";
+import { oneLine } from "./one-line";
+
+// The pieces of an Episode's page that AI writes, as the Episode writer
+// (src/lib/episode-writer.ts) saves them: one JSON file per Episode on the
+// `transcripts` branch, beside its Transcript. Builds read them into the feed
+// snapshot (src/lib/episode-feed.ts). The file is laid out to be edited by
+// hand: the writer never rewrites one. Once it's deleted, the next run writes
+// it again if it takes the Episode: in its first week, or on a run started by
+// hand.
+
+// A piece that failed its guard is kept as failed, with why, and the page
+// uses that piece's fallback.
+export type Piece =
+  { status: "written"; text: string } | { status: "failed"; reason: string };
+
+export type EpisodePieces = { recap: Piece };
+
+// The file an Episode's pieces are saved as, named as its Transcript's is
+// (`transcriptFileName`).
+export function piecesFileName(guid: string): string {
+  return `${encodeURIComponent(guid)}.json`;
+}
+
+export function serializePieces(pieces: EpisodePieces): string {
+  return `${JSON.stringify(pieces, null, 2)}\n`;
+}
+
+// Each Episode's saved pieces, by feed GUID; an Episode with none is left out.
+export type SavedPieces = ReadonlyMap<string, EpisodePieces>;
+
+// Reads every Episode's saved pieces. One that's missing, failed or unreadable
+// never fails the build, since each piece has a fallback; the log names the
+// Episode and why. Those with nothing saved share one line, since that's every
+// Episode while the writer is off.
+export async function loadPieces(
+  episodes: readonly Pick<Episode, "guid" | "title">[],
+  io: {
+    // A file on the `transcripts` branch, or null when there is none.
+    saved: (fileName: string) => Promise<string | null>;
+    warn: (message: string) => void;
+  }
+): Promise<SavedPieces> {
+  const found = new Map<string, EpisodePieces>();
+  const missing: string[] = [];
+  const files = await Promise.all(
+    episodes.map(async ({ guid, title }) => {
+      const fileName = piecesFileName(guid);
+      try {
+        const text = await io.saved(fileName);
+        const pieces = text === null ? null : parsePieces(fileName, text);
+        return { guid, title, pieces };
+      } catch (error: unknown) {
+        io.warn(
+          `Episode "${title}" left without its AI-written pieces: ${errorMessage(error)}`
+        );
+        return undefined;
+      }
+    })
+  );
+  for (const file of files) {
+    if (file === undefined) continue;
+    const { guid, title, pieces } = file;
+    if (pieces === null) {
+      missing.push(`"${title}"`);
+      continue;
+    }
+    found.set(guid, pieces);
+    if (pieces.recap.status === "failed") {
+      io.warn(
+        `Episode "${title}" left without its Recap, which failed its guard: ${pieces.recap.reason}`
+      );
+    }
+  }
+  if (missing.length > 0) {
+    io.warn(
+      `No AI-written pieces saved yet, so these open with their Feed notes: ${missing.join(", ")}`
+    );
+  }
+  return found;
+}
+
+function parsePieces(fileName: string, text: string): EpisodePieces {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new Error(`${fileName} isn't JSON`);
+  }
+  return toPieces(fileName, value);
+}
+
+// The snapshot's copy of them (`Object.fromEntries`).
+export function parseSavedPieces(value: unknown): SavedPieces {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error("Pieces snapshot must map Episode GUIDs to their pieces");
+  }
+  const entries: [string, unknown][] = Object.entries(value);
+  return new Map(
+    entries.map(([guid, pieces]) => [
+      guid,
+      toPieces(`Pieces snapshot of ${guid}`, pieces),
+    ])
+  );
+}
+
+function toPieces(named: string, value: unknown): EpisodePieces {
+  const recap =
+    typeof value === "object" && value !== null && "recap" in value
+      ? toPiece(value.recap)
+      : null;
+  if (recap === null) {
+    throw new Error(
+      `${named} must hold a Recap: {"recap": {"status": "written", "text": "..."}}, or "failed" with a "reason"`
+    );
+  }
+  return { recap };
+}
+
+// The text goes on one line, since a hand edit may wrap it.
+function toPiece(value: unknown): Piece | null {
+  if (typeof value !== "object" || value === null || !("status" in value)) {
+    return null;
+  }
+  if (
+    value.status === "written" &&
+    "text" in value &&
+    typeof value.text === "string" &&
+    value.text.trim() !== ""
+  ) {
+    return { status: "written", text: oneLine(value.text) };
+  }
+  if (
+    value.status === "failed" &&
+    "reason" in value &&
+    typeof value.reason === "string"
+  ) {
+    return { status: "failed", reason: value.reason };
+  }
+  return null;
+}

@@ -7,6 +7,10 @@ export const episodePage = {
   bonus: "Bonus",
   trailer: "Trailer",
   units: { hours: "hr", minutes: "min" },
+  recapNote: {
+    text: "AI wrote this from the Episode. The folly in it is all ours.",
+    draft: true,
+  },
   showNotes: "Show notes",
   transcript: {
     title: "Transcript",

@@ -92,6 +92,7 @@ function content(overrides: Partial<Content> = {}): Content {
       howToListen: section,
     },
     microcopy: { comingSoon: { text: "Episode 1 is on its way." } },
+    voiceGuide: { rules: ["Be clear first."], examples: ["A fool speaks."] },
     ...overrides,
   };
 }

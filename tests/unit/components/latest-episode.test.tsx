@@ -11,7 +11,10 @@ const details = {
   durationSeconds: 2577,
   audioUrl: "https://dts.podtrac.com/redirect.mp3/example.mp3",
   feedNotesHtml: "<p>Aquinas on wit.</p>",
-  excerpt: "Aquinas thought a good joke could be a virtue.",
+  opening: {
+    text: "Aquinas thought a good joke could be a virtue.",
+    byAi: false,
+  },
   artworkUrl: "https://example.com/art.jpg",
   transcriptUrl: null,
 };
@@ -38,7 +41,7 @@ const renderLatest = (
   );
 
 describe("LatestEpisode", () => {
-  it("features the newest Episode: number, title, date, length, excerpt", () => {
+  it("features the newest Episode: number, title, date, length, opening", () => {
     renderLatest(full);
     const section = screen.getByRole("region", { name: "Latest Episode" });
     expect(section).toHaveTextContent(

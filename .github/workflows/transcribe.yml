@@ -10,8 +10,12 @@ name: Transcribe
 # retries what a failed run missed (ADR 0004). A run that pushes a
 # Transcript then starts Deploy itself, so the site shows it within minutes
 # rather than at the next feed check, which GitHub may run hours late or drop
-# (#298). A pull request that changes the transcriber runs it for real
-# against the live feed and uploads what it made, pushing nothing.
+# (#298). Then the Episode writer (ADR 0006) asks Claude for the AI-written
+# pieces of each new Episode with a Transcript, saves them beside it as
+# `<episode-guid>.json`, and the same push publishes them; it is off until the
+# secret ANTHROPIC_API_KEY is set. A pull request that changes either runs the
+# transcriber for real against the live feed and uploads what it made, pushing
+# nothing and never calling Claude.
 # See docs/deploy.md.
 
 on:
@@ -34,6 +38,11 @@ on:
       - .github/workflows/transcribe.yml
       - scripts/transcribe.ts
       - src/lib/transcribe.ts
+      - scripts/episode-writer.ts
+      - src/lib/episode-writer.ts
+      - src/lib/recap-guard.ts
+      - src/lib/episode-pieces.ts
+      - src/lib/claude.ts
 
 permissions:
   contents: read
@@ -51,7 +60,7 @@ jobs:
     permissions:
       # Pushes to the transcripts branch, which main's ruleset doesn't cover.
       contents: write
-      # Starts Deploy once a Transcript is pushed.
+      # Starts Deploy once something is pushed.
       actions: write
     # One run writes to the branch at a time; a pull request's run only reads.
     concurrency:
@@ -59,9 +68,9 @@ jobs:
       cancel-in-progress: false
     env:
       FEED: live
-      # Only a run from the Run workflow button transcribes an Episode older
-      # than a week (#240); a scheduled or pull request run refuses one, and
-      # so does one Deploy's feed check started.
+      # Only a run from the Run workflow button transcribes or writes for an
+      # Episode older than a week (#240); a scheduled or pull request run
+      # leaves one alone, and so does one Deploy's feed check started.
       TRANSCRIBE_ANY_AGE: ${{ github.event_name == 'workflow_dispatch' && !inputs.from-feed-check }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -71,6 +80,7 @@ jobs:
       # git reads the token through gh, only in a step that sets GH_TOKEN, so
       # `npm ci` and the Whisper build can't. This one, and the push below, do.
       - name: Check out the transcripts branch
+        id: branch
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -90,7 +100,9 @@ jobs:
           after its feed GUID (encoded). The Transcribe workflow writes them
           (.github/workflows/transcribe.yml on main, ADR 0003) and builds read
           them. An Episode with a file here is never transcribed again, so a
-          hand fix to its file sticks.
+          hand fix to its file sticks. The .json beside it holds the Episode's
+          AI-written pieces (ADR 0006), and a hand fix to it sticks too; delete
+          it and the next run started by hand writes it again.
           MD
           fi
       - id: plan
@@ -124,12 +136,20 @@ jobs:
         run: |
           export WHISPER_CLI=~/whisper/whisper-cli WHISPER_MODEL=~/whisper/model.bin
           npm run transcribe
+      # Runs even when Transcribe had nothing to do or failed an Episode: one
+      # transcribed by an earlier run may still need its pieces.
+      - name: Write the AI-written pieces
+        if: "!cancelled() && steps.branch.outcome == 'success'"
+        env:
+          ANTHROPIC_API_KEY: ${{ github.event_name != 'pull_request' && secrets.ANTHROPIC_API_KEY || '' }}
+          PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
+        run: npm run episode-writer
       # Pushes whatever was saved, even when another Episode failed.
       - name: Push to the transcripts branch
         id: push
         if: >-
           !cancelled() && github.event_name != 'pull_request' &&
-          steps.plan.outputs.needed == 'true'
+          steps.branch.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -141,16 +161,16 @@ jobs:
           fi
           git -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -m "Transcripts from the Transcribe workflow, run $GITHUB_RUN_ID"
+            commit -m "From the Transcribe workflow, run $GITHUB_RUN_ID"
           git push origin transcripts
           echo "pushed=true" >> "$GITHUB_OUTPUT"
-      # Publishes the new Transcript now rather than at the next feed check,
+      # Publishes what was pushed now rather than at the next feed check,
       # which GitHub may run hours late or drop (docs/deploy.md, Transcripts).
       # The push above starts no workflow, since GITHUB_TOKEN's events don't,
       # but a workflow_dispatch does. Not a fallback (CODING_STANDARDS.md,
       # "Failures are loud"): it runs once, only after a run that pushed and
       # failed nothing, and never retries; a failed run's Transcripts wait for
-      # the feed check (#298).
+      # the feed check (#298), and its pieces for the next deploy (#367).
       - name: Start Deploy
         if: >-
           github.event_name != 'pull_request' &&

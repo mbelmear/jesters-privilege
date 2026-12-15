@@ -1,11 +1,12 @@
 // The Episode feed: what the build knows of the show's Episodes, each
-// Episode's Transcript, and its Listen links. It asks a source (the live feed
-// or a fixture, each an adapter) once per build, before `next build`, and
-// saves the answer as one snapshot (`lookUp`, written by `npm run snapshot`).
-// Pages and the build manifest then read only that snapshot: Next renders
-// them in several worker processes, and a network read made in each could
-// succeed in one and fail in another, leaving a page that disagrees with the
-// manifest the feed check compares against (CODING_STANDARDS.md).
+// Episode's Transcript and AI-written pieces, and its Listen links. It asks a
+// source (the live feed or a fixture, each an adapter) once per build, before
+// `next build`, and saves the answer as one snapshot (`lookUp`, written by
+// `npm run snapshot`). Pages and the build manifest then read only that
+// snapshot: Next renders them in several worker processes, and a network read
+// made in each could succeed in one and fail in another, leaving a page that
+// disagrees with the manifest the feed check compares against
+// (CODING_STANDARDS.md).
 import { buildRecord, type BuildRecord } from "./build-manifest";
 import type { Site } from "./content";
 import { errorMessage, type Fetch } from "./download";
@@ -21,6 +22,11 @@ import {
   type EpisodeListenLink,
   type Lookups,
 } from "./episode-listen-links";
+import {
+  loadPieces,
+  parseSavedPieces,
+  type SavedPieces,
+} from "./episode-pieces";
 import { parseFeed, type Episode } from "./feed";
 import { lookUpSpotify, type SpotifyKey } from "./spotify-lookup";
 import {
@@ -44,10 +50,10 @@ export type FeedSourceAdapter = {
   feedText(): Promise<string>;
   // Downloads the Transcript the feed links to.
   hostTranscript: Fetch;
-  // The site's own Transcript saved under this file name on the
-  // `transcripts` branch (ADR 0003), or null when none is saved. Throws when
-  // the branch can't be read.
-  savedTranscript(fileName: string): Promise<string | null>;
+  // The file of this name on the `transcripts` branch, which holds the site's
+  // own Transcripts (ADR 0003) and the AI-written pieces (ADR 0006), or null
+  // when there is none. Throws when the branch can't be read.
+  savedFile(fileName: string): Promise<string | null>;
   // Answers Apple's lookup of the show's Episodes.
   appleLookup: Fetch;
   // Asks Spotify for the show's Episodes; only the live feed can.
@@ -64,6 +70,7 @@ export type SpotifyAccess = {
 export type FeedSnapshot = {
   feed: string;
   transcripts: TranscriptTexts;
+  pieces: SavedPieces;
   lookups: Lookups;
 };
 
@@ -75,7 +82,8 @@ export type SnapshotStore = {
 export type EpisodeFeed = {
   readonly address: string;
   readonly draft?: true;
-  // Every Episode, newest first, from the snapshot.
+  // Every Episode, newest first, from the snapshot, each opening with its
+  // Recap where it has one.
   episodes(): Promise<Episode[]>;
   // An Episode's Transcript, or null when it has none (the snapshot's log
   // said why).
@@ -88,9 +96,9 @@ export type EpisodeFeed = {
   // The build record of the snapshot, which the build manifest publishes.
   record(): Promise<BuildRecord>;
   // Asks the source afresh for everything a build reads. Throws when the
-  // feed can't be read or breaks a rule; a Transcript or lookup that fails
-  // never does, and `warn` names each Episode left without its Transcript
-  // and each app whose lookup failed.
+  // feed can't be read or breaks a rule; a Transcript, saved piece or lookup
+  // that fails never does, and `warn` names each Episode left without its
+  // Transcript or its Recap and each app whose lookup failed.
   lookUp(options?: { warn?: (message: string) => void }): Promise<FeedSnapshot>;
   // The feed's Episodes read afresh, for a run with no snapshot that needs
   // nothing else (Transcribe).
@@ -112,7 +120,14 @@ export function createEpisodeFeed(
   const read = () => (snapshot ??= store.read());
   let episodes: Promise<Episode[]> | undefined;
   const readEpisodes = () =>
-    (episodes ??= read().then(({ feed }) => parseFeed(feed)));
+    (episodes ??= read().then(({ feed, pieces }) =>
+      parseFeed(feed).map((episode) => {
+        const recap = pieces.get(episode.guid)?.recap;
+        return recap?.status === "written"
+          ? { ...episode, opening: { text: recap.text, byAi: true } }
+          : episode;
+      })
+    ));
 
   async function lookUpApps(found: readonly Episode[]): Promise<Lookups> {
     const lookups: { [A in EpisodeListenApp]?: AppLookup } = {};
@@ -147,12 +162,14 @@ export function createEpisodeFeed(
     async lookUp({ warn: lookUpWarn = warn } = {}) {
       const feed = await source.feedText();
       const found = parseFeed(feed);
-      const [transcripts, lookups] = await Promise.all([
+      const saved = (fileName: string) => source.savedFile(fileName);
+      const [transcripts, pieces, lookups] = await Promise.all([
         loadTranscriptTexts(found, {
           fetch: source.hostTranscript,
-          saved: (fileName) => source.savedTranscript(fileName),
+          saved,
           warn: lookUpWarn,
         }),
+        loadPieces(found, { saved, warn: lookUpWarn }),
         lookUpApps(found),
       ]);
       for (const app of EPISODE_LISTEN_APPS) {
@@ -163,7 +180,7 @@ export function createEpisodeFeed(
           );
         }
       }
-      return { feed, transcripts, lookups };
+      return { feed, transcripts, pieces, lookups };
     },
     freshEpisodes: async () => parseFeed(await source.feedText()),
   };
@@ -202,6 +219,7 @@ export function fileSnapshotStore(
         JSON.stringify({
           feed: snapshot.feed,
           transcripts: serializeTranscriptTexts(snapshot.transcripts),
+          pieces: Object.fromEntries(snapshot.pieces),
           lookups: serializeLookups(snapshot.lookups),
         })
       ),
@@ -215,15 +233,17 @@ function parseSnapshot(named: string, value: unknown): FeedSnapshot {
     !("feed" in value) ||
     typeof value.feed !== "string" ||
     !("transcripts" in value) ||
+    !("pieces" in value) ||
     !("lookups" in value)
   ) {
     throw new Error(
-      `${named} must hold the feed's text, its Transcripts and the apps' lookups`
+      `${named} must hold the feed's text, its Transcripts, its AI-written pieces and the apps' lookups`
     );
   }
   return {
     feed: value.feed,
     transcripts: parseTranscriptTexts(value.transcripts),
+    pieces: parseSavedPieces(value.pieces),
     lookups: parseLookups(value.lookups),
   };
 }

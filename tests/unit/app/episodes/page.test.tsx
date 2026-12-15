@@ -91,15 +91,13 @@ describe("Episodes", () => {
     ]);
   });
 
-  it("shows each row's date, length, and excerpt", async () => {
+  it("shows each row's date, length, and Recap, or its Feed notes' excerpt without one", async () => {
     await renderEpisodes();
-    const [, three] = within(year("2026")).getAllByRole("listitem");
+    const [bonus, three] = within(year("2026")).getAllByRole("listitem");
     expect(three).toHaveTextContent("Dec 3, 2026");
     expect(three).toHaveTextContent(/\d+ min/);
-    const [episode3] = (await getEpisodes()).filter(
-      (episode) => episode.type === "full" && episode.number === 3
-    );
-    expect(three).toHaveTextContent(episode3.excerpt);
+    expect(three).toHaveTextContent("Elijah asks whether Baal is asleep");
+    expect(bonus).toHaveTextContent("A short bonus for the season.");
   });
 
   it("links each row to its Episode page", async () => {

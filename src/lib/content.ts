@@ -284,6 +284,8 @@ export type Home = {
 export type EpisodePage = EpisodeLabels & {
   // How an Episode's length reads: "43 min", "1 hr 5 min".
   readonly units: TimeUnits;
+  // Beside the Recap: that AI wrote it, from the Episode.
+  readonly recapNote: Copy;
   // Heads the Show notes: until #361 writes them, the Feed notes.
   readonly showNotes: string;
   // The Transcript section: its heading, the button that opens the collapsed
@@ -327,6 +329,14 @@ export type EpisodesPage = {
   // Beside an Episode heard to the end on this device.
   readonly finished: string;
 };
+
+// How AI-written Episode text should sound, for the Episode writer's prompts
+// (src/lib/episode-writer.ts). No page shows it.
+export type VoiceGuide = {
+  readonly rules: readonly string[];
+  // Passages of the site's final Copy that sound right.
+  readonly examples: readonly string[];
+} & Draftable;
 
 // Speak Freely: the form's labels, the message for each rule a field can
 // break, and what the listener reads once it's sent or if sending fails.
@@ -380,6 +390,7 @@ export type Content = {
   readonly about: About;
   readonly speakFreely: SpeakFreelyPage;
   readonly microcopy: { readonly [key: string]: Copy };
+  readonly voiceGuide: VoiceGuide;
 };
 
 // Where each piece of draft content sits, as a path such as

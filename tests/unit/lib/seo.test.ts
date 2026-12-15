@@ -31,7 +31,10 @@ const celebrityPastors: Episode = {
   title: "Celebrity Pastors",
   publishedAt: new Date("2026-11-09T11:00:00Z"),
   audioUrl: "https://dts.podtrac.com/redirect.mp3/example.com/1.mp3",
-  excerpt: "Why the church keeps crowning its preachers.",
+  opening: {
+    text: "Why the church keeps crowning its preachers.",
+    byAi: false,
+  },
 };
 
 const christmasConfessions: Episode = {
@@ -42,7 +45,7 @@ const christmasConfessions: Episode = {
   title: "Listener Confessions: Christmas Edition",
   publishedAt: new Date("2026-12-24T11:00:00Z"),
   audioUrl: "https://dts.podtrac.com/redirect.mp3/example.com/bonus.mp3",
-  excerpt: "Your follies, read aloud.",
+  opening: { text: "Your follies, read aloud.", byAi: false },
 };
 
 describe("pageMetadata", () => {

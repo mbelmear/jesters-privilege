@@ -1,0 +1,70 @@
+// The Transcribe workflow's Episode writer step (#359, ADR 0006): asks Claude
+// for the AI-written pieces of each Episode with a Transcript and no saved
+// file, and writes them into the checkout of the `transcripts` branch, which
+// the workflow commits and pushes. The logic is src/lib/episode-writer.ts;
+// this wires in the feed, the files, and Claude.
+//
+// Usage (run by .github/workflows/transcribe.yml, with FEED=live):
+//   npm run episode-writer
+// TRANSCRIPTS_DIR is the branch's checkout. ANTHROPIC_API_KEY turns the writer
+// on: with it, every Episode written costs money. A pull request's run
+// (PULL_REQUEST=true) never asks Claude.
+import { existsSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { content } from "@/content";
+import { feed } from "@/content/feed";
+import { claudeModel } from "@/lib/claude";
+import { fetchWithTimeout } from "@/lib/download";
+import { runEpisodeWriter } from "@/lib/episode-writer";
+import { CHURCH } from "@/lib/hard-names";
+import { loadTranscriptText } from "@/lib/transcript";
+
+const dir = process.env.TRANSCRIPTS_DIR;
+if (!dir) throw new Error("TRANSCRIPTS_DIR isn't set");
+const inBranch = (fileName: string) => join(dir, fileName);
+const key = process.env.ANTHROPIC_API_KEY;
+const pullRequest = process.env.PULL_REQUEST === "true";
+
+async function main(): Promise<number> {
+  return runEpisodeWriter(
+    await feed.freshEpisodes(),
+    {
+      isSaved: async (fileName) => existsSync(inBranch(fileName)),
+      transcript: (episode) =>
+        loadTranscriptText(episode, {
+          fetch: fetchWithTimeout,
+          saved: async (fileName) =>
+            existsSync(inBranch(fileName))
+              ? readFile(inBranch(fileName), "utf8")
+              : null,
+          warn: (message) => console.log(`::warning::${message}`),
+        }),
+      // runEpisodeWriter never asks on a pull request either; with no model to
+      // ask, a bug there can't spend money.
+      model: key && !pullRequest ? claudeModel(key) : null,
+      save: (fileName, text) => writeFile(inBranch(fileName), text),
+      log: (line) => console.log(line),
+    },
+    {
+      voiceGuide: content.voiceGuide,
+      jesters: content.jesters.map(({ name }) => name),
+      neverNamed: [CHURCH],
+    },
+    {
+      now: new Date(),
+      anyAge: process.env.TRANSCRIBE_ANY_AGE === "true",
+      pullRequest,
+    }
+  );
+}
+
+main().then(
+  (code) => {
+    process.exitCode = code;
+  },
+  (error: unknown) => {
+    console.error(error);
+    process.exitCode = 1;
+  }
+);

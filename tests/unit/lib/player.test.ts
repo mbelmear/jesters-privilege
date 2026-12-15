@@ -21,7 +21,7 @@ function episode(overrides: Partial<Episode> = {}): Episode {
     durationSeconds: 3000,
     audioUrl: "https://example.com/ep-1.mp3",
     feedNotesHtml: "<p>Notes</p>",
-    excerpt: "Notes",
+    opening: { text: "Notes", byAi: false },
     artworkUrl: "https://example.com/ep-1.jpg",
     transcriptUrl: null,
     ...overrides,

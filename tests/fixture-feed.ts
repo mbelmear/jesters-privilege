@@ -43,7 +43,7 @@ export function fixtureSourceForTests(): FeedSourceAdapter {
     {
       path: join(srcDir, "content/feed-fixture.xml"),
       transcripts: join(srcDir, "content/transcripts"),
-      savedTranscripts: join(srcDir, "content/saved-transcripts"),
+      savedFiles: join(srcDir, "content/saved-transcripts"),
       appleLookup: join(srcDir, "content/apple-lookup-fixture.json"),
       standsInFor: LIVE_FEED_URL,
     },

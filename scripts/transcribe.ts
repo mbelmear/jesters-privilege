@@ -21,6 +21,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { feed } from "@/content/feed";
 import { jesters } from "@/content/jesters";
+import { HARD_NAMES } from "@/lib/hard-names";
 import {
   planStep,
   planTranscripts,
@@ -29,9 +30,6 @@ import {
   type TranscribableEpisode,
   type TranscribeRun,
 } from "@/lib/transcribe";
-
-// Names Whisper would otherwise misspell (docs/spec.md, Transcripts).
-const HARD_NAMES = ["Stańczyk", "Triboulet", "Redeemer", "Bozeman"];
 
 const run = promisify(execFile);
 

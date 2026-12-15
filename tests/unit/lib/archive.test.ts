@@ -9,7 +9,7 @@ function episode(title: string, publishedAt: string, number?: number): Episode {
     durationSeconds: 2400,
     audioUrl: `https://example.com/${title}.mp3`,
     feedNotesHtml: "<p>Notes</p>",
-    excerpt: "Notes",
+    opening: { text: "Notes", byAi: false },
     artworkUrl: "https://example.com/art.jpg",
     transcriptUrl: null,
   };

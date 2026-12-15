@@ -70,21 +70,24 @@ function answer(body: string, status = 200): ReturnType<Fetch> {
 }
 
 // A source held in memory: the feed above, the host's Transcript of Episode
-// 1, the site's own of Episode 2, and Apple listing Episode 2.
-function memorySource(
-  overrides: Partial<FeedSourceAdapter> = {}
-): FeedSourceAdapter {
+// 1, what the transcripts branch holds (the site's own Transcript of Episode
+// 2, and `saved`), and Apple listing Episode 2.
+function memorySource({
+  saved = {},
+  ...overrides
+}: Partial<FeedSourceAdapter> & {
+  saved?: Record<string, string>;
+} = {}): FeedSourceAdapter {
+  const branch: Record<string, string> = {
+    [`${encodeURIComponent(SAVED)}.vtt`]: vtt("Saved by the site"),
+    ...saved,
+  };
   return {
     address: "https://www.spreaker.com/show/1/episodes/feed",
     feedText: () => Promise.resolve(FEED),
     hostTranscript: (url) =>
       url === HOST_VTT ? answer(vtt("From the host")) : answer("", 404),
-    savedTranscript: (fileName) =>
-      Promise.resolve(
-        fileName === `${encodeURIComponent(SAVED)}.vtt`
-          ? vtt("Saved by the site")
-          : null
-      ),
+    savedFile: (fileName) => Promise.resolve(branch[fileName] ?? null),
     appleLookup: () => answer(APPLE_ANSWER),
     ...overrides,
   };
@@ -136,6 +139,118 @@ describe("createEpisodeFeed", () => {
     expect((await feed.transcript(captioned))?.[0]?.text).toBe("From the host");
     expect((await feed.transcript(saved))?.[0]?.text).toBe("Saved by the site");
     expect(await feed.transcript(untranscribed)).toBeNull();
+  });
+
+  describe("each Episode's opening", () => {
+    const pieces = (guid: string, text: string) => ({
+      [`${encodeURIComponent(guid)}.json`]: text,
+    });
+    const written = (text: string) =>
+      JSON.stringify({ recap: { status: "written", text } });
+    const failed = JSON.stringify({
+      recap: { status: "failed", reason: "it has 1 sentence, not 2 or 3" },
+    });
+    const openings = async (saved: Record<string, string>) => {
+      const feed = await snapshotted(memorySource({ saved }));
+      return (await feed.episodes()).map(({ opening }) => opening);
+    };
+    const logOf = async (saved: Record<string, string>) => {
+      const warn = jest.fn<void, [string]>();
+      const source = memorySource({ saved });
+      const feed = createEpisodeFeed(source, memoryFiles().store, {
+        listen: SHOW,
+        warn: quiet,
+      });
+      const snapshot = await feed.lookUp({ warn });
+      const log = warn.mock.calls.map(([message]) => message);
+      return { snapshot, log: log.filter((m) => /Recap|AI-written/.test(m)) };
+    };
+    const all = {
+      ...pieces(CAPTIONED, written("One. Two.")),
+      ...pieces(SAVED, written("Three. Four.")),
+      ...pieces(UNTRANSCRIBED, written("Five. Six.")),
+    };
+
+    it("is its Recap, or the Feed notes' excerpt with none saved or a failed one", async () => {
+      expect(
+        await openings({
+          ...pieces(CAPTIONED, written("One. Two.")),
+          ...pieces(SAVED, failed),
+        })
+      ).toEqual([
+        { text: "About Episode 3.", byAi: false },
+        { text: "About Episode 2.", byAi: false },
+        { text: "One. Two.", byAi: true },
+      ]);
+    });
+
+    it("puts a hand-edited Recap on one line", async () => {
+      const [, , captioned] = await openings(
+        pieces(CAPTIONED, written(" One.\n Two. "))
+      );
+      expect(captioned).toEqual({ text: "One. Two.", byAi: true });
+    });
+
+    it("comes from the snapshot, which carries each Episode's saved pieces, failed ones included", async () => {
+      const { snapshot } = await logOf({
+        ...pieces(CAPTIONED, written("One. Two.")),
+        ...pieces(SAVED, failed),
+      });
+      expect([...snapshot.pieces]).toEqual([
+        [
+          SAVED,
+          {
+            recap: {
+              status: "failed",
+              reason: "it has 1 sentence, not 2 or 3",
+            },
+          },
+        ],
+        [CAPTIONED, { recap: { status: "written", text: "One. Two." } }],
+      ]);
+    });
+
+    it("is logged only where a Recap is missing: those with none saved in one line", async () => {
+      expect((await logOf(all)).log).toEqual([]);
+      expect((await logOf({})).log).toEqual([
+        'No AI-written pieces saved yet, so these open with their Feed notes: "Episode 3", "Episode 2", "Episode 1"',
+      ]);
+      expect((await logOf({ ...all, ...pieces(SAVED, failed) })).log).toEqual([
+        'Episode "Episode 2" left without its Recap, which failed its guard: it has 1 sentence, not 2 or 3',
+      ]);
+    });
+
+    it.each([
+      ["isn't JSON", "{"],
+      ["must hold a Recap", "[]"],
+      ["must hold a Recap", "{}"],
+      ["must hold a Recap", JSON.stringify({ recap: { status: "written" } })],
+      ["must hold a Recap", written("  ")],
+      ["must hold a Recap", JSON.stringify({ recap: { status: "failed" } })],
+      ["must hold a Recap", JSON.stringify({ recap: { status: "new" } })],
+    ])(
+      "falls back, naming the Episode and file, when the saved file %s: %s",
+      async (problem, text) => {
+        const saved = { ...all, ...pieces(SAVED, text) };
+        expect((await openings(saved))[1]).toEqual({
+          text: "About Episode 2.",
+          byAi: false,
+        });
+        const { log } = await logOf(saved);
+        expect(log).toHaveLength(1);
+        expect(log[0]).toContain(
+          `Episode "Episode 2" left without its AI-written pieces: ${encodeURIComponent(SAVED)}.json ${problem}`
+        );
+      }
+    );
+
+    it("falls back when the branch can't be read, and never fails the build", async () => {
+      const source = memorySource({
+        savedFile: () => Promise.reject(new Error("503")),
+      });
+      const feed = await snapshotted(source);
+      expect((await feed.episodes())[0].opening.byAi).toBe(false);
+    });
   });
 
   it("reads back each Episode's Listen links from the apps' lookups", async () => {
@@ -331,7 +446,7 @@ describe("fileSnapshotStore", () => {
     const { files, store } = memoryFiles();
     files.set(".feed-snapshot.json", JSON.stringify({ lookups: {} }));
     await expect(store.read()).rejects.toThrow(
-      "The feed snapshot .feed-snapshot.json must hold the feed's text, its Transcripts and the apps' lookups"
+      "The feed snapshot .feed-snapshot.json must hold the feed's text, its Transcripts, its AI-written pieces and the apps' lookups"
     );
   });
 });

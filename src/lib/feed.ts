@@ -2,6 +2,7 @@ import { getAttributeValue, getElementsByTagName, textContent } from "domutils";
 import { parseDocument } from "htmlparser2";
 import type { Element } from "domhandler";
 import sanitizeHtml from "sanitize-html";
+import { oneLine } from "./one-line";
 
 // The values of itunes:episodeType. Only full Episodes are numbered; the others
 // live at /episodes/bonus/<slug> (ADR 0002).
@@ -21,9 +22,19 @@ type EpisodeDetails = {
   durationSeconds: number;
   audioUrl: string;
   feedNotesHtml: string;
-  excerpt: string;
+  opening: Opening;
   artworkUrl: string;
   transcriptUrl: string | null;
+};
+
+// The few lines an Episode opens with: on its page, in the Episode list and
+// in link previews. Its Recap, or, when it has none, an excerpt of its Feed
+// notes. parseFeed knows only the excerpt; the Episode feed puts the Recap in
+// its place (src/lib/episode-feed.ts).
+export type Opening = {
+  text: string;
+  // Whether it's the Recap, which AI wrote.
+  byAi: boolean;
 };
 
 export function parseFeed(text: string): Episode[] {
@@ -60,7 +71,7 @@ function assertUniqueAddresses(episodes: Episode[]): void {
 // browser little.
 export type PlayableEpisode = Episode extends infer E
   ? E extends Episode
-    ? Omit<E, "publishedAt" | "feedNotesHtml" | "excerpt" | "transcriptUrl">
+    ? Omit<E, "publishedAt" | "feedNotesHtml" | "opening" | "transcriptUrl">
     : never
   : never;
 
@@ -137,7 +148,7 @@ function toEpisode(item: Element, showArtworkUrl: string | undefined): Episode {
     ),
     audioUrl: required("audio URL", childAttribute(item, "enclosure", "url")),
     feedNotesHtml,
-    excerpt: excerpt(feedNotesHtml),
+    opening: { text: excerpt(feedNotesHtml), byAi: false },
     artworkUrl: required(
       "artwork",
       childAttribute(item, "itunes:image", "href") ?? showArtworkUrl
@@ -189,13 +200,18 @@ function safeLink(href: string): sanitizeHtml.Attributes {
 
 const LINK_SCHEMES = ["http", "https", "mailto"];
 
-const EXCERPT_LENGTH = 200;
-
-// Plain text for the archive's short preview, cut at a word boundary.
-function excerpt(feedNotesHtml: string): string {
+// The Feed notes' words alone, on one line.
+export function feedNotesText(feedNotesHtml: string): string {
   // Space out the line and block breaks so their words don't run together.
   const spaced = feedNotesHtml.replace(/<(br|\/p|\/li)\b[^>]*>/g, " $&");
-  const text = textContent(parseDocument(spaced)).replace(/\s+/g, " ").trim();
+  return oneLine(textContent(parseDocument(spaced)));
+}
+
+const EXCERPT_LENGTH = 200;
+
+// The first words of the Feed notes, cut at a word boundary.
+function excerpt(feedNotesHtml: string): string {
+  const text = feedNotesText(feedNotesHtml);
   if (text.length <= EXCERPT_LENGTH) return text;
   const cut = text.slice(0, EXCERPT_LENGTH - 1);
   const lastSpace = cut.lastIndexOf(" ");

@@ -67,11 +67,11 @@ describe("parseFeed", () => {
     const episode = parseFeed(fixture).find(
       (e) => e.type === "full" && e.number === 1
     );
-    const { feedNotesHtml, excerpt, ...rest } = episode ?? {};
+    const { feedNotesHtml, opening, ...rest } = episode ?? {};
     expect(feedNotesHtml).toContain(
       "Every court needs a Fool, and every age has its celebrity pastors."
     );
-    expect(excerpt).toMatch(/^Every court needs a Fool/);
+    expect(opening?.text).toMatch(/^Every court needs a Fool/);
     expect(rest).toEqual({
       type: "full",
       number: 1,
@@ -257,7 +257,7 @@ describe("parseFeed", () => {
     );
   });
 
-  it("gives each Episode a plain-text excerpt of its Feed notes", () => {
+  it("opens each Episode with a plain-text excerpt of its Feed notes", () => {
     const [episode] = parseFeed(
       feed(
         item({
@@ -266,7 +266,7 @@ describe("parseFeed", () => {
         })
       )
     );
-    expect(episode.excerpt).toBe(
+    expect(episode.opening.text).toBe(
       "Faith & folly. With three Jesters. Follow us."
     );
   });
@@ -276,9 +276,9 @@ describe("parseFeed", () => {
     const [episode] = parseFeed(
       feed(item({ description: sentence.repeat(10) }))
     );
-    expect(episode.excerpt.length).toBeLessThanOrEqual(200);
-    expect(episode.excerpt).toMatch(/\S…$/);
-    const kept = episode.excerpt.slice(0, -1);
+    expect(episode.opening.text.length).toBeLessThanOrEqual(200);
+    expect(episode.opening.text).toMatch(/\S…$/);
+    const kept = episode.opening.text.slice(0, -1);
     expect(sentence.repeat(10).startsWith(`${kept} `)).toBe(true);
   });
 

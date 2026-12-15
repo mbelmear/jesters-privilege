@@ -31,8 +31,9 @@ type Props = {
 };
 
 /**
- * One Episode's page: its number (or bonus label), title, date, and length,
- * with Play and Share and the Episode's Listen links; then its Show notes and
+ * One Episode's page: its number (or bonus label), title, date, and length;
+ * its Recap, with a note that AI wrote it, or its Feed notes' excerpt without
+ * one; Play and Share and the Episode's Listen links; then its Show notes and
  * Transcript; then the Episodes published just before and after it.
  */
 export function EpisodeDetails({
@@ -76,6 +77,14 @@ export function EpisodeDetails({
             {formatListeningTime(episode.durationSeconds, copy.units)}
           </span>
         </p>
+        <div className="flex flex-col gap-2">
+          <p className="text-xl">{episode.opening.text}</p>
+          {episode.opening.byAi && (
+            <p className="text-sm text-muted-foreground">
+              {copy.recapNote.text}
+            </p>
+          )}
+        </div>
         <div className="mt-2">
           <EpisodeActions
             episode={playable}

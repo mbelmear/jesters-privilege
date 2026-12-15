@@ -57,7 +57,7 @@ describe("episodeLabel", () => {
     durationSeconds: 2577,
     audioUrl: "https://dts.podtrac.com/redirect.mp3/example.mp3",
     feedNotesHtml: "<p>Aquinas on wit.</p>",
-    excerpt: "Aquinas on wit.",
+    opening: { text: "Aquinas on wit.", byAi: false },
     artworkUrl: "https://example.com/art.jpg",
     transcriptUrl: null,
   };

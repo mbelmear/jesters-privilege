@@ -12,6 +12,7 @@ import { paintings } from "./paintings";
 import { shell } from "./shell";
 import { site } from "./site";
 import { speakFreely } from "./speak-freely";
+import { voiceGuide } from "./voice-guide";
 
 // Everything pages show, validated when the build loads it: content that
 // breaks a rule fails the build with a message naming where and why.
@@ -29,6 +30,7 @@ export const content = validateContent({
   about,
   speakFreely,
   microcopy,
+  voiceGuide,
 });
 
 // Where a page's link to a section leads: the section's address in the site's
