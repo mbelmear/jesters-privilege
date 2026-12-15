@@ -84,6 +84,7 @@ function isPageData(path: string, site: Site): boolean {
  * React arranged them. React numbers a row as it finishes, and may give a
  * value a row of its own, named elsewhere by its id, or write it in place. So
  * a lone value's row is read where it's named, and ids themselves don't count.
+ * Nor do order and nesting, or which list or object an id stands for.
  */
 function values(stream: string): string {
   const rows = rowsOf(stream);
@@ -96,11 +97,11 @@ function values(stream: string): string {
     .flatMap(({ data }) =>
       [...data.matchAll(VALUE)].flatMap(([all, name = "", after]) => {
         const value = name ? after : all;
-        if (!value) return [];
+        if (!value) return [name];
         const id = REFERENCE.exec(value)?.[1];
         if (id === undefined) return [name + value];
         const there = lone.get(id);
-        if (there === undefined) return [];
+        if (there === undefined) return name ? [name] : [];
         named.add(id);
         return [name + there];
       })
@@ -135,8 +136,8 @@ function rowsOf(stream: string): { id: string; data: string }[] {
 
 // A row that is one value: a string, number or word.
 const LONE = /^(?:"(?:[^"\\]|\\.)*"|[\w.+-]+)$/;
-// Each value in a row, after the name an object gives it, if any. A name whose
-// value is a list or an object isn't a value itself.
+// Each value in a row, after the name an object gives it, if any. The name of
+// a list or an object comes alone.
 const VALUE =
   /("(?:[^"\\]|\\.)*":)("(?:[^"\\]|\\.)*"|[\w.+-]+)?|"(?:[^"\\]|\\.)*"|[\w.+-]+/g;
 // The row "$2", "$L1f", "$@3" or "$4:props:children" names.
