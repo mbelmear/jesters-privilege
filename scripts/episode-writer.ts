@@ -17,8 +17,8 @@ import { feed } from "@/content/feed";
 import { claudeModel } from "@/lib/claude";
 import { fetchWithTimeout } from "@/lib/download";
 import { runEpisodeWriter } from "@/lib/episode-writer";
-import { CHURCH } from "@/lib/hard-names";
 import { loadTranscriptText } from "@/lib/transcript";
+import { recapRules } from "./recap-rules";
 
 const dir = process.env.TRANSCRIPTS_DIR;
 if (!dir) throw new Error("TRANSCRIPTS_DIR isn't set");
@@ -46,11 +46,7 @@ async function main(): Promise<number> {
       save: (fileName, text) => writeFile(inBranch(fileName), text),
       log: (line) => console.log(line),
     },
-    {
-      voiceGuide: content.voiceGuide,
-      jesters: content.jesters.map(({ name }) => name),
-      neverNamed: [CHURCH],
-    },
+    { voiceGuide: content.voiceGuide, ...recapRules },
     {
       now: new Date(),
       anyAge: process.env.TRANSCRIBE_ANY_AGE === "true",
