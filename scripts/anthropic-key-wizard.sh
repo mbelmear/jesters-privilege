@@ -217,12 +217,14 @@ cd "$top"
 banner "Anthropic key for the Episode writer (#359)"
 
 stage "Saving this key turns the writer on"
-say "The Episode writer has Claude write each new Episode's Recap. It is off"
-say "until this repository has the secret ANTHROPIC_API_KEY. From the moment"
-say "you save it, the next Transcribe run writes for any Episode in its first"
-say "week, and the site publishes that with no one reading it first (ADR 0006)."
+say "The Episode writer has Claude clean each new Episode's Transcript and write"
+say "its Recap. It is off until this repository has the secret"
+say "ANTHROPIC_API_KEY. From the moment you save it, the next Transcribe run"
+say "writes for any Episode in its first week, and the site publishes that with"
+say "no one reading it first (ADR 0006)."
 say "So save it as a step of the launch (#368), after a Jester approves the"
-say "voice guide and the line that says AI wrote the Recap."
+say "voice guide, the line that says AI wrote the Recap, and the note that says"
+say "AI cleaned the Transcript."
 if ! confirm "Are you ready to turn it on?"; then
   warn "Nothing saved. Re-run when it's time."
   exit 1
@@ -279,7 +281,7 @@ say "A scheduled run writes only for Episodes in their first week. To write for"
 say "the older ones too, start a run by hand:"
 open_url "https://github.com/mbelmear/jesters-privilege/actions/workflows/transcribe.yml"
 step "Click 'Run workflow', leave its box unticked, and run it on main."
-step "When it ends, its summary names each Recap it saved, or why not."
+step "When it ends, its summary names each piece it saved, or why not."
 say "That run then starts Deploy, which puts them on the site."
 note "To turn the writer off again: gh secret delete ANTHROPIC_API_KEY"
 pause "Press Enter to finish."
@@ -287,26 +289,30 @@ pause "Press Enter to finish."
 finish
 }
 
-# check_key asks Anthropic about the model the writer uses (MODEL in
+# check_key asks Anthropic about each model the writer uses (JOBS in
 # src/lib/claude.ts), which spends nothing. The key goes to curl on stdin,
 # never on its command line. Sets CHECK_RESULT to what happened.
 check_key() {
-  local answer model
-  model=$(sed -n 's/^export const MODEL = "\(.*\)";$/\1/p' src/lib/claude.ts)
-  if [[ -z "$model" ]]; then
-    CHECK_RESULT="Couldn't find the writer's MODEL in src/lib/claude.ts"; return 1
+  local answer model models name names=""
+  models=$(sed -n 's/^.*model: "\(claude-[^"]*\)".*$/\1/p' src/lib/claude.ts)
+  if [[ -z "$models" ]]; then
+    CHECK_RESULT="Couldn't find the writer's JOBS in src/lib/claude.ts"; return 1
   fi
-  answer=$(printf 'Authorization: Bearer %s\n' "$ANTHROPIC_API_KEY" |
-    curl -sS --max-time 30 -H @- -H 'anthropic-version: 2026-10-21' \
-      "https://api.anthropic.com/v1/models/$model" 2>&1) || {
-    CHECK_RESULT="Anthropic couldn't be reached: $answer"; return 1; }
-  CHECK_RESULT=$(printf '%s' "$answer" | node -e '
-    let s = ""; process.stdin.on("data", (c) => (s += c)).on("end", () => {
-      try { const d = JSON.parse(s);
-        if (d.type !== "model") process.exit(1);
-        process.stdout.write(`The key works, and can use ${d.display_name}.`);
-      } catch { process.exit(1); } });') || {
-    CHECK_RESULT="Anthropic refused the key: $answer"; return 1; }
+  for model in $models; do
+    answer=$(printf 'Authorization: Bearer %s\n' "$ANTHROPIC_API_KEY" |
+      curl -sS --max-time 30 -H @- -H 'anthropic-version: 2026-10-21' \
+        "https://api.anthropic.com/v1/models/$model" 2>&1) || {
+      CHECK_RESULT="Anthropic couldn't be reached: $answer"; return 1; }
+    name=$(printf '%s' "$answer" | node -e '
+      let s = ""; process.stdin.on("data", (c) => (s += c)).on("end", () => {
+        try { const d = JSON.parse(s);
+          if (d.type !== "model") process.exit(1);
+          process.stdout.write(d.display_name);
+        } catch { process.exit(1); } });') || {
+      CHECK_RESULT="Anthropic refused the key: $answer"; return 1; }
+    names="${names:+$names and }$name"
+  done
+  CHECK_RESULT="The key works, and can use $names."
 }
 
 run_wizard "$@"; exit

@@ -292,12 +292,13 @@ export type EpisodePage = EpisodeLabels & {
   readonly showNotes: string;
   // The Transcript section: its heading, the button that opens the collapsed
   // preview, the words read before a timestamp ("Play from 4:05"), and the
-  // note that a machine wrote it.
+  // note on who wrote it: a machine, or a machine and then AI.
   readonly transcript: {
     readonly title: string;
     readonly expand: string;
     readonly playFrom: string;
     readonly machineNote: Copy;
+    readonly cleanedNote: Copy;
   };
   readonly sequence: {
     readonly label: string;

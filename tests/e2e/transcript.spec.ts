@@ -91,6 +91,23 @@ test.describe("Interactive Transcript", () => {
     expect(html).toContain("start with a pun");
   });
 
+  test("shows the cleaned Transcript, whose timestamps play the same moments", async ({
+    page,
+  }) => {
+    // The fixture's Episode 4 has one, whose raw words mishear "eutrapelia".
+    await page.goto("/episodes/4");
+    await expect(transcript(page)).toContainText("AI");
+    await expect(transcript(page)).toContainText("the virtue eutrapelia");
+    await expect(transcript(page)).not.toContainText("you trapelia");
+    await startEpisode(page, "Play from 0:29");
+    await expect
+      .poll(async () => (await audioState(page)).time, { timeout: 5000 })
+      .toBeGreaterThanOrEqual(29);
+    await expect(transcript(page).locator("[aria-current=true]")).toContainText(
+      "defend the Puritans"
+    );
+  });
+
   test("shows the Transcript the feed links over the site's own", async ({
     request,
   }) => {

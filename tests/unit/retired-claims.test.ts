@@ -72,6 +72,10 @@ const RETIRED: [RegExp, string][] = [
     /\bcompare what a visitor gets, not the files\b|`<head>` tags as a set\b/i,
     "`npm run site:compare` compares two builds (retro of #358)",
   ],
+  [
+    /\bEpisodes? (?:with|that has) a Transcript and no saved (?:file|pieces)\b|\bso far it writes one piece\b|\bthe writer's MODEL\b/i,
+    "the Episode writer writes each piece an Episode lacks, the cleaned Transcript first, each job with its own model (#360)",
+  ],
 ];
 
 const LEFT_AS_WRITTEN = [
@@ -123,6 +127,8 @@ describe("retired claims", () => {
     "Deploys (production and pull request previews) read the real feed",
     "Every pull request gets a Cloudflare **preview URL**, posted on the",
     "it reads the live feed, so name addresses the preview has",
+    "takes each Episode that has a Transcript and no saved pieces, under",
+    "// them on the branch. So far it writes one piece, the Recap.",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });

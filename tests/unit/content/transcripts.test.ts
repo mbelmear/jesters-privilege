@@ -1,9 +1,18 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   feed,
   getBuildRecord,
   getEpisodes,
   getTranscript,
 } from "@/content/feed";
+import {
+  cleanedFileName,
+  parseCues,
+  transcriptFileName,
+} from "@/lib/transcript";
+import { cleanupProblem } from "@/lib/transcript-cleanup";
+import { srcDir } from "../../paths";
 
 // The fixture's feed, read through its snapshot as a build reads it
 // (tests/fixture-feed.ts). A warning (an unreadable Transcript) fails the
@@ -16,8 +25,8 @@ describe("the fixture's Transcripts", () => {
   }
 
   async function words(title: string): Promise<string | undefined> {
-    return (await getTranscript(await episode(title)))
-      ?.map(({ text }) => text)
+    return (await getTranscript(await episode(title)))?.paragraphs
+      .map(({ text }) => text)
       .join(" ");
   }
 
@@ -25,7 +34,7 @@ describe("the fixture's Transcripts", () => {
     const linked = (await getEpisodes()).filter((e) => e.transcriptUrl);
     expect(linked.length).toBeGreaterThan(0);
     for (const e of linked) {
-      expect((await getTranscript(e))?.length).toBeGreaterThan(1);
+      expect((await getTranscript(e))?.paragraphs.length).toBeGreaterThan(1);
     }
   });
 
@@ -33,6 +42,27 @@ describe("the fixture's Transcripts", () => {
     const humor = await episode("Is Humor a Virtue?");
     expect(humor.transcriptUrl).toBeNull();
     expect(await words("Is Humor a Virtue?")).toContain("start with a pun");
+  });
+
+  it("shows the cleaned Transcript of an Episode that has one, its times the raw one's", async () => {
+    const humor = await episode("Is Humor a Virtue?");
+    const shown = await getTranscript(humor);
+    expect(shown?.cleaned).toBe(true);
+    expect(await words("Is Humor a Virtue?")).toContain("eutrapelia");
+    expect(await words("Is Humor a Virtue?")).not.toContain("you trapelia");
+    expect((await getTranscript(await episode("The Holy Fool")))?.cleaned).toBe(
+      false
+    );
+    const file = (name: string) =>
+      readFileSync(join(srcDir, "content/saved-transcripts", name), "utf8");
+    const raw = parseCues(file(transcriptFileName(humor.guid)));
+    const cleaned = parseCues(file(cleanedFileName(humor.guid)));
+    expect(
+      cleanupProblem(
+        raw,
+        cleaned.map(({ startSeconds, text }) => ({ at: startSeconds, text }))
+      )
+    ).toBeNull();
   });
 
   it("prefers the Transcript the feed links to the site's own", async () => {

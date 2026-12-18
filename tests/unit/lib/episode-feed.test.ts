@@ -136,9 +136,89 @@ describe("createEpisodeFeed", () => {
   it("reads back each Episode's Transcript: the host's, the site's own, or none", async () => {
     const feed = await snapshotted();
     const [untranscribed, saved, captioned] = await feed.episodes();
-    expect((await feed.transcript(captioned))?.[0]?.text).toBe("From the host");
-    expect((await feed.transcript(saved))?.[0]?.text).toBe("Saved by the site");
+    expect(await feed.transcript(captioned)).toEqual({
+      paragraphs: [{ startSeconds: 0, text: "From the host" }],
+      cleaned: false,
+    });
+    expect(await feed.transcript(saved)).toEqual({
+      paragraphs: [{ startSeconds: 0, text: "Saved by the site" }],
+      cleaned: false,
+    });
     expect(await feed.transcript(untranscribed)).toBeNull();
+  });
+
+  describe("an Episode's cleaned Transcript", () => {
+    const cleaned = (guid: string, text: string) => ({
+      [`${encodeURIComponent(guid)}.cleaned.vtt`]: text,
+    });
+    const shown = async (saved: Record<string, string>) => {
+      const warn = jest.fn<void, [string]>();
+      const source = memorySource({ saved });
+      const { store } = memoryFiles();
+      const feed = createEpisodeFeed(source, store, { listen: SHOW, warn });
+      await store.write(await feed.lookUp());
+      const [, second, first] = await feed.episodes();
+      return {
+        first: await feed.transcript(first),
+        second: await feed.transcript(second),
+        log: warn.mock.calls
+          .map(([message]) => message)
+          .filter((message) => /uncleaned/.test(message)),
+      };
+    };
+    const raw = {
+      paragraphs: [{ startSeconds: 0, text: "Saved by the site" }],
+      cleaned: false,
+    };
+
+    it("is shown in place of the raw one, the host's included", async () => {
+      const { first, second, log } = await shown({
+        ...cleaned(CAPTIONED, vtt("From the host, cleaned.")),
+        ...cleaned(SAVED, vtt("Saved by the site, cleaned.")),
+      });
+      expect(first).toEqual({
+        paragraphs: [{ startSeconds: 0, text: "From the host, cleaned." }],
+        cleaned: true,
+      });
+      expect(second).toEqual({
+        paragraphs: [{ startSeconds: 0, text: "Saved by the site, cleaned." }],
+        cleaned: true,
+      });
+      expect(log).toEqual([]);
+    });
+
+    it("gives way to the raw one when it can't be read, and the log says why", async () => {
+      const { second, log } = await shown(cleaned(SAVED, "So Stańczyk"));
+      expect(second).toEqual(raw);
+      expect(log).toEqual([
+        `Episode "Episode 2" shows its Transcript uncleaned: ${encodeURIComponent(SAVED)}.cleaned.vtt can't be used: Transcript isn't WebVTT: it doesn't start with WEBVTT`,
+      ]);
+    });
+
+    it("gives way to the raw one when the cleanup failed, and the log says why", async () => {
+      const pieces = {
+        transcript: { status: "failed", reason: "it has 2 cues, not 3" },
+      };
+      const { second, log } = await shown({
+        [`${encodeURIComponent(SAVED)}.json`]: JSON.stringify(pieces),
+      });
+      expect(second).toEqual(raw);
+      expect(log).toEqual([
+        'Episode "Episode 2" shows its Transcript uncleaned, as the cleanup failed its guard: it has 2 cues, not 3',
+      ]);
+    });
+
+    it("is shown when a Jester saved one by hand after the cleanup failed", async () => {
+      const pieces = {
+        transcript: { status: "failed", reason: "it has 2 cues, not 3" },
+      };
+      const { second, log } = await shown({
+        [`${encodeURIComponent(SAVED)}.json`]: JSON.stringify(pieces),
+        ...cleaned(SAVED, vtt("By hand.")),
+      });
+      expect(second?.cleaned).toBe(true);
+      expect(log).toEqual([]);
+    });
   });
 
   describe("each Episode's opening", () => {
@@ -213,7 +293,7 @@ describe("createEpisodeFeed", () => {
     it("is logged only where a Recap is missing: those with none saved in one line", async () => {
       expect((await logOf(all)).log).toEqual([]);
       expect((await logOf({})).log).toEqual([
-        'No AI-written pieces saved yet, so these open with their Feed notes: "Episode 3", "Episode 2", "Episode 1"',
+        'No Recap saved yet, so these open with their Feed notes: "Episode 3", "Episode 2", "Episode 1"',
       ]);
       expect((await logOf({ ...all, ...pieces(SAVED, failed) })).log).toEqual([
         'Episode "Episode 2" left without its Recap, which failed its guard: it has 1 sentence, not 2 or 3',
@@ -223,7 +303,7 @@ describe("createEpisodeFeed", () => {
     it.each([
       ["isn't JSON", "{"],
       ["must hold a Recap", "[]"],
-      ["must hold a Recap", "{}"],
+      ["must hold a Recap", '{"recpa": {}}'],
       ["must hold a Recap", JSON.stringify({ recap: { status: "written" } })],
       ["must hold a Recap", written("  ")],
       ["must hold a Recap", JSON.stringify({ recap: { status: "failed" } })],
@@ -243,6 +323,31 @@ describe("createEpisodeFeed", () => {
         );
       }
     );
+
+    it.each([{ status: "written", text: "So Stańczyk" }, { status: "failed" }])(
+      "takes only a failed Transcript with its reason: %j",
+      async (piece) => {
+        const text = JSON.stringify({
+          transcript: piece,
+          recap: { status: "written", text: "Three. Four." },
+        });
+        const { log } = await logOf({ ...all, ...pieces(SAVED, text) });
+        expect(log).toEqual([
+          `Episode "Episode 2" left without its AI-written pieces: ${encodeURIComponent(SAVED)}.json may hold only a failed "transcript", with a "reason": a cleaned one is a file of its own`,
+        ]);
+      }
+    );
+
+    it("is the excerpt, named in the log, when only the Transcript's failure is saved", async () => {
+      const text = JSON.stringify({
+        transcript: { status: "failed", reason: "it has 2 cues, not 3" },
+      });
+      const saved = { ...all, ...pieces(SAVED, text) };
+      expect((await openings(saved))[1].byAi).toBe(false);
+      expect((await logOf(saved)).log).toEqual([
+        'No Recap saved yet, so these open with their Feed notes: "Episode 2"',
+      ]);
+    });
 
     it("falls back when the branch can't be read, and never fails the build", async () => {
       const source = memorySource({

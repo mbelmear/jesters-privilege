@@ -13,6 +13,8 @@ import { reportPlayerError, useLoadedEpisode } from "./player-provider";
 type Props = {
   episode: PlayableEpisode;
   transcript: Transcript;
+  // Whether AI cleaned it, which its note says.
+  cleaned: boolean;
   copy: EpisodePage["transcript"];
 };
 
@@ -35,7 +37,12 @@ const PREVIEW_FADE = {
  * page's HTML all along, for search engines, but hidden until the reader
  * opens it in full.
  */
-export function EpisodeTranscript({ episode, transcript, copy }: Props) {
+export function EpisodeTranscript({
+  episode,
+  transcript,
+  cleaned,
+  copy,
+}: Props) {
   const { player, loaded } = useLoadedEpisode(episode.guid);
   const headingId = useId();
   const [expanded, setExpanded] = useState(false);
@@ -60,7 +67,9 @@ export function EpisodeTranscript({ episode, transcript, copy }: Props) {
       </h2>
       {/* Upright: the body italic isn't preloaded, so it would be fetched
           before first paint. */}
-      <p className="text-base text-muted-foreground">{copy.machineNote.text}</p>
+      <p className="text-base text-muted-foreground">
+        {(cleaned ? copy.cleanedNote : copy.machineNote).text}
+      </p>
       <div
         className="flex flex-col gap-1"
         style={collapsed ? PREVIEW_FADE : undefined}

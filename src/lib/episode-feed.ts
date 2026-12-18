@@ -34,7 +34,7 @@ import {
   parseTranscript,
   parseTranscriptTexts,
   serializeTranscriptTexts,
-  type Transcript,
+  type ShownTranscript,
   type TranscriptTexts,
 } from "./transcript";
 
@@ -85,9 +85,9 @@ export type EpisodeFeed = {
   // Every Episode, newest first, from the snapshot, each opening with its
   // Recap where it has one.
   episodes(): Promise<Episode[]>;
-  // An Episode's Transcript, or null when it has none (the snapshot's log
-  // said why).
-  transcript(episode: Pick<Episode, "guid">): Promise<Transcript | null>;
+  // An Episode's Transcript, the cleaned one where it has one, or null when it
+  // has none (the snapshot's log said why).
+  transcript(episode: Pick<Episode, "guid">): Promise<ShownTranscript | null>;
   // The Episode's Listen link in each app the show is on; the feed's `warn`
   // names each one that opens the show for want of the Episode's own.
   listenLinks(
@@ -98,8 +98,8 @@ export type EpisodeFeed = {
   // Asks the source afresh for everything a build reads. Throws when the
   // feed can't be read or breaks a rule; a Transcript, saved piece or lookup
   // that fails never does, and `warn` names each Episode left without its
-  // Transcript or its Recap, each whose Feed notes keep their footer, and each
-  // app whose lookup failed.
+  // Transcript or its Recap, each whose cleaned Transcript failed, each whose
+  // Feed notes keep their footer, and each app whose lookup failed.
   lookUp(options?: { warn?: (message: string) => void }): Promise<FeedSnapshot>;
   // The feed's Episodes read afresh, for a run with no snapshot that needs
   // nothing else (Transcribe).
@@ -154,7 +154,9 @@ export function createEpisodeFeed(
     episodes: async () => [...(await readEpisodes())],
     async transcript(episode) {
       const text = (await read()).transcripts.get(episode.guid);
-      return text === undefined ? null : parseTranscript(text);
+      return text === undefined
+        ? null
+        : { paragraphs: parseTranscript(text.vtt), cleaned: text.cleaned };
     },
     async listenLinks(episode) {
       return episodeListenLinks(episode, listen, (await read()).lookups, warn);
@@ -173,6 +175,14 @@ export function createEpisodeFeed(
         loadPieces(found, { saved, warn: lookUpWarn }),
         lookUpApps(found),
       ]);
+      for (const { guid, title } of found) {
+        const failure = pieces.get(guid)?.transcript;
+        if (failure && transcripts.get(guid)?.cleaned === false) {
+          lookUpWarn(
+            `Episode "${title}" shows its Transcript uncleaned, as the cleanup failed its guard: ${failure.reason}`
+          );
+        }
+      }
       for (const app of EPISODE_LISTEN_APPS) {
         const lookup = lookups[app];
         if (lookup?.kind === "failed") {

@@ -34,7 +34,7 @@ const transcript: Transcript = [
   { startSeconds: 3725, text: "That's the Episode. Go in peace." },
 ];
 
-function setup() {
+function setup({ cleaned = false } = {}) {
   const audio = new FakeAudio();
   const player = createPlayer({ audio });
   const result = render(
@@ -42,6 +42,7 @@ function setup() {
       <EpisodeTranscript
         episode={episode}
         transcript={transcript}
+        cleaned={cleaned}
         copy={content.episodePage.transcript}
       />
     </PlayerContext>
@@ -132,6 +133,7 @@ describe("EpisodeTranscript", () => {
         <EpisodeTranscript
           episode={episode}
           transcript={transcript.slice(0, 2)}
+          cleaned={false}
           copy={content.episodePage.transcript}
         />
       </PlayerContext>
@@ -146,6 +148,15 @@ describe("EpisodeTranscript", () => {
     const { container } = setup();
     const section = screen.getByRole("region", { name: "Transcript" });
     expect(section).toHaveTextContent(/A machine wrote this down/);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("says AI cleaned it when it did, in place of the note on a raw one", async () => {
+    const { container } = setup({ cleaned: true });
+    const { machineNote, cleanedNote } = content.episodePage.transcript;
+    expect(cleanedNote.text).toMatch(/\bAI\b/);
+    expect(screen.getByText(cleanedNote.text)).toBeInTheDocument();
+    expect(screen.queryByText(machineNote.text)).not.toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
   });
 });

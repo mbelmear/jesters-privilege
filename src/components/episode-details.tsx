@@ -16,13 +16,13 @@ import {
   publishDateAttribute,
 } from "@/lib/format-episode";
 import { playableEpisode } from "@/lib/player";
-import type { Transcript } from "@/lib/transcript";
+import type { ShownTranscript } from "@/lib/transcript";
 import { cn, focusRing } from "@/lib/utils";
 
 type Props = {
   sequence: EpisodeInSequence;
   // Null for an Episode without one, which then has no Transcript section.
-  transcript: Transcript | null;
+  transcript: ShownTranscript | null;
   // Shown under Play, each opening the Episode in its app, or the show.
   listenLinks: readonly EpisodeListenLink[];
   copy: EpisodePage;
@@ -118,7 +118,8 @@ export function EpisodeDetails({
       {transcript && (
         <EpisodeTranscript
           episode={playable}
-          transcript={transcript}
+          transcript={transcript.paragraphs}
+          cleaned={transcript.cleaned}
           copy={copy.transcript}
         />
       )}

@@ -4,7 +4,7 @@ import { content } from "@/content";
 import { getEpisodes } from "@/content/feed";
 import { findEpisode, type Episode } from "@/lib/feed";
 import type { EpisodeListenLink } from "@/lib/episode-listen-links";
-import type { Transcript } from "@/lib/transcript";
+import type { ShownTranscript } from "@/lib/transcript";
 import { EpisodeDetails } from "@/components/episode-details";
 
 // The fixture's Episodes, read through the feed's snapshot
@@ -25,7 +25,7 @@ function renderEpisode(
     transcript = null,
     listenLinks = [appleLink],
   }: {
-    transcript?: Transcript | null;
+    transcript?: ShownTranscript | null;
     listenLinks?: readonly EpisodeListenLink[];
   } = {}
 ) {
@@ -157,9 +157,12 @@ describe("EpisodeDetails", () => {
 
   it("follows the Show notes with the Episode's Transcript", () => {
     renderEpisode(["1"], {
-      transcript: [
-        { startSeconds: 8.457, text: "Welcome to Jester's Privilege." },
-      ],
+      transcript: {
+        cleaned: false,
+        paragraphs: [
+          { startSeconds: 8.457, text: "Welcome to Jester's Privilege." },
+        ],
+      },
     });
     const transcript = screen.getByRole("region", { name: "Transcript" });
     expect(transcript).toHaveTextContent(/Welcome to Jester's Privilege\.$/);
