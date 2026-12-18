@@ -1,7 +1,8 @@
 // Compares two folders of screenshots from `npm run screenshots`, a visual
 // change's before and after: for each PNG, whether it's the same, the
 // rectangle (in the image's pixels) that changed, or a change of size. A
-// file in only one folder is named too. Usage:
+// file in only one folder is named too. A folder without PNGs fails, since
+// silence would read as no change. Usage:
 //   npm run screenshots:compare -- <before folder> <after folder>
 // Take "before" in a worktree at origin/main, before changing anything.
 import { readdir, readFile } from "node:fs/promises";
@@ -17,8 +18,15 @@ if (!beforeDir || !afterDir) {
   process.exit(2);
 }
 
-const pngs = async (dir: string) =>
-  (await readdir(dir)).filter((name) => name.endsWith(".png")).sort();
+async function pngs(dir: string) {
+  const names = (await readdir(dir)).filter((name) => name.endsWith(".png"));
+  if (names.length === 0) {
+    throw new Error(
+      `No screenshots in ${dir}: name the folder that holds the PNGs`
+    );
+  }
+  return names.sort();
+}
 const decode = async (path: string) => PNG.sync.read(await readFile(path));
 
 async function main(beforeDir: string, afterDir: string) {

@@ -2,10 +2,10 @@ import { content } from "@/content";
 import { getEpisodes, getTranscript } from "@/content/feed";
 import {
   runEpisodeWriter,
-  type EpisodeModel,
   type EpisodeWriterIO,
   type WritableEpisode,
 } from "@/lib/episode-writer";
+import { fakeModel, madeUp, type ModelAnswer } from "../../fake-model";
 
 const now = new Date("2026-11-20T12:00:00Z");
 const daysAgo = (days: number) =>
@@ -38,7 +38,7 @@ const PASSING =
 const answer = (
   recap: string,
   { jesters = [], others = [] }: { jesters?: string[]; others?: string[] } = {}
-) => ({ recap, jesters, others });
+) => madeUp({ recap, jesters, others });
 const passing = answer(PASSING, {
   jesters: ["Dan"],
   others: ["Elijah", "Martin Luther"],
@@ -52,9 +52,8 @@ const everyEpisode = {
 
 // A transcripts branch holding `files`, where every Episode has the raw
 // Transcript above and, unless `cleaned` says otherwise, a cleaned one that
-// changes nothing. The fake model answers each job's calls in turn (`answers`
-// for writing, `cleanups` for cleanup), throwing any that is an Error. Every
-// answer and error in this file is made up.
+// changes nothing. The fake model answers each job's calls in turn: `answers`
+// for writing, `cleanups` for cleanup.
 function branch({
   files = {},
   answers = [passing],
@@ -63,21 +62,13 @@ function branch({
   cleaned = everyEpisode,
 }: {
   files?: Record<string, string>;
-  answers?: unknown[];
-  cleanups?: unknown[];
+  answers?: ModelAnswer[];
+  cleanups?: ModelAnswer[];
   transcripts?: Record<string, string>;
   cleaned?: Record<string, string>;
 } = {}) {
   const log: string[] = [];
-  const asked: Parameters<EpisodeModel>[0][] = [];
-  const left = { writing: [...answers], cleanup: [...cleanups] };
-  const model: EpisodeModel = async (request) => {
-    asked.push(request);
-    const queue = left[request.job];
-    const next = queue.length > 1 ? queue.shift() : queue[0];
-    if (next instanceof Error) throw next;
-    return next;
-  };
+  const { model, asked } = fakeModel({ writing: answers, cleanup: cleanups });
   const io: EpisodeWriterIO = {
     saved: async (fileName) =>
       files[fileName] ?? cleaned[fileName.replace(".cleaned.vtt", "")] ?? null,
@@ -221,8 +212,7 @@ describe("runEpisodeWriter", () => {
 
   it("saves nothing when the model fails, so the next run asks again, and goes on to the next Episode", async () => {
     const { io, files, log } = branch({
-      // Made up.
-      answers: [new Error("529 overloaded"), passing],
+      answers: [madeUp(new Error("529 overloaded")), passing],
     });
     const second = { ...prophets, guid: "ep-2", title: "The Holy Fool" };
     expect(
@@ -235,7 +225,6 @@ describe("runEpisodeWriter", () => {
   });
 
   it.each([
-    // Made up, each one.
     null,
     "a Recap",
     { recap: PASSING },
@@ -243,7 +232,7 @@ describe("runEpisodeWriter", () => {
   ])(
     "saves nothing when the answer isn't a Recap and its names: %j",
     async (wrong) => {
-      const { io, files, log } = branch({ answers: [wrong] });
+      const { io, files, log } = branch({ answers: [madeUp(wrong)] });
       expect(await runEpisodeWriter([prophets], io, copy, scheduled)).toBe(0);
       expect(files).toEqual({});
       expect(log).toEqual([
@@ -333,11 +322,14 @@ describe("runEpisodeWriter", () => {
       "Then van Teal went home.",
       "",
     ].join("\n");
-    const uncleaned = (cues: unknown, more: object = {}) =>
+    const uncleaned = (
+      cues: unknown,
+      more: Parameters<typeof branch>[0] = {}
+    ) =>
       branch({
         transcripts: { "ep-3": RAW },
         cleaned: {},
-        cleanups: [{ cues }],
+        cleanups: [madeUp({ cues })],
         ...more,
       });
     const failed = (reason: string) => ({
@@ -441,7 +433,7 @@ describe("runEpisodeWriter", () => {
         branch({
           transcripts: { "ep-3": raw },
           cleaned: {},
-          cleanups: [{ cues: [{ at: 0, text }] }],
+          cleanups: [madeUp({ cues: [{ at: 0, text }] })],
         });
       const one = cleanup("One two three four five six seven eight nine TIN.");
       await runEpisodeWriter([prophets], one.io, copy, scheduled);
@@ -482,8 +474,7 @@ describe("runEpisodeWriter", () => {
 
     it("keeps its recorded failure when the Recap can't be written, so only the Recap is asked for again", async () => {
       const first = uncleaned(GOOD.slice(1), {
-        // Made up.
-        answers: [new Error("529 overloaded")],
+        answers: [madeUp(new Error("529 overloaded"))],
       });
       await runEpisodeWriter([prophets], first.io, copy, scheduled);
       expect(JSON.parse(first.files["ep-3.json"])).toEqual({
@@ -495,11 +486,10 @@ describe("runEpisodeWriter", () => {
     });
 
     it.each([
-      // Both made up.
-      ["fails", new Error("529 overloaded"), "529 overloaded"],
+      ["fails", madeUp(new Error("529 overloaded")), "529 overloaded"],
       [
         "answers something else",
-        { cues: [{ at: "0", text: "So" }] },
+        madeUp({ cues: [{ at: "0", text: "So" }] }),
         "the model's answer isn't a list of cues",
       ],
     ])(
@@ -521,8 +511,7 @@ describe("runEpisodeWriter", () => {
       const json = JSON.stringify({ recap: failed("").recap });
       const { io, log } = uncleaned([], {
         files: { "ep-3.json": json },
-        // Made up.
-        cleanups: [new Error("529 overloaded")],
+        cleanups: [madeUp(new Error("529 overloaded"))],
       });
       await runEpisodeWriter([prophets], io, copy, scheduled);
       expect(log).toEqual([
