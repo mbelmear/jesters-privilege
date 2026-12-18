@@ -129,13 +129,14 @@ export function showNotesProblem(
 }
 
 // The addresses written as words, which a visitor could follow by hand: any
-// with a path, and a bare domain with one of the endings sites mostly have.
+// with a path, and a bare domain with one of the endings sites mostly have. The
+// ending must be lowercase, or "M.Div/Th.M." would be one.
 const addressesIn = (text: string) =>
   (text.match(ADDRESS) ?? []).map((address) =>
     address.replace(/[^\p{L}\p{N}/]+$/u, "")
   );
 const ADDRESS =
-  /(?:(?:https?:\/\/|www\.)|\b(?:[\w.+-]+@)?(?:[\w-]{2,}\.[a-z]{2,}\/|[\w-]+\.(?:com|org|net|edu|gov|info|io|co|tv|fm|church)\b))[^\s'’—]*/gi;
+  /(?:(?:https?:\/\/|www\.)|\b(?:[\w.+-]+@)?[\w-]+\.(?:[a-z]{2,}\/|(?:com|org|net|edu|gov|info|io|co|tv|fm|church)\b))[^\s'’—]*/g;
 
 // An address as it's often written: without its scheme, "www." or last slash.
 const bare = (address: string) =>

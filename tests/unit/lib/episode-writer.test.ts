@@ -822,6 +822,22 @@ describe("runEpisodeWriter", () => {
       });
     });
 
+    it("passes a kept email link that shows its address", async () => {
+      const { io, showNotes } = branch({
+        answers: [
+          answer(PASSING, {}, [
+            '<a href="mailto:hi@frame.org">hi@frame.org</a>',
+          ]),
+        ],
+      });
+      const emailed = {
+        ...prophets,
+        feedNotesHtml: `${prophets.feedNotesHtml}<a href="mailto:hi@frame.org">Email</a>`,
+      };
+      await runEpisodeWriter([emailed], io, copy, scheduled);
+      expect(showNotes("ep-3")).toMatchObject({ status: "written" });
+    });
+
     it("saves them sanitized, each paragraph on its own", async () => {
       const { piece } = await pieceFor(
         `${KEPT}<script>alert(1)</script>`,
@@ -880,6 +896,11 @@ describe("runEpisodeWriter", () => {
         "an address hidden at a paragraph's end",
         [`${KEPT} See example.com`, "Two."],
         'they spell out the address "example.com"',
+      ],
+      [
+        "a one-letter domain added as words",
+        [`${KEPT} Join t.me/jesters.`],
+        'they spell out the address "t.me/jesters"',
       ],
       [
         "a short link added as words",
