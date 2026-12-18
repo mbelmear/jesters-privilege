@@ -1,0 +1,220 @@
+// The Show notes (GLOSSARY.md): AI writes them from the Feed notes and the
+// Transcript, and until it has, or when they fail, the Feed notes stand in for
+// them. Either way they leave out the links the site already shows
+// (src/content/dropped-links.ts).
+import {
+  getAttributeValue,
+  getElementsByTagName,
+  getInnerHTML,
+  prepend,
+  removeElement,
+  textContent,
+} from "domutils";
+import { isTag, isText, type ChildNode, type Element } from "domhandler";
+import { parseDocument } from "htmlparser2";
+import { feedNotesText, sanitizeNotes, type Episode } from "./feed";
+import { oneLine } from "./one-line";
+
+// The most paragraphs Show notes may have (Michael, 2026-12-15, #361).
+export const SHOW_NOTES_PARAGRAPHS = 3;
+
+export type ShowNotes = {
+  // Sanitized.
+  html: string;
+  // Whether AI wrote them, rather than their being the Feed notes.
+  byAi: boolean;
+};
+
+// Whether the Show notes leave this link out.
+export function isDropped(
+  address: string,
+  droppedLinks: readonly RegExp[]
+): boolean {
+  if (!URL.canParse(address)) return false;
+  const { protocol, host, pathname } = new URL(address);
+  if (protocol !== "https:" && protocol !== "http:") return false;
+  const place = `${host.replace(/^www\./, "")}${pathname.replace(/\/+$/, "")}`;
+  return droppedLinks.some((link) => link.test(place));
+}
+
+// The sanitized Feed notes without the dropped links. One with a line to
+// itself goes words and all ("Follow us on Instagram."); one in a sentence
+// leaves its words behind, so the sentence still reads.
+export function withoutDroppedLinks(
+  feedNotesHtml: string,
+  droppedLinks: readonly RegExp[]
+): string {
+  const document = parseDocument(feedNotesHtml);
+  const lines = linesOf(document.children, (link) =>
+    isDropped(getAttributeValue(link, "href") ?? "", droppedLinks)
+  );
+  const dropped = new Set(lines.flatMap(({ links }) => [...links]));
+  if (dropped.size === 0) return feedNotesHtml;
+  for (const { links, words, end } of lines) {
+    const rest = words.filter(({ link }) => link === null);
+    const stays = rest.some(({ node }) => hasWords(node) || isInLink(node));
+    if (links.size === 0 || stays) continue;
+    for (const { node } of words) removeWithEmptied(node);
+    if (end) removeElement(end);
+  }
+  for (const link of dropped) unwrap(link);
+  if (textContent(document).trim() === "") return "";
+  return sanitizeNotes(getInnerHTML(document))
+    .replace(/(?:<br \/>\s*){3,}/g, "<br /><br />")
+    .replace(/^(?:\s|<br \/>)+|(?:\s|<br \/>)+$/g, "");
+}
+
+export type KeptLink = { address: string; words: string };
+
+// The links that Show notes written from these Feed notes must hold.
+export function keptLinks(
+  feedNotesHtml: string,
+  droppedLinks: readonly RegExp[]
+): KeptLink[] {
+  return linksIn(withoutDroppedLinks(feedNotesHtml, droppedLinks)).filter(
+    ({ words }) => words !== ""
+  );
+}
+
+export type ShowNotesRules = {
+  droppedLinks: readonly RegExp[];
+  // Names no Show notes may hold, though an Episode may say them.
+  neverNamed: readonly string[];
+};
+
+// Why AI's Show notes, sanitized, can't be published, or null when they can:
+// they publish with no one reading them first (ADR 0006).
+export function showNotesProblem(
+  html: string,
+  { feedNotesHtml }: Pick<Episode, "feedNotesHtml">,
+  { droppedLinks, neverNamed }: ShowNotesRules
+): string | null {
+  const document = parseDocument(html);
+  // A line break starts a paragraph too, so none can hide behind one.
+  const paragraphs = linesOf(document.children, () => false).filter(
+    ({ words }) => words.some(({ node }) => hasWords(node))
+  ).length;
+  if (paragraphs === 0) return "they have no words";
+  if (paragraphs > SHOW_NOTES_PARAGRAPHS) {
+    return `they have ${paragraphs} paragraphs, more than ${SHOW_NOTES_PARAGRAPHS}`;
+  }
+  const text = feedNotesText(html);
+  const banned = neverNamed.find((name) =>
+    text.toLowerCase().includes(name.toLowerCase())
+  );
+  if (banned !== undefined) return `they name "${banned}"`;
+
+  const kept = keptLinks(feedNotesHtml, droppedLinks);
+  const held = linksIn(html);
+  const lacking = kept.find(
+    ({ address }) =>
+      !held.some((link) => link.address === address && link.words !== "")
+  );
+  if (lacking) return `they lack the link ${lacking.address}`;
+  const added = held.find(
+    ({ address }) => !kept.some((link) => link.address === address)
+  );
+  if (added) return `they add the link ${added.address}`;
+
+  const fallback = withoutDroppedLinks(feedNotesHtml, droppedLinks);
+  const known = [
+    ...kept.map(({ address }) => address),
+    ...addressesIn(feedNotesText(fallback)),
+  ].map(bare);
+  const spelledOut = addressesIn(text).find(
+    (address) => !known.includes(bare(address))
+  );
+  return spelledOut === undefined
+    ? null
+    : `they spell out the address "${spelledOut}"`;
+}
+
+// The addresses written as words, which a visitor could follow by hand: any
+// with a path, and a bare domain with one of the endings sites mostly have. The
+// ending must be lowercase, or "M.Div/Th.M." would be one.
+const addressesIn = (text: string) =>
+  (text.match(ADDRESS) ?? []).map((address) =>
+    address.replace(/[^\p{L}\p{N}/]+$/u, "")
+  );
+const ADDRESS =
+  /(?:(?:https?:\/\/|www\.)|\b(?:[\w.+-]+@)?[\w-]+\.(?:[a-z]{2,}\/|(?:com|org|net|edu|gov|info|io|co|tv|fm|church)\b))[^\s'’—]*/g;
+
+// An address as it's often written: without its scheme, "www." or last slash.
+const bare = (address: string) =>
+  address
+    .toLowerCase()
+    .replace(/^(?:https?:\/\/|mailto:)/, "")
+    .replace(/^www\./, "")
+    .replace(/\/$/, "");
+
+const linksIn = (html: string): KeptLink[] =>
+  getElementsByTagName("a", parseDocument(html)).flatMap((link) => {
+    const address = getAttributeValue(link, "href");
+    return address === undefined
+      ? []
+      : [{ address, words: oneLine(textContent(link)) }];
+  });
+
+// What shows as one line before wrapping: its words, each with the dropped
+// link it's in, and the line break that ends it, if one does.
+type Line = {
+  links: Set<Element>;
+  words: { node: ChildNode; link: Element | null }[];
+  end?: Element;
+};
+
+const BLOCKS = ["p", "ul", "ol", "li"];
+
+function linesOf(
+  nodes: readonly ChildNode[],
+  isDroppedLink: (link: Element) => boolean
+): Line[] {
+  let line: Line = { links: new Set(), words: [] };
+  const lines = [line];
+  const startLine = () => {
+    line = { links: new Set(), words: [] };
+    lines.push(line);
+  };
+  const read = (node: ChildNode, within: Element | null) => {
+    if (isText(node)) {
+      line.words.push({ node, link: within });
+      if (within) line.links.add(within);
+    }
+    if (!isTag(node)) return;
+    if (node.name === "br") {
+      line.end = node;
+      startLine();
+      return;
+    }
+    const link = node.name === "a" && isDroppedLink(node) ? node : within;
+    if (link) line.links.add(link);
+    const isBlock = BLOCKS.includes(node.name);
+    if (isBlock) startLine();
+    for (const child of node.children) read(child, link);
+    if (isBlock) startLine();
+  };
+  for (const node of nodes) read(node, null);
+  return lines;
+}
+
+const isInLink = ({ parent }: ChildNode): boolean =>
+  parent !== null && isTag(parent) && (parent.name === "a" || isInLink(parent));
+
+const hasWords = (node: ChildNode) => /[\p{L}\p{N}]/u.test(textContent(node));
+
+// Removes the node, and each element around it that it leaves empty.
+function removeWithEmptied(node: ChildNode): void {
+  const { parent } = node;
+  removeElement(node);
+  if (parent && isTag(parent) && parent.children.length === 0) {
+    removeWithEmptied(parent);
+  }
+}
+
+function unwrap(link: Element): void {
+  for (const child of [...link.children]) {
+    removeElement(child);
+    prepend(link, child);
+  }
+  removeElement(link);
+}

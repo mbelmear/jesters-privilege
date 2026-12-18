@@ -37,7 +37,7 @@ flowchart LR
   Apple --> Build
   Spotify --> Build
   TB --> Build
-  Claude -->|cleaned Transcript, Recap| Transcribe
+  Claude -->|cleaned Transcript, Recap, Show notes| Transcribe
   Transcribe -->|pushes .vtt and .json| TB
   Worker -->|hourly Cron Trigger| Check
   Check -->|rebuild=true| Build
@@ -58,7 +58,7 @@ flowchart LR
 | Content     | Typed content files, validated at build time                                       | `src/content/`, `src/lib/content.ts`             |
 | Episodes    | The Spreaker RSS feed, read once per build                                         | `src/lib/feed.ts`, `src/lib/episode-feed.ts`     |
 | Transcripts | whisper.cpp on GitHub's runners, saved to a `transcripts` branch                   | `.github/workflows/transcribe.yml`               |
-| Recaps      | Claude, asked once per Episode, saved to the same branch                           | `src/lib/episode-writer.ts`, `src/lib/claude.ts` |
+| AI's text   | Claude, asked twice per Episode, saved to the same branch                          | `src/lib/episode-writer.ts`, `src/lib/claude.ts` |
 | Submissions | The Worker's `POST /api/submit`, Turnstile, Cloudflare email binding               | `src/lib/submit.ts`, `src/worker/adapters.ts`    |
 | Passages    | The Worker's `GET /api/passage`, the ESV API, Cloudflare's edge cache              | `src/lib/passage.ts`, `src/worker/adapters.ts`   |
 | Analytics   | Cloudflare Web Analytics (cookieless), production builds only                      | `src/lib/analytics.ts`                           |
@@ -66,7 +66,7 @@ flowchart LR
 
 ## From feed to live site
 
-No one presses a button when an Episode comes out. The Jesters publish it on Spreaker, and within about 1¼ hours the site lists it, then its Transcript and Recap once Whisper and Claude have made them ([ADR 0004](adr/0004-feed-check-started-by-cloudflare-cron.md)). Each arrow below is a step in the Worker (`scheduled` in `src/worker/index.ts`, on the hourly Cron Trigger in `wrangler.jsonc`'s `triggers`), `.github/workflows/deploy.yml` (the `feed-check`, `deploy` and `start-transcribe` jobs) or `.github/workflows/transcribe.yml` (its Transcribe step, which runs `scripts/transcribe.ts`, its Episode writer step, which runs `scripts/episode-writer.ts`, then Push to the transcripts branch and Start Deploy):
+No one presses a button when an Episode comes out. The Jesters publish it on Spreaker, and within about 1¼ hours the site lists it, then its Transcript, Recap and Show notes once Whisper and Claude have made them ([ADR 0004](adr/0004-feed-check-started-by-cloudflare-cron.md)). Each arrow below is a step in the Worker (`scheduled` in `src/worker/index.ts`, on the hourly Cron Trigger in `wrangler.jsonc`'s `triggers`), `.github/workflows/deploy.yml` (the `feed-check`, `deploy` and `start-transcribe` jobs) or `.github/workflows/transcribe.yml` (its Transcribe step, which runs `scripts/transcribe.ts`, its Episode writer step, which runs `scripts/episode-writer.ts`, then Push to the transcripts branch and Start Deploy):
 
 ```mermaid
 sequenceDiagram
@@ -85,10 +85,10 @@ sequenceDiagram
   Deploy->>Site: Deploy to production ships the Episode
   Deploy->>Transcribe: Start Transcribe (from-feed-check)
   Transcribe->>Spreaker: Downloads the Episode's audio
-  Note over Transcribe: With ANTHROPIC_API_KEY set,<br/>Claude cleans the Transcript and writes the Recap
+  Note over Transcribe: With ANTHROPIC_API_KEY set,<br/>Claude cleans the Transcript and writes<br/>the Recap and the Show notes
   Transcribe->>Branch: Pushes the Episode's .vtt and .json
   Transcribe->>Deploy: Start Deploy (feed-check off)
-  Deploy->>Branch: The build reads the Transcript and Recap
+  Deploy->>Branch: The build reads the Transcript and AI's text
   Deploy->>Site: Deploy to production ships them
   Note over Site: /build-manifest.json lists the Transcript
   Note over Deploy,Transcribe: Backstop: GitHub's own schedules, below
@@ -106,7 +106,7 @@ A build runs `npm run build`, which is three steps:
 
 Which feed a build reads is the `FEED` environment value (`src/lib/feed-source.ts`): `live` for the Spreaker feed, which deploys, a PR's first preview, the feed check, Transcribe and `npm run launch-check` read; `fixture` (the default) for `src/content/feed-fixture.xml`, so tests never depend on Spreaker, and for a PR's second preview; and `empty` for a feed with no Episodes. A production build that isn't reading the live feed fails.
 
-**The Feed module** (`src/lib/feed.ts`) takes the raw feed text and returns validated Episodes or throws an error naming the Episode and the rule it broke: two full Episodes sharing a number, a full Episode without one, a missing required field. The Feed notes are sanitized to a small allowlist and lose the footer the Jesters end them with for podcast apps, from "Have questions" through the social links; Feed notes that don't end with that footer exactly are kept whole, and whatever looks the feed up afresh (`lookUp`: the snapshot, the feed check) logs the Episode's name (#355). Until #361 has AI write the Show notes from them, the Episode page shows them as its Show notes. A failure fails the build, and the last good deploy stays live.
+**The Feed module** (`src/lib/feed.ts`) takes the raw feed text and returns validated Episodes or throws an error naming the Episode and the rule it broke: two full Episodes sharing a number, a full Episode without one, a missing required field. The Feed notes are sanitized to a small allowlist and lose the footer the Jesters end them with for podcast apps, from "Have questions" through the social links; Feed notes that don't end with that footer exactly are kept whole, and whatever looks the feed up afresh (`lookUp`: the snapshot, the feed check) logs the Episode's name (#355). They stand in for AI's Recap and Show notes where those are missing (The Episode writer, below). A feed that breaks a rule fails the build, and the last good deploy stays live.
 
 **Episode addresses** come from the feed's episode number: `/episodes/1`, and `/episodes/bonus/<title-slug>` for unnumbered bonus and trailer Episodes ([ADR 0002](adr/0002-episode-urls-use-episode-number.md)).
 
@@ -122,15 +122,15 @@ Spreaker makes no Transcripts, so the site makes its own ([ADR 0003](adr/0003-si
 
 ### The Episode writer
 
-Claude writes two pieces of an Episode's page, and nobody reads them before they publish: the **cleaned Transcript**, the raw one with its misheard words and punctuation fixed, then the **Recap**, the two or three sentences that open the page ([ADR 0006](adr/0006-ai-written-episode-text-publishes-unreviewed.md)). The Episode writer (`src/lib/episode-writer.ts`, run by `scripts/episode-writer.ts` as a step of the Transcribe workflow) takes each Episode that has a Transcript and lacks a piece, under Transcribe's first-week rule, and for each piece it lacks, the cleaned Transcript first:
+Claude writes three pieces of an Episode's page, and nobody reads them before they publish: the **cleaned Transcript**, the raw one with its misheard words and punctuation fixed, then in one call the **Recap**, the two or three sentences that open the page, and the **Show notes**, three paragraphs on the Episode in the Jesters' voice ([ADR 0006](adr/0006-ai-written-episode-text-publishes-unreviewed.md)). The Episode writer (`src/lib/episode-writer.ts`, run by `scripts/episode-writer.ts` as a step of the Transcribe workflow) takes each Episode that has a Transcript and lacks a piece, under Transcribe's first-week rule, and for each piece it lacks, the cleaned Transcript first:
 
-1. **Asks** the model, which answers as JSON. The cleanup's prompt holds the raw Transcript's cues, each with its start time, and the names to spell (`SPELLINGS` in `src/lib/hard-names.ts`); the answer is each cue's start and its cleaned words. The Recap's holds the voice guide (`src/content/voice-guide.ts`), the Feed notes without their footer, and the cleaned Transcript with the same names but the Jesters' church, or the raw one without them when the cleanup failed its guard; the answer is a Recap and the names in it. The model comes in as a function: `src/lib/claude.ts` is Claude, and names each job's model in one place (`JOBS`); tests pass a fake.
-2. **Guards** the answer. A cleaned Transcript (`cleanupProblem` in `src/lib/transcript-cleanup.ts`) has the raw one's cues at the raw one's times, none of them empty or left without its words, and changes at most 10% of its words, ignoring case and punctuation; a word moved to another cue counts as changed. `npm run try-cleanup -- <raw.vtt> <cleaned.vtt>` shows what the guard makes of one. A Recap (`recapProblem` in `src/lib/recap-guard.ts`) has two or three finished sentences, 400 characters at most, no Jester but Michael, Dan and Aaron, no other name that the Feed notes and Transcript don't hold, and never the Jesters' church. The Recap's guard errs toward failing: any capitalized word counts as a name unless the Episode holds it or the guard lists it (`OWN_WORDS` anywhere, `OPENERS` where a sentence or quotation opens). `npm run try-recap -- <file>` shows what it makes of sample Recaps on the live Episodes.
-3. **Saves** it beside the raw Transcript, which the writer only reads: the cleaned Transcript as `<episode-guid>.cleaned.vtt`; the Recap, or that either piece failed and why, in `<episode-guid>.json` (`src/lib/episode-pieces.ts`). A saved piece is never rewritten, so a hand edit sticks.
+1. **Asks** the model, which answers as JSON. The cleanup's prompt holds the raw Transcript's cues, each with its start time, and the names to spell (`SPELLINGS` in `src/lib/hard-names.ts`); the answer is each cue's start and its cleaned words. The other prompt holds the voice guide (`src/content/voice-guide.ts`), the Feed notes without their footer, and the cleaned Transcript with the same names but the Jesters' church, or the raw one without them when the cleanup failed its guard; and each link the Show notes must keep; the answer is a Recap, the names in it, and the Show notes' paragraphs. The call writes both pieces even when one is already saved, and the saved one is kept. The model comes in as a function: `src/lib/claude.ts` is Claude, and names each job's model in one place (`JOBS`); tests pass a fake.
+2. **Guards** the answer. A cleaned Transcript (`cleanupProblem` in `src/lib/transcript-cleanup.ts`) has the raw one's cues at the raw one's times, none of them empty or left without its words, and changes at most 10% of its words, ignoring case and punctuation; a word moved to another cue counts as changed. `npm run try-cleanup -- <raw.vtt> <cleaned.vtt>` shows what the guard makes of one. A Recap (`recapProblem` in `src/lib/recap-guard.ts`) has two or three finished sentences, 400 characters at most, no Jester but Michael, Dan and Aaron, no other name that the Feed notes and Transcript don't hold, and never the Jesters' church. The Recap's guard errs toward failing: any capitalized word counts as a name unless the Episode holds it or the guard lists it (`OWN_WORDS` anywhere, `OPENERS` where a sentence or quotation opens). `npm run try-recap -- <file>` shows what it makes of sample Recaps on the live Episodes. The Show notes (`showNotesProblem` in `src/lib/show-notes.ts`) hold every link of the Feed notes but the dropped ones, at its exact address, and no other; they have at most three paragraphs, a line break or a list item counting as a new one; and they spell out no web address the Feed notes don't (any with a path, or a bare domain with a common ending, either ending in lowercase: `ADDRESS`), or name the Jesters' church. `npm run try-show-notes -- <file>` shows what it makes of samples on the live Episodes.
+3. **Saves** it beside the raw Transcript, which the writer only reads: the cleaned Transcript as `<episode-guid>.cleaned.vtt`; the Recap and the Show notes, or that a piece failed and why, in `<episode-guid>.json` (`src/lib/episode-pieces.ts`). A saved piece is never rewritten, so a hand edit sticks.
 
-When the model gives no cleanup at all (an error, or it declines), nothing is saved and the Episode's Recap waits for the next run too, so it isn't written from misheard names.
+When the model gives no cleanup at all (an error, or it declines), nothing is saved and the Episode's Recap and Show notes wait for the next run too, so they aren't written from misheard names.
 
-The feed snapshot carries each Episode's cleaned Transcript in place of the raw one, saying which it is so the page's note on the Transcript can. It carries the saved pieces too, and the Episode feed turns them into each Episode's `opening`: the Recap, or an excerpt of the Feed notes when there is none. The Episode page, the Episode list, the latest-Episode panel and the page's descriptions for search and link previews all show that `opening`; the Episode page also says when AI wrote it. The writer stays off until the secret `ANTHROPIC_API_KEY` is set, and never calls Claude on a pull request ([`deploy.md`](deploy.md), Episode writer).
+The feed snapshot carries each Episode's cleaned Transcript in place of the raw one, saying which it is so the page's note on the Transcript can. It carries the saved pieces too, and the Episode feed turns them into each Episode's `opening`: the Recap, or an excerpt of the Feed notes when there is none. The Episode page, the Episode list, the latest-Episode panel and the page's descriptions for search and link previews all show that `opening`; the Episode page also says when AI wrote it. The page asks the feed for an Episode's Show notes too (`showNotes`): AI's, sanitized as the Feed notes are, or the Feed notes without the links the site already shows (`withoutDroppedLinks` in `src/lib/show-notes.ts`, its list in `src/content/dropped-links.ts`). A dropped link with a line to itself goes with its words; one in a sentence leaves them. The writer stays off until the secret `ANTHROPIC_API_KEY` is set, and never calls Claude on a pull request ([`deploy.md`](deploy.md), Episode writer).
 
 ### Transcripts on the page
 

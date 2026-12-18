@@ -142,7 +142,7 @@ function toEpisode(
   };
 
   const title = required("title", rawTitle);
-  const sanitized = sanitizeFeedNotes(
+  const sanitized = sanitizeNotes(
     required("Feed notes", childText(item, "description"))
   );
   const withoutItsFooter = withoutFooter(sanitized);
@@ -192,10 +192,10 @@ function episodeType(episodeLabel: string, value = "full"): EpisodeType {
   return type;
 }
 
-// The Feed notes are written on Spreaker and, until #361 has AI write the Show
-// notes from them, shown as-is as the page's Show notes, minus anything beyond
-// simple formatting. Every link opens in a new tab without access to the site.
-function sanitizeFeedNotes(html: string): string {
+// The Feed notes come from Spreaker and the Show notes from AI or a hand edit,
+// so either keeps only simple formatting. Every link opens in a new tab without
+// access to the site.
+export function sanitizeNotes(html: string): string {
   return sanitizeHtml(html, {
     allowedTags: ["p", "br", "a", "em", "strong", "i", "b", "ul", "ol", "li"],
     allowedAttributes: { a: ["href", "target", "rel"] },
@@ -223,7 +223,7 @@ const LINK_SCHEMES = ["http", "https", "mailto"];
 // that points to "the website below". As the live feed had it on 2026-12-18,
 // down to the no-break space after "thoughts!": should Spreaker ever send a
 // plain one, every Episode keeps its footer and the build log names each.
-const FEED_NOTES_FOOTER = sanitizeFeedNotes(
+const FEED_NOTES_FOOTER = sanitizeNotes(
   "Have questions, comments, criticisms, or topic ideas? Head over to the website below and let us know your thoughts!\u00a0<br /><br />" +
     '<a href="https://jestersprivilegepodcast.com">https://jestersprivilegepodcast.com</a><br /><br />' +
     "Follow us on...<br />" +

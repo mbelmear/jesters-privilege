@@ -1,3 +1,4 @@
+import { droppedLinks } from "@/content/dropped-links";
 import { buildRecord } from "@/lib/build-manifest";
 import type { Fetch } from "@/lib/download";
 import {
@@ -117,10 +118,18 @@ async function snapshotted(
   source: FeedSourceAdapter = memorySource(),
   store: SnapshotStore = memoryFiles().store
 ) {
-  const feed = createEpisodeFeed(source, store, { listen: SHOW, warn: quiet });
+  const feed = createEpisodeFeed(source, store, {
+    listen: SHOW,
+    droppedLinks,
+    warn: quiet,
+  });
   await store.write(await feed.lookUp({ warn: quiet }));
   // A fresh instance, as each of Next's workers is.
-  return createEpisodeFeed(source, store, { listen: SHOW, warn: quiet });
+  return createEpisodeFeed(source, store, {
+    listen: SHOW,
+    droppedLinks,
+    warn: quiet,
+  });
 }
 
 describe("createEpisodeFeed", () => {
@@ -155,7 +164,11 @@ describe("createEpisodeFeed", () => {
       const warn = jest.fn<void, [string]>();
       const source = memorySource({ saved });
       const { store } = memoryFiles();
-      const feed = createEpisodeFeed(source, store, { listen: SHOW, warn });
+      const feed = createEpisodeFeed(source, store, {
+        listen: SHOW,
+        droppedLinks,
+        warn,
+      });
       await store.write(await feed.lookUp());
       const [, second, first] = await feed.episodes();
       return {
@@ -225,10 +238,12 @@ describe("createEpisodeFeed", () => {
     const pieces = (guid: string, text: string) => ({
       [`${encodeURIComponent(guid)}.json`]: text,
     });
+    const showNotes = { status: "written", text: "<p>Notes.</p>" };
     const written = (text: string) =>
-      JSON.stringify({ recap: { status: "written", text } });
+      JSON.stringify({ recap: { status: "written", text }, showNotes });
     const failed = JSON.stringify({
       recap: { status: "failed", reason: "it has 1 sentence, not 2 or 3" },
+      showNotes,
     });
     const openings = async (saved: Record<string, string>) => {
       const feed = await snapshotted(memorySource({ saved }));
@@ -239,11 +254,15 @@ describe("createEpisodeFeed", () => {
       const source = memorySource({ saved });
       const feed = createEpisodeFeed(source, memoryFiles().store, {
         listen: SHOW,
+        droppedLinks,
         warn: quiet,
       });
       const snapshot = await feed.lookUp({ warn });
       const log = warn.mock.calls.map(([message]) => message);
-      return { snapshot, log: log.filter((m) => /Recap|AI-written/.test(m)) };
+      return {
+        snapshot,
+        log: log.filter((m) => /Recap|Show notes|AI-written/.test(m)),
+      };
     };
     const all = {
       ...pieces(CAPTIONED, written("One. Two.")),
@@ -284,9 +303,13 @@ describe("createEpisodeFeed", () => {
               status: "failed",
               reason: "it has 1 sentence, not 2 or 3",
             },
+            showNotes,
           },
         ],
-        [CAPTIONED, { recap: { status: "written", text: "One. Two." } }],
+        [
+          CAPTIONED,
+          { recap: { status: "written", text: "One. Two." }, showNotes },
+        ],
       ]);
     });
 
@@ -294,6 +317,7 @@ describe("createEpisodeFeed", () => {
       expect((await logOf(all)).log).toEqual([]);
       expect((await logOf({})).log).toEqual([
         'No Recap saved yet, so these open with their Feed notes: "Episode 3", "Episode 2", "Episode 1"',
+        'No Show notes saved yet, so these show their Feed notes: "Episode 3", "Episode 2", "Episode 1"',
       ]);
       expect((await logOf({ ...all, ...pieces(SAVED, failed) })).log).toEqual([
         'Episode "Episode 2" left without its Recap, which failed its guard: it has 1 sentence, not 2 or 3',
@@ -302,12 +326,21 @@ describe("createEpisodeFeed", () => {
 
     it.each([
       ["isn't JSON", "{"],
-      ["must hold a Recap", "[]"],
-      ["must hold a Recap", '{"recpa": {}}'],
-      ["must hold a Recap", JSON.stringify({ recap: { status: "written" } })],
-      ["must hold a Recap", written("  ")],
-      ["must hold a Recap", JSON.stringify({ recap: { status: "failed" } })],
-      ["must hold a Recap", JSON.stringify({ recap: { status: "new" } })],
+      ['must hold a "recap" or "showNotes"', "[]"],
+      ['must hold a "recap" or "showNotes"', '{"recpa": {}}'],
+      [
+        'must hold a "recap" or "showNotes"',
+        JSON.stringify({ recap: { status: "written" } }),
+      ],
+      ['must hold a "recap" or "showNotes"', written("  ")],
+      [
+        'must hold a "recap" or "showNotes"',
+        JSON.stringify({ recap: { status: "failed" } }),
+      ],
+      [
+        'must hold a "recap" or "showNotes"',
+        JSON.stringify({ recap: { status: "new" } }),
+      ],
     ])(
       "falls back, naming the Episode and file, when the saved file %s: %s",
       async (problem, text) => {
@@ -346,6 +379,7 @@ describe("createEpisodeFeed", () => {
       expect((await openings(saved))[1].byAi).toBe(false);
       expect((await logOf(saved)).log).toEqual([
         'No Recap saved yet, so these open with their Feed notes: "Episode 2"',
+        'No Show notes saved yet, so these show their Feed notes: "Episode 2"',
       ]);
     });
 
@@ -355,6 +389,131 @@ describe("createEpisodeFeed", () => {
       });
       const feed = await snapshotted(source);
       expect((await feed.episodes())[0].opening.byAi).toBe(false);
+    });
+  });
+
+  describe("each Episode's Show notes", () => {
+    const FOOTER =
+      "Have questions, comments, criticisms, or topic ideas? Head over to the website below and let us know your thoughts!\u00a0<br /><br />" +
+      '<a href="https://jestersprivilegepodcast.com">https://jestersprivilegepodcast.com</a><br /><br />' +
+      "Follow us on...<br />" +
+      '<b><a href="https://www.instagram.com/jestersprivilegepod/">Instagram</a></b><br />' +
+      '<b><a href="https://www.tiktok.com/@jestersprivilegepod">TikTok</a></b><br />' +
+      '<b><a href="https://youtube.com/channel/UC6oBtJOwPJferkFMSgjNDvw/">YouTube</a></b><br />';
+    const SAFE = 'target="_blank" rel="noopener noreferrer"';
+    const BOOK = "https://www.amazon.com/dp/B0C9N1DB9N?a=b&amp;ref=clp_hp_h_pc";
+    const SOCIAL = '<a href="https://www.instagram.com/jestersprivilegepod/">';
+    const showNotes = async (feedNotes: string, piece?: unknown) => {
+      const source = memorySource({
+        feedText: () =>
+          Promise.resolve(FEED.replace("About Episode 2.", feedNotes)),
+        saved: piece
+          ? {
+              [`${encodeURIComponent(SAVED)}.json`]: JSON.stringify({
+                showNotes: piece,
+              }),
+            }
+          : {},
+      });
+      return (await snapshotted(source)).showNotes({ guid: SAVED });
+    };
+
+    it("are the AI's where they're saved, cut to simple formatting with links that open safely", async () => {
+      expect(
+        await showNotes("About it.", {
+          status: "written",
+          text: `<p onclick="x()">A <em>book</em>: <a href="${BOOK}">Frame</a>.</p><script>alert(1)</script><p><a href="javascript:x()">No</a></p>`,
+        })
+      ).toEqual({
+        html: `<p>A <em>book</em>: <a href="${BOOK}" ${SAFE}>Frame</a>.</p><p><a>No</a></p>`,
+        byAi: true,
+      });
+    });
+
+    it.each([
+      ["none are saved", undefined],
+      ["they failed", { status: "failed", reason: "it has no words" }],
+    ])("are the Feed notes when %s", async (_, piece) => {
+      expect(await showNotes("<p>About it.</p>", piece)).toEqual({
+        html: "<p>About it.</p>",
+        byAi: false,
+      });
+    });
+
+    it.each([
+      [
+        "the footer, keeping the rest",
+        `One &amp; <em>two</em>.<br /><br /><b><a href="${BOOK}">Frame</a></b><br /><br />${FOOTER}`,
+        `One &amp; <em>two</em>.<br /><br /><b><a href="${BOOK}" ${SAFE}>Frame</a></b>`,
+      ],
+      [
+        "a dropped link's line between others",
+        `One.<br /><br /><b>${SOCIAL}Follow us.</a></b><br /><br />Two.`,
+        "One.<br /><br />Two.",
+      ],
+      [
+        "dropped links that share a line",
+        `One.<br />${SOCIAL}Us</a> | ${SOCIAL}Us again</a><br />Two.`,
+        "One.<br />Two.",
+      ],
+      [
+        "a dropped link's paragraph and list item",
+        `<p>One.</p><p>${SOCIAL}Us</a></p><ul><li>Two</li><li>${SOCIAL}Us</a></li></ul>`,
+        "<p>One.</p><ul><li>Two</li></ul>",
+      ],
+      [
+        "a list of only dropped links, and the last line",
+        `One.<ul><li>${SOCIAL}Us</a></li></ul>Two.<br /><br />${SOCIAL}Us</a>`,
+        "One.Two.",
+      ],
+      [
+        "a dropped link in a sentence, but not its words",
+        `Find us on ${SOCIAL}<b>Instagram</b></a> or <a href="${BOOK}">read</a>.`,
+        `Find us on <b>Instagram</b> or <a href="${BOOK}" ${SAFE}>read</a>.`,
+      ],
+      [
+        "a dropped link, leaving nothing of only blanks",
+        `<p> </p><p>${SOCIAL}Us</a></p>`,
+        "",
+      ],
+      [
+        "a dropped link, keeping a link of no letters beside it",
+        `One.<br /><a href="${BOOK}">📖</a> ${SOCIAL}Us</a>`,
+        `One.<br /><a href="${BOOK}" ${SAFE}>📖</a> Us`,
+      ],
+    ])("fall back without %s", async (_, feedNotes, html) => {
+      expect(await showNotes(feedNotes)).toEqual({ html, byAi: false });
+    });
+
+    it("leave Feed notes with nothing to drop as they are", async () => {
+      const spaced = "One.<br /><br /><br /><br />Two.<p></p>";
+      expect((await showNotes(spaced)).html).toBe(spaced);
+    });
+
+    it("are named in the log, with why, when they failed", async () => {
+      const warn = jest.fn<void, [string]>();
+      const source = memorySource({
+        saved: {
+          [`${encodeURIComponent(SAVED)}.json`]: JSON.stringify({
+            showNotes: { status: "failed", reason: "they have no words" },
+          }),
+        },
+      });
+      const feed = createEpisodeFeed(source, memoryFiles().store, {
+        listen: SHOW,
+        droppedLinks,
+        warn,
+      });
+      await feed.lookUp();
+      expect(warn).toHaveBeenCalledWith(
+        'Episode "Episode 2" left without its Show notes, which failed their guard: they have no words'
+      );
+    });
+
+    it("fail for an Episode the feed doesn't have", async () => {
+      await expect(
+        (await snapshotted()).showNotes({ guid: "nope" })
+      ).rejects.toThrow('The feed has no Episode with guid "nope"');
     });
   });
 
@@ -396,6 +555,7 @@ describe("createEpisodeFeed", () => {
     });
     const forCheck = createEpisodeFeed(source, memoryFiles().store, {
       listen: SHOW,
+      droppedLinks,
       warn: quiet,
     });
     const snapshot = await forCheck.lookUp({ warn: quiet });
@@ -421,6 +581,7 @@ describe("createEpisodeFeed", () => {
     const warn = jest.fn();
     const feed = createEpisodeFeed(memorySource(), memoryFiles().store, {
       listen: SHOW,
+      droppedLinks,
       warn: quiet,
     });
     await feed.lookUp({ warn });
@@ -433,6 +594,7 @@ describe("createEpisodeFeed", () => {
     const warn = jest.fn();
     const feed = createEpisodeFeed(memorySource(), memoryFiles().store, {
       listen: SHOW,
+      droppedLinks,
       warn,
     });
     await feed.lookUp({ warn });
@@ -453,10 +615,15 @@ describe("createEpisodeFeed", () => {
     await store.write(
       await createEpisodeFeed(source, store, {
         listen: SHOW,
+        droppedLinks,
         warn: quiet,
       }).lookUp({ warn: quiet })
     );
-    const feed = createEpisodeFeed(source, store, { listen: SHOW, warn });
+    const feed = createEpisodeFeed(source, store, {
+      listen: SHOW,
+      droppedLinks,
+      warn,
+    });
     await feed.listenLinks((await feed.episodes())[2]);
     expect(warn).toHaveBeenCalledWith(
       expect.stringMatching(/^Apple Podcasts doesn't list "Episode 1"/)
@@ -476,6 +643,7 @@ describe("createEpisodeFeed", () => {
   it("fails, saying to run the snapshot script, when there is no snapshot", async () => {
     const feed = createEpisodeFeed(memorySource(), memoryFiles().store, {
       listen: SHOW,
+      droppedLinks,
       warn: quiet,
     });
     await expect(feed.episodes()).rejects.toThrow(
@@ -489,7 +657,11 @@ describe("createEpisodeFeed", () => {
         feedText: () => Promise.reject(new Error("Feed answered 503")),
       }),
       memoryFiles().store,
-      { listen: SHOW, warn: quiet }
+      {
+        listen: SHOW,
+        droppedLinks,
+        warn: quiet,
+      }
     );
     await expect(feed.lookUp()).rejects.toThrow("Feed answered 503");
   });
@@ -497,6 +669,7 @@ describe("createEpisodeFeed", () => {
   it("reads the feed afresh, with no snapshot, for Transcribe", async () => {
     const feed = createEpisodeFeed(memorySource(), memoryFiles().store, {
       listen: SHOW,
+      droppedLinks,
       warn: quiet,
     });
     expect(await feed.freshEpisodes()).toHaveLength(3);
@@ -506,7 +679,7 @@ describe("createEpisodeFeed", () => {
     const feed = createEpisodeFeed(
       memorySource({ draft: true }),
       memoryFiles().store,
-      { listen: SHOW }
+      { listen: SHOW, droppedLinks }
     );
     expect(feed.address).toBe("https://www.spreaker.com/show/1/episodes/feed");
     expect(feed.draft).toBe(true);
@@ -525,6 +698,7 @@ describe("createEpisodeFeed", () => {
     it("is asked only of a source that has it", async () => {
       const feed = createEpisodeFeed(memorySource(), memoryFiles().store, {
         listen: SHOW,
+        droppedLinks,
         warn: quiet,
       });
       expect((await feed.lookUp({ warn: quiet })).lookups.spotify).toBe(
@@ -537,7 +711,11 @@ describe("createEpisodeFeed", () => {
       const feed = createEpisodeFeed(
         memorySource({ spotify: access }),
         memoryFiles().store,
-        { listen: SHOW, warn: quiet }
+        {
+          listen: SHOW,
+          droppedLinks,
+          warn: quiet,
+        }
       );
       const warn = jest.fn();
       const { lookups } = await feed.lookUp({ warn });

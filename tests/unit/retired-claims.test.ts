@@ -76,6 +76,10 @@ const RETIRED: [RegExp, string][] = [
     /\bEpisodes? (?:with|that has) a Transcript and no saved (?:file|pieces)\b|\bso far it writes one piece\b|\bthe writer's MODEL\b/i,
     "the Episode writer writes each piece an Episode lacks, the cleaned Transcript first, each job with its own model (#360)",
   ],
+  [
+    /\buntil #361\b|\bClaude writes two pieces\b|\bso far it writes two\b/i,
+    "AI writes the Show notes from the Feed notes and the Transcript, its third piece (#361)",
+  ],
 ];
 
 const LEFT_AS_WRITTEN = [
@@ -129,6 +133,9 @@ describe("retired claims", () => {
     "it reads the live feed, so name addresses the preview has",
     "takes each Episode that has a Transcript and no saved pieces, under",
     "// them on the branch. So far it writes one piece, the Recap.",
+    "Until #361 has AI write the Show notes from them, the Episode page shows",
+    "Claude writes two pieces of an Episode's page",
+    "So far it writes two: the cleaned Transcript, then the Recap",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });

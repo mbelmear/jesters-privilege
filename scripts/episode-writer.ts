@@ -13,6 +13,7 @@ import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { content } from "@/content";
+import { droppedLinks } from "@/content/dropped-links";
 import { feed } from "@/content/feed";
 import { claudeModel } from "@/lib/claude";
 import { fetchWithTimeout } from "@/lib/download";
@@ -46,7 +47,12 @@ async function main(): Promise<number> {
       save: (fileName, text) => writeFile(inBranch(fileName), text),
       log: (line) => console.log(line),
     },
-    { voiceGuide: content.voiceGuide, ...recapRules, spellings: SPELLINGS },
+    {
+      voiceGuide: content.voiceGuide,
+      ...recapRules,
+      droppedLinks,
+      spellings: SPELLINGS,
+    },
     {
       now: new Date(),
       anyAge: process.env.TRANSCRIBE_ANY_AGE === "true",

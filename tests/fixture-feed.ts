@@ -4,6 +4,7 @@
 // src/content/feed.ts, so a test that renders a page needs no build before it.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { droppedLinks } from "@/content/dropped-links";
 import { LIVE_FEED_URL, site } from "@/content/site";
 import {
   createEpisodeFeed,
@@ -61,7 +62,10 @@ export function fixtureFeed(): EpisodeFeed {
   let taken: Promise<void> | undefined;
   const snapshotted: SnapshotStore = {
     read: async () => {
-      taken ??= createEpisodeFeed(source, store, { listen: site.listen })
+      taken ??= createEpisodeFeed(source, store, {
+        listen: site.listen,
+        droppedLinks,
+      })
         .lookUp({ warn: () => {} })
         .then((snapshot) => store.write(snapshot));
       await taken;
@@ -69,7 +73,10 @@ export function fixtureFeed(): EpisodeFeed {
     },
     write: (snapshot) => store.write(snapshot),
   };
-  return createEpisodeFeed(source, snapshotted, { listen: site.listen });
+  return createEpisodeFeed(source, snapshotted, {
+    listen: site.listen,
+    droppedLinks,
+  });
 }
 
 // src/content/feed.ts, built on the fixture's feed.
@@ -82,6 +89,7 @@ export function contentFeed(
     feed,
     getEpisodes: () => feed.episodes(),
     getTranscript: (episode) => feed.transcript(episode),
+    getShowNotes: (episode) => feed.showNotes(episode),
     getEpisodeListenLinks: (episode) => feed.listenLinks(episode),
     getBuildRecord: () => feed.record(),
   };

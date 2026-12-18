@@ -61,11 +61,14 @@ test.describe("Episode page", () => {
   });
 
   test("shows Show notes with their links intact", async ({ page }) => {
-    await page.goto("/episodes/1");
+    await page.goto("/episodes/4");
     const notes = page.getByRole("region", { name: "Show notes" });
-    await expect(
-      notes.getByRole("link", { name: "Follow us on Instagram." })
-    ).toHaveAttribute("href", "https://www.instagram.com/jestersprivilege/");
+    const link = notes.getByRole("link", { name: "Summa Theologiae" });
+    await expect(link).toHaveAttribute(
+      "href",
+      "https://www.newadvent.org/summa/3168.htm"
+    );
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
 
   test("steps through the Episodes with next and previous", async ({

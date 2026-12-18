@@ -8,6 +8,8 @@ import type { Episode } from "@/lib/feed";
 import { chooseFeedSource, fixtureSource, liveSource } from "@/lib/feed-source";
 import { spotifyKey } from "@/lib/spotify-lookup";
 import type { ShownTranscript } from "@/lib/transcript";
+import type { ShowNotes } from "@/lib/show-notes";
+import { droppedLinks } from "./dropped-links";
 import { LIVE_FEED_URL, site } from "./site";
 
 const inRepo = (path: string) => join(process.cwd(), path);
@@ -64,7 +66,7 @@ export const feed = createEpisodeFeed(
     }
   ),
   feedSnapshot,
-  { listen: site.listen }
+  { listen: site.listen, droppedLinks }
 );
 
 // Every Episode, newest first.
@@ -75,6 +77,11 @@ export const getEpisodes = (): Promise<Episode[]> => feed.episodes();
 export const getTranscript = (
   episode: Pick<Episode, "guid">
 ): Promise<ShownTranscript | null> => feed.transcript(episode);
+
+// An Episode's Show notes, the AI's or, without them, its Feed notes.
+export const getShowNotes = (
+  episode: Pick<Episode, "guid">
+): Promise<ShowNotes> => feed.showNotes(episode);
 
 // The Episode's Listen link in each app the show is on; the build log names
 // each one that opens the show for want of the Episode's own.

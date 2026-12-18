@@ -43,6 +43,8 @@ on:
       - scripts/recap-rules.ts
       - src/lib/episode-writer.ts
       - src/lib/recap-guard.ts
+      - src/lib/show-notes.ts
+      - src/content/dropped-links.ts
       - src/lib/transcript-cleanup.ts
       - src/lib/hard-names.ts
       - src/lib/episode-pieces.ts

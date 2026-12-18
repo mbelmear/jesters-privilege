@@ -18,7 +18,12 @@ export type FailedPiece = { status: "failed"; reason: string };
 // A piece left out hasn't been written yet. A cleaned Transcript that passed is
 // a file of its own (`cleanedFileName`, src/lib/transcript.ts), so only a
 // failed one is kept here.
-export type EpisodePieces = { transcript?: FailedPiece; recap?: Piece };
+export type EpisodePieces = {
+  transcript?: FailedPiece;
+  recap?: Piece;
+  // Its text is HTML.
+  showNotes?: Piece;
+};
 
 // The file an Episode's pieces are saved as, named as its Transcript's is
 // (`transcriptFileName`).
@@ -33,6 +38,22 @@ export function serializePieces(pieces: EpisodePieces): string {
 // Each Episode's saved pieces, by feed GUID; an Episode with none is left out.
 export type SavedPieces = ReadonlyMap<string, EpisodePieces>;
 
+// The pieces whose absence the build log names. A failed Transcript is named by
+// the Episode feed, which knows whether a hand-made one took its place.
+const SHOWN_PIECES = ["recap", "showNotes"] as const;
+type ShownPiece = (typeof SHOWN_PIECES)[number];
+
+const PIECES: { [P in ShownPiece]: { failed: string; missing: string } } = {
+  recap: {
+    failed: "Recap, which failed its guard",
+    missing: "No Recap saved yet, so these open with their Feed notes",
+  },
+  showNotes: {
+    failed: "Show notes, which failed their guard",
+    missing: "No Show notes saved yet, so these show their Feed notes",
+  },
+};
+
 // Reads every Episode's saved pieces. One that's missing, failed or unreadable
 // never fails the build, since each piece has a fallback; the log names the
 // Episode and why. Those with nothing saved share one line, since that's every
@@ -46,7 +67,7 @@ export async function loadPieces(
   }
 ): Promise<SavedPieces> {
   const found = new Map<string, EpisodePieces>();
-  const missing: string[] = [];
+  const missing: { [P in ShownPiece]: string[] } = { recap: [], showNotes: [] };
   const files = await Promise.all(
     episodes.map(async ({ guid, title }) => {
       const fileName = piecesFileName(guid);
@@ -65,23 +86,22 @@ export async function loadPieces(
   for (const file of files) {
     if (file === undefined) continue;
     const { guid, title, pieces } = file;
-    if (pieces === null) {
-      missing.push(`"${title}"`);
-      continue;
-    }
-    found.set(guid, pieces);
-    if (pieces.recap === undefined) {
-      missing.push(`"${title}"`);
-    } else if (pieces.recap.status === "failed") {
-      io.warn(
-        `Episode "${title}" left without its Recap, which failed its guard: ${pieces.recap.reason}`
-      );
+    if (pieces !== null) found.set(guid, pieces);
+    for (const name of SHOWN_PIECES) {
+      const piece = pieces?.[name];
+      if (piece === undefined) {
+        missing[name].push(`"${title}"`);
+      } else if (piece.status === "failed") {
+        io.warn(
+          `Episode "${title}" left without its ${PIECES[name].failed}: ${piece.reason}`
+        );
+      }
     }
   }
-  if (missing.length > 0) {
-    io.warn(
-      `No Recap saved yet, so these open with their Feed notes: ${missing.join(", ")}`
-    );
+  for (const name of SHOWN_PIECES) {
+    if (missing[name].length > 0) {
+      io.warn(`${PIECES[name].missing}: ${missing[name].join(", ")}`);
+    }
   }
   return found;
 }
@@ -115,6 +135,7 @@ function toPieces(named: string, value: unknown): EpisodePieces {
   const recap = "recap" in held ? toPiece(held.recap) : undefined;
   const transcript =
     "transcript" in held ? toPiece(held.transcript) : undefined;
+  const showNotes = "showNotes" in held ? toPiece(held.showNotes) : undefined;
   // `{}` is a file emptied by hand, to have its pieces written again. Anything
   // else without a piece is a slip, which mustn't be written over.
   const emptied =
@@ -124,10 +145,14 @@ function toPieces(named: string, value: unknown): EpisodePieces {
     Object.keys(value).length === 0;
   if (
     recap === null ||
-    (recap === undefined && transcript === undefined && !emptied)
+    showNotes === null ||
+    (recap === undefined &&
+      showNotes === undefined &&
+      transcript === undefined &&
+      !emptied)
   ) {
     throw new Error(
-      `${named} must hold a Recap: {"recap": {"status": "written", "text": "..."}}, or "failed" with a "reason"`
+      `${named} must hold a "recap" or "showNotes", each {"status": "written", "text": "..."}, or "failed" with a "reason"`
     );
   }
   if (transcript === null || transcript?.status === "written") {
@@ -138,6 +163,7 @@ function toPieces(named: string, value: unknown): EpisodePieces {
   return {
     ...(transcript && { transcript }),
     ...(recap && { recap }),
+    ...(showNotes && { showNotes }),
   };
 }
 

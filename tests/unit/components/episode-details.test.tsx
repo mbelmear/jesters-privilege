@@ -1,17 +1,24 @@
 import { render, screen, within } from "@testing-library/react";
 import { axe } from "jest-axe";
 import { content } from "@/content";
-import { getEpisodes } from "@/content/feed";
+import { getEpisodes, getShowNotes } from "@/content/feed";
 import { findEpisode, type Episode } from "@/lib/feed";
 import type { EpisodeListenLink } from "@/lib/episode-listen-links";
+import type { ShowNotes } from "@/lib/show-notes";
 import type { ShownTranscript } from "@/lib/transcript";
 import { EpisodeDetails } from "@/components/episode-details";
 
 // The fixture's Episodes, read through the feed's snapshot
 // (tests/fixture-feed.ts).
 let episodes: Episode[];
+let showNotes: Map<string, ShowNotes>;
 beforeAll(async () => {
   episodes = await getEpisodes();
+  showNotes = new Map(
+    await Promise.all(
+      episodes.map(async (e) => [e.guid, await getShowNotes(e)] as const)
+    )
+  );
 });
 
 const appleLink = {
@@ -24,16 +31,21 @@ function renderEpisode(
   {
     transcript = null,
     listenLinks = [appleLink],
+    notes = undefined,
   }: {
+    notes?: ShowNotes;
     transcript?: ShownTranscript | null;
     listenLinks?: readonly EpisodeListenLink[];
   } = {}
 ) {
   const sequence = findEpisode(episodes, address);
-  if (!sequence) throw new Error(`The fixture has no Episode at ${address}`);
+  const shown = notes ?? showNotes.get(sequence?.episode.guid ?? "");
+  if (!sequence || !shown)
+    throw new Error(`The fixture has no Episode at ${address}`);
   return render(
     <EpisodeDetails
       sequence={sequence}
+      showNotes={shown}
       transcript={transcript}
       listenLinks={listenLinks}
       copy={content.episodePage}
@@ -60,7 +72,7 @@ describe("EpisodeDetails", () => {
     expect(screen.getByText("38 min")).toBeInTheDocument();
   });
 
-  const recapNote = content.episodePage.recapNote.text;
+  const aiNote = content.episodePage.aiNote.text;
 
   it("opens with the Episode's Recap, saying beside it that AI wrote it", () => {
     renderEpisode(["2"]);
@@ -68,14 +80,14 @@ describe("EpisodeDetails", () => {
       /^Paul called himself a fool for Christ, and the holy/
     );
     expect(recap).toHaveTextContent("barefoot in winter with stones to throw");
-    expect(recap.nextElementSibling).toHaveTextContent(recapNote);
+    expect(recap.nextElementSibling).toHaveTextContent(aiNote);
   });
 
   it("opens with the Feed notes' excerpt, and no word of AI, without a Recap", () => {
     renderEpisode(["bonus", "listener-confessions-christmas-edition"]);
     const header = screen.getByRole("article").querySelector("header");
     expect(header).toHaveTextContent(/A short bonus for the season\..*…/);
-    expect(screen.queryByText(recapNote)).not.toBeInTheDocument();
+    expect(screen.queryByText(aiNote)).not.toBeInTheDocument();
   });
 
   it("labels a bonus Episode in place of a number", () => {
@@ -113,14 +125,37 @@ describe("EpisodeDetails", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("shows the Show notes with their links and line breaks intact", () => {
+  it("shows the Show notes AI wrote, with their links, saying so after them", () => {
+    renderEpisode(["4"]);
+    const notes = screen.getByRole("region", { name: "Show notes" });
+    expect(notes).toHaveTextContent(/^Show notesAquinas thought/);
+    expect(
+      within(notes).getByRole("link", { name: /Summa Theologiae$/ })
+    ).toHaveAttribute("href", "https://www.newadvent.org/summa/3168.htm");
+    expect(notes.querySelectorAll("a[target=_blank]")).toHaveLength(2);
+    expect(notes.lastElementChild).toHaveTextContent(aiNote);
+  });
+
+  it("shows the Feed notes, with their line breaks and no word of AI, until AI has written Show notes", () => {
     renderEpisode(["1"]);
     const notes = screen.getByRole("region", { name: "Show notes" });
     expect(notes).toHaveTextContent(/^Show notesEvery court needs a Fool/);
     expect(
-      within(notes).getByRole("link", { name: "Follow us on Instagram." })
-    ).toHaveAttribute("href", "https://www.instagram.com/jestersprivilege/");
-    expect(notes.querySelectorAll("br")).toHaveLength(4);
+      within(notes).getByRole("link", { name: /^Send us a Question/ })
+    ).toHaveAttribute(
+      "href",
+      "https://jestersprivilegepodcast.com/speak-freely"
+    );
+    expect(notes).not.toHaveTextContent("Instagram");
+    expect(notes.querySelectorAll("br")).toHaveLength(2);
+    expect(notes).not.toHaveTextContent(aiNote);
+  });
+
+  it("has no Show notes section when nothing is left to show in it", () => {
+    renderEpisode(["1"], { notes: { html: "", byAi: false } });
+    expect(
+      screen.queryByRole("region", { name: "Show notes" })
+    ).not.toBeInTheDocument();
   });
 
   it("links to the Episodes published before and after", () => {
