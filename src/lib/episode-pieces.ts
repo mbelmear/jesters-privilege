@@ -115,7 +115,17 @@ function toPieces(named: string, value: unknown): EpisodePieces {
   const recap = "recap" in held ? toPiece(held.recap) : undefined;
   const transcript =
     "transcript" in held ? toPiece(held.transcript) : undefined;
-  if (recap === null || (recap === undefined && transcript === undefined)) {
+  // `{}` is a file emptied by hand, to have its pieces written again. Anything
+  // else without a piece is a slip, which mustn't be written over.
+  const emptied =
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.keys(value).length === 0;
+  if (
+    recap === null ||
+    (recap === undefined && transcript === undefined && !emptied)
+  ) {
     throw new Error(
       `${named} must hold a Recap: {"recap": {"status": "written", "text": "..."}}, or "failed" with a "reason"`
     );

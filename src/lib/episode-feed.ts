@@ -99,8 +99,7 @@ export type EpisodeFeed = {
   // feed can't be read or breaks a rule; a Transcript, saved piece or lookup
   // that fails never does, and `warn` names each Episode left without its
   // Transcript or its Recap, each whose cleaned Transcript failed, each whose
-  // Feed notes keep their footer, and each
-  // app whose lookup failed.
+  // Feed notes keep their footer, and each app whose lookup failed.
   lookUp(options?: { warn?: (message: string) => void }): Promise<FeedSnapshot>;
   // The feed's Episodes read afresh, for a run with no snapshot that needs
   // nothing else (Transcribe).

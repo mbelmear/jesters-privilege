@@ -6,7 +6,7 @@ import type { EpisodeModel, ModelJob } from "./episode-writer";
 
 // The model for each job; change it here alone. maxTokens is room for the
 // thinking as well as the answer: a cleanup answers with the whole Transcript,
-// so it gets the most Sonnet gives.
+// so it gets the most Sonnet 5.5 gives (Anthropic's models page, 2026-12-18).
 export const JOBS = {
   cleanup: { model: "claude-sonnet-5-5", effort: "medium", maxTokens: 128_000 },
   writing: { model: "claude-opus-5-5", effort: "high", maxTokens: 16_000 },

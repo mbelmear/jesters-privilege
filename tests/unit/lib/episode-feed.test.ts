@@ -303,7 +303,7 @@ describe("createEpisodeFeed", () => {
     it.each([
       ["isn't JSON", "{"],
       ["must hold a Recap", "[]"],
-      ["must hold a Recap", "{}"],
+      ["must hold a Recap", '{"recpa": {}}'],
       ["must hold a Recap", JSON.stringify({ recap: { status: "written" } })],
       ["must hold a Recap", written("  ")],
       ["must hold a Recap", JSON.stringify({ recap: { status: "failed" } })],

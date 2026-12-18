@@ -20,11 +20,16 @@ export function cleanupProblem(
     return `it has ${cleaned.length} cues, not ${raw.length}`;
   }
   for (const [i, cue] of cleaned.entries()) {
-    const start = raw[i]?.startSeconds;
-    if (cue.at !== start) {
-      return `its cue ${i + 1} starts at ${cue.at} seconds, not ${start}`;
+    const { startSeconds, text } = raw[i] ?? {};
+    if (cue.at !== startSeconds) {
+      return `its cue ${i + 1} starts at ${cue.at} seconds, not ${startSeconds}`;
     }
-    if (cue.text.trim() === "") {
+    // A cue such as "♪" had none to keep, but an empty one would be dropped.
+    const hadWords = wordsOf(text ?? "").length > 0;
+    if (
+      cue.text.trim() === "" ||
+      (hadWords && wordsOf(cue.text).length === 0)
+    ) {
       return `its cue at ${cue.at} seconds has no words`;
     }
   }

@@ -18,10 +18,10 @@ export function tryCleanup(
   }));
   if (answer.length === cues.length) {
     for (const [i, cue] of cues.entries()) {
-      const after = answer.slice(i, i + 1);
-      if (changedWords([cue], after).changed === 0) continue;
+      const after = answer[i];
+      if (!after || changedWords([cue], [after]).changed === 0) continue;
       log(`${cue.startSeconds} seconds: ${cue.text}`);
-      log(`        -> ${after.map(({ text }) => text).join("")}`);
+      log(`        -> ${after.text}`);
     }
   }
   const problem = cleanupProblem(cues, answer);

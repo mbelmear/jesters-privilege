@@ -114,13 +114,34 @@ describe("runEpisodeWriter", () => {
   });
 
   it("never rewrites a saved file, so a hand edit to it sticks", async () => {
-    const files = { "ep-3.json": "edited by hand" };
-    const { io, asked, log } = branch({ files });
     const byHand = { ...scheduled, anyAge: true };
+    const edited = JSON.stringify({
+      recap: { status: "written", text: "Edited by hand. Still here." },
+    });
+    const files = { "ep-3.json": edited };
+    const { io, asked, log } = branch({ files });
     expect(await runEpisodeWriter([prophets], io, copy, byHand)).toBe(0);
-    expect(files).toEqual({ "ep-3.json": "edited by hand" });
+    expect(files).toEqual({ "ep-3.json": edited });
     expect(asked).toEqual([]);
     expect(log).toEqual(["::notice::Every Episode has its AI-written pieces"]);
+  });
+
+  it("leaves a saved file it can't read alone, and says so", async () => {
+    const files = { "ep-3.json": "edited badly" };
+    const { io, asked, log } = branch({ files, cleaned: {} });
+    expect(await runEpisodeWriter([prophets], io, copy, scheduled)).toBe(0);
+    expect(files).toEqual({ "ep-3.json": "edited badly" });
+    expect(asked).toEqual([]);
+    expect(log).toEqual([
+      "::warning::The AI-written pieces of \"Mockery and the Prophets\" are left as they are, since they can't be read: ep-3.json isn't JSON",
+    ]);
+  });
+
+  it("writes everything for an Episode whose file was emptied to {}", async () => {
+    const { io, files, recap } = branch({ files: { "ep-3.json": "{}\n" } });
+    await runEpisodeWriter([prophets], io, copy, scheduled);
+    expect(Object.keys(files)).toEqual(["ep-3.json"]);
+    expect(recap("ep-3")).toEqual({ status: "written", text: PASSING });
   });
 
   describe("by age", () => {
@@ -145,7 +166,7 @@ describe("runEpisodeWriter", () => {
       ).toBe(0);
       expect(Object.keys(files)).toEqual(["ep-3.json"]);
       expect(log).toEqual([
-        '::notice::Left without AI-written pieces, being older than 7 days: "The Holy Fool", "Celebrity Pastors". Run workflow on Transcribe writes them.',
+        '::notice::Left lacking AI-written pieces, being older than 7 days: "The Holy Fool", "Celebrity Pastors". Run workflow on Transcribe writes them.',
         '::notice::Saved the Recap of "Mockery and the Prophets" in ep-3.json',
       ]);
     });
@@ -273,7 +294,8 @@ describe("runEpisodeWriter", () => {
   });
 
   describe("the cleaned Transcript", () => {
-    // As Whisper writes it, a space before each cue's words.
+    // Made up, in the shape Whisper gave Episodes 1 to 3 (read 2026-12-18): a
+    // space before each cue's words, its times to the millisecond.
     const RAW = [
       "WEBVTT",
       "",
@@ -367,6 +389,11 @@ describe("runEpisodeWriter", () => {
         "its cue at 3723.004 seconds has no words",
       ],
       [
+        "leaves a cue only punctuation",
+        GOOD.map((cue, i) => (i === 2 ? { ...cue, text: "…" } : cue)),
+        "its cue at 3723.004 seconds has no words",
+      ],
+      [
         "changes more than 10% of the words",
         GOOD.map((cue, i) =>
           i === 2 ? { ...cue, text: "Then Van Til left." } : cue
@@ -397,8 +424,10 @@ describe("runEpisodeWriter", () => {
         expect(log[0]).toBe(
           `::warning::The cleaned Transcript of "Mockery and the Prophets" failed its guard, so its page shows the raw one: ${reason}`
         );
-        // The Recap is written from the raw one instead.
+        // The Recap is written from the raw one instead,
+        // without the names to spell, which its guard wouldn't find there.
         expect(asked[1].prompt).toContain("so stanchik walks");
+        expect(asked[1].system).not.toContain("Stańczyk");
       }
     );
 
@@ -450,6 +479,7 @@ describe("runEpisodeWriter", () => {
 
     it("keeps its recorded failure when the Recap can't be written, so only the Recap is asked for again", async () => {
       const first = uncleaned(GOOD.slice(1), {
+        // Made up.
         answers: [new Error("529 overloaded")],
       });
       await runEpisodeWriter([prophets], first.io, copy, scheduled);
@@ -462,6 +492,7 @@ describe("runEpisodeWriter", () => {
     });
 
     it.each([
+      // Made up.
       ["fails", new Error("529 overloaded"), "529 overloaded"],
       [
         "answers something else",
@@ -478,10 +509,23 @@ describe("runEpisodeWriter", () => {
         expect(files).toEqual({});
         expect(asked).toHaveLength(1);
         expect(log).toEqual([
-          `::warning::No cleaned Transcript written for "Mockery and the Prophets", so its Recap waits for the next run too: ${problem}`,
+          `::warning::No cleaned Transcript written for "Mockery and the Prophets", and its Recap waits for the next run with it: ${problem}`,
         ]);
       }
     );
+
+    it("says nothing of a Recap that's already saved when the model fails", async () => {
+      const json = JSON.stringify({ recap: failed("").recap });
+      const { io, log } = uncleaned([], {
+        files: { "ep-3.json": json },
+        // Made up.
+        cleanups: [new Error("529 overloaded")],
+      });
+      await runEpisodeWriter([prophets], io, copy, scheduled);
+      expect(log).toEqual([
+        '::warning::No cleaned Transcript written for "Mockery and the Prophets": 529 overloaded',
+      ]);
+    });
 
     it("fails the run when it can't be saved, and goes on to the next Episode", async () => {
       const { io, log } = uncleaned(GOOD, {
@@ -490,6 +534,7 @@ describe("runEpisodeWriter", () => {
       const full = {
         ...io,
         save: async () => {
+          // Made up.
           throw new Error("ENOSPC: no space left");
         },
       };

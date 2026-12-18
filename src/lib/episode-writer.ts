@@ -33,6 +33,7 @@ import {
   parseTranscript,
   writeCues,
   type Cue,
+  type TranscriptText,
 } from "./transcript";
 import { cleanupProblem, type CleanedCue } from "./transcript-cleanup";
 
@@ -105,22 +106,26 @@ export async function runEpisodeWriter(
     return 0;
   }
   const found = await Promise.all(
-    episodes.map(async (episode) => {
-      const saved = await savedWork(episode, io);
-      return isDone(saved) ? [] : [{ episode, saved }];
-    })
+    episodes.map(async (episode) => ({
+      episode,
+      saved: await savedWork(episode, io),
+    }))
   );
-  const works = found.flat();
+  const works = found.flatMap(({ episode, saved }) =>
+    saved === null || isDone(saved) ? [] : [{ episode, saved }]
+  );
   const needed = works.map(({ episode }) => episode);
   if (needed.length === 0) {
-    io.log("::notice::Every Episode has its AI-written pieces");
+    if (found.every(({ saved }) => saved !== null)) {
+      io.log("::notice::Every Episode has its AI-written pieces");
+    }
     return 0;
   }
   const taken = needed.filter((e) => run.anyAge || isNew(e, run));
   const older = needed.filter((e) => !taken.includes(e));
   if (older.length > 0) {
     io.log(
-      `::notice::Left without AI-written pieces, being older than ${NEW_FOR_DAYS} days: ${titles(older)}. Run workflow on Transcribe writes them.`
+      `::notice::Left lacking AI-written pieces, being older than ${NEW_FOR_DAYS} days: ${titles(older)}. Run workflow on Transcribe writes them.`
     );
   }
   if (run.pullRequest || model === null) {
@@ -145,36 +150,34 @@ export async function runEpisodeWriter(
   return failed ? 1 : 0;
 }
 
-// What the branch holds for an Episode. Pieces that can't be read are left for
-// whoever edited them, and the build's log names them (`loadPieces`).
-type SavedWork =
-  | { kind: "unreadable" }
-  | { kind: "read"; cleaned: string | null; pieces: EpisodePieces };
+// What the branch holds for an Episode.
+type SavedWork = { cleaned: string | null; pieces: EpisodePieces };
 
+// Null, with the log saying why, when its pieces can't be read: they're left
+// for whoever edited them to mend.
 async function savedWork(
-  { guid }: WritableEpisode,
+  { guid, title }: WritableEpisode,
   io: EpisodeWriterIO
-): Promise<SavedWork> {
+): Promise<SavedWork | null> {
   const cleaned = await io.saved(cleanedFileName(guid));
   const fileName = piecesFileName(guid);
   const text = await io.saved(fileName);
-  if (text === null) return { kind: "read", cleaned, pieces: {} };
+  if (text === null) return { cleaned, pieces: {} };
   try {
-    return { kind: "read", cleaned, pieces: parsePieces(fileName, text) };
-  } catch {
-    return { kind: "unreadable" };
+    return { cleaned, pieces: parsePieces(fileName, text) };
+  } catch (error: unknown) {
+    io.log(
+      `::warning::The AI-written pieces of "${title}" are left as they are, since they can't be read: ${errorMessage(error)}`
+    );
+    return null;
   }
 }
 
-const isDone = (saved: SavedWork) =>
-  saved.kind === "unreadable" ||
-  (!lacksCleanup(saved) && saved.pieces.recap !== undefined);
-
-const lacksCleanup = ({
-  cleaned,
-  pieces,
-}: Pick<SavedWork & { kind: "read" }, "cleaned" | "pieces">) =>
+const lacksCleanup = ({ cleaned, pieces }: SavedWork) =>
   cleaned === null && pieces.transcript === undefined;
+
+const isDone = (saved: SavedWork) =>
+  !lacksCleanup(saved) && saved.pieces.recap !== undefined;
 
 // What was paid for couldn't be saved, which fails the run.
 class SaveError extends Error {}
@@ -190,7 +193,6 @@ async function writePieces(
   model: EpisodeModel,
   copy: WriterCopy
 ): Promise<void> {
-  if (saved.kind === "unreadable") return;
   const { title } = episode;
   const raw = await io.transcript(episode);
   if (raw === null) {
@@ -210,8 +212,19 @@ async function writePieces(
   let { cleaned, pieces } = saved;
 
   if (lacksCleanup(saved)) {
-    const cleanup = await cleanedTranscript(episode, raw, io, model, copy);
-    if (cleanup === null) return;
+    let cleanup: Cleanup;
+    try {
+      cleanup = await cleanedTranscript(raw, model, copy);
+    } catch (error: unknown) {
+      const waiting =
+        pieces.recap === undefined
+          ? ", and its Recap waits for the next run with it"
+          : "";
+      io.log(
+        `::warning::No cleaned Transcript written for "${title}"${waiting}: ${oneLine(errorMessage(error))}`
+      );
+      return;
+    }
     if (cleanup.status === "written") {
       const fileName = cleanedFileName(episode.guid);
       cleaned = cleanup.text;
@@ -229,7 +242,11 @@ async function writePieces(
   }
 
   if (pieces.recap !== undefined) return;
-  const recap = await recapFor(episode, cleaned ?? raw, io, model, copy);
+  const source =
+    cleaned === null
+      ? { vtt: raw, cleaned: false }
+      : { vtt: cleaned, cleaned: true };
+  const recap = await recapFor(episode, source, io, model, copy);
   if (recap === null) return;
   await save(piecesFile, serializePieces({ ...pieces, recap }));
   io.log(
@@ -242,44 +259,39 @@ async function writePieces(
 const titles = (episodes: readonly WritableEpisode[]) =>
   episodes.map(({ title }) => `"${title}"`).join(", ");
 
+type Cleanup = { status: "written"; text: string } | FailedPiece;
+
 // The raw Transcript cleaned, as WebVTT with the raw one's cue times, and
-// guarded; or null, with the log saying why, when the model gave none.
+// guarded. Throws when the model gave none.
 async function cleanedTranscript(
-  episode: WritableEpisode,
   raw: string,
-  io: EpisodeWriterIO,
   model: EpisodeModel,
   copy: WriterCopy
-): Promise<{ status: "written"; text: string } | FailedPiece | null> {
-  try {
-    const cues = parseCues(raw);
-    const answer = parseCleanupAnswer(await model(cleanupRequest(cues, copy)));
-    const reason = cleanupProblem(cues, answer);
-    if (reason !== null) return { status: "failed", reason };
-    const text = writeCues(
-      cues.map((cue, i) => ({ ...cue, text: answer[i]?.text ?? cue.text }))
-    );
-    return { status: "written", text };
-  } catch (error: unknown) {
-    io.log(
-      `::warning::No cleaned Transcript written for "${episode.title}", so its Recap waits for the next run too: ${oneLine(errorMessage(error))}`
-    );
-    return null;
-  }
+): Promise<Cleanup> {
+  const cues = parseCues(raw);
+  const answer = parseCleanupAnswer(await model(cleanupRequest(cues, copy)));
+  const reason = cleanupProblem(cues, answer);
+  if (reason !== null) return { status: "failed", reason };
+  const text = writeCues(
+    cues.map((cue, i) => ({ ...cue, text: answer[i]?.text ?? cue.text }))
+  );
+  return { status: "written", text };
 }
 
 // The Episode's Recap, guarded, or null, with the log saying why, when there
 // is nothing to save.
 async function recapFor(
   episode: WritableEpisode,
-  vtt: string,
+  { vtt, cleaned }: TranscriptText,
   io: EpisodeWriterIO,
   model: EpisodeModel,
   copy: WriterCopy
 ): Promise<Piece | null> {
   try {
     const sources = sourcesOf(episode, vtt);
-    const answer = parseRecapAnswer(await model(recapRequest(sources, copy)));
+    const answer = parseRecapAnswer(
+      await model(recapRequest(sources, cleaned, copy))
+    );
     const recap = oneLine(answer.recap);
     const reason = checkRecap({ ...answer, recap }, sources, copy);
     return reason === null
@@ -387,9 +399,19 @@ function parseCleanupAnswer(value: unknown): CleanedCue[] {
   });
 }
 
-function recapRequest(sources: Sources, copy: WriterCopy): ModelRequest {
+// `cleaned` says whether the Transcript is the cleaned one. Only then is the
+// model given the names to spell: the raw one misspells them, so a Recap that
+// spelled one right would fail its guard.
+function recapRequest(
+  sources: Sources,
+  cleaned: boolean,
+  copy: WriterCopy
+): ModelRequest {
   const { voiceGuide, jesters, neverNamed } = copy;
   const spellings = copy.spellings.filter((name) => !neverNamed.includes(name));
+  const spelling = cleaned
+    ? ` Names and terms that come up on the show, spelled right, to use only if this Episode has them: ${spellings.join(", ")}.`
+    : "";
   const bullets = (lines: readonly string[]) =>
     lines.map((line) => `- ${line}`).join("\n");
   return {
@@ -408,7 +430,7 @@ These passages from the site have the right voice. Learn from how they sound, an
 ${bullets(voiceGuide.examples)}
 </examples>
 
-The Transcript was made by a machine, which mishears names. Where the Feed notes spell a name, use that spelling. Where only the Transcript has it and it looks misheard, leave that person out. Names and terms that come up on the show, spelled right, to use only if this Episode has them: ${spellings.join(", ")}. Never name the Jesters' own church, ${neverNamed.join(" or ")}.`,
+The Transcript was made by a machine, which mishears names. Where the Feed notes spell a name, use that spelling. Where only the Transcript has it and it looks misheard, leave that person out.${spelling} Never name the Jesters' own church, ${neverNamed.join(" or ")}.`,
     prompt: `<episode_title>${sources.title}</episode_title>
 
 <feed_notes>

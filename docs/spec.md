@@ -191,7 +191,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
   - Each paragraph has a timestamp in the margin, like verse numbers.
   - Tapping a timestamp seeks the player.
   - The paragraph currently playing is highlighted.
-  - A note says a machine wrote it and invites corrections through Speak Freely.
+  - A note says a machine wrote it, and whether AI then cleaned it, and invites corrections through Speak Freely.
 
 ### Persistent player
 
