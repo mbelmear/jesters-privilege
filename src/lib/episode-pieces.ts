@@ -12,10 +12,13 @@ import { oneLine } from "./one-line";
 
 // A piece that failed its guard is kept as failed, with why, and the page
 // uses that piece's fallback.
-export type Piece =
-  { status: "written"; text: string } | { status: "failed"; reason: string };
+export type Piece = { status: "written"; text: string } | FailedPiece;
+export type FailedPiece = { status: "failed"; reason: string };
 
-export type EpisodePieces = { recap: Piece };
+// A piece left out hasn't been written yet. A cleaned Transcript that passed is
+// a file of its own (`cleanedFileName`, src/lib/transcript.ts), so only a
+// failed one is kept here.
+export type EpisodePieces = { transcript?: FailedPiece; recap?: Piece };
 
 // The file an Episode's pieces are saved as, named as its Transcript's is
 // (`transcriptFileName`).
@@ -67,7 +70,9 @@ export async function loadPieces(
       continue;
     }
     found.set(guid, pieces);
-    if (pieces.recap.status === "failed") {
+    if (pieces.recap === undefined) {
+      missing.push(`"${title}"`);
+    } else if (pieces.recap.status === "failed") {
       io.warn(
         `Episode "${title}" left without its Recap, which failed its guard: ${pieces.recap.reason}`
       );
@@ -75,13 +80,13 @@ export async function loadPieces(
   }
   if (missing.length > 0) {
     io.warn(
-      `No AI-written pieces saved yet, so these open with their Feed notes: ${missing.join(", ")}`
+      `No Recap saved yet, so these open with their Feed notes: ${missing.join(", ")}`
     );
   }
   return found;
 }
 
-function parsePieces(fileName: string, text: string): EpisodePieces {
+export function parsePieces(fileName: string, text: string): EpisodePieces {
   let value: unknown;
   try {
     value = JSON.parse(text);
@@ -106,16 +111,24 @@ export function parseSavedPieces(value: unknown): SavedPieces {
 }
 
 function toPieces(named: string, value: unknown): EpisodePieces {
-  const recap =
-    typeof value === "object" && value !== null && "recap" in value
-      ? toPiece(value.recap)
-      : null;
-  if (recap === null) {
+  const held = typeof value === "object" && value !== null ? value : {};
+  const recap = "recap" in held ? toPiece(held.recap) : undefined;
+  const transcript =
+    "transcript" in held ? toPiece(held.transcript) : undefined;
+  if (recap === null || (recap === undefined && transcript === undefined)) {
     throw new Error(
       `${named} must hold a Recap: {"recap": {"status": "written", "text": "..."}}, or "failed" with a "reason"`
     );
   }
-  return { recap };
+  if (transcript === null || transcript?.status === "written") {
+    throw new Error(
+      `${named} may hold only a failed "transcript", with a "reason": a cleaned one is a file of its own`
+    );
+  }
+  return {
+    ...(transcript && { transcript }),
+    ...(recap && { recap }),
+  };
 }
 
 // The text goes on one line, since a hand edit may wrap it.

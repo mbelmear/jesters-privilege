@@ -44,29 +44,43 @@ const passing = answer(PASSING, {
   others: ["Elijah", "Martin Luther"],
 });
 
-// A transcripts branch holding `files`, where every Episode has the Transcript
-// above, and a fake model that gives `answers` in turn, throwing any that is
-// an Error. Every answer and error in this file is made up.
+const everyEpisode = {
+  "ep-3": TRANSCRIPT,
+  "ep-2": TRANSCRIPT,
+  "ep-1": TRANSCRIPT,
+};
+
+// A transcripts branch holding `files`, where every Episode has the raw
+// Transcript above and, unless `cleaned` says otherwise, a cleaned one that
+// changes nothing. The fake model answers each job's calls in turn (`answers`
+// for writing, `cleanups` for cleanup), throwing any that is an Error. Every
+// answer and error in this file is made up.
 function branch({
   files = {},
   answers = [passing],
-  transcripts = { "ep-3": TRANSCRIPT, "ep-2": TRANSCRIPT, "ep-1": TRANSCRIPT },
+  cleanups = [],
+  transcripts = everyEpisode,
+  cleaned = everyEpisode,
 }: {
   files?: Record<string, string>;
   answers?: unknown[];
+  cleanups?: unknown[];
   transcripts?: Record<string, string>;
+  cleaned?: Record<string, string>;
 } = {}) {
   const log: string[] = [];
   const asked: Parameters<EpisodeModel>[0][] = [];
-  const left = [...answers];
+  const left = { writing: [...answers], cleanup: [...cleanups] };
   const model: EpisodeModel = async (request) => {
     asked.push(request);
-    const next = left.length > 1 ? left.shift() : left[0];
+    const queue = left[request.job];
+    const next = queue.length > 1 ? queue.shift() : queue[0];
     if (next instanceof Error) throw next;
     return next;
   };
   const io: EpisodeWriterIO = {
-    isSaved: async (fileName) => fileName in files,
+    saved: async (fileName) =>
+      files[fileName] ?? cleaned[fileName.replace(".cleaned.vtt", "")] ?? null,
     transcript: async ({ guid }) => transcripts[guid] ?? null,
     model,
     save: async (fileName, text) => {
@@ -85,6 +99,7 @@ const copy = {
   voiceGuide: content.voiceGuide,
   jesters: content.jesters.map(({ name }) => name),
   neverNamed: ["Redeemer"],
+  spellings: ["Stańczyk", "Van Til", "Redeemer"],
 };
 const scheduled = { now, anyAge: false, pullRequest: false };
 
@@ -240,6 +255,8 @@ describe("runEpisodeWriter", () => {
     ]) {
       expect(system).toContain(text);
     }
+    // The names to spell, but never the Jesters' own church among them.
+    expect(system).toContain("Stańczyk, Van Til.");
     expect(prompt).toContain("Mockery and the Prophets");
     expect(prompt).toContain(
       "Elijah mocks the prophets of Baal on Mount Carmel. Is sarcasm a gift of the Spirit?"
@@ -252,6 +269,238 @@ describe("runEpisodeWriter", () => {
       type: "object",
       required: ["recap", "jesters", "others"],
       additionalProperties: false,
+    });
+  });
+
+  describe("the cleaned Transcript", () => {
+    // As Whisper writes it, a space before each cue's words.
+    const RAW = [
+      "WEBVTT",
+      "",
+      "00:00:00.000 --> 00:00:04.500",
+      " so stanchik walks into a tavern & says",
+      "",
+      "00:00:04.500 --> 00:01:08.120",
+      " it's only a joke and nobody laughs at the jokes he tells",
+      "",
+      "01:02:03.004 --> 01:02:09.000",
+      " then van teal went home",
+      "",
+    ].join("\n");
+    const GOOD = [
+      { at: 0, text: "So Stańczyk walks into a tavern & says," },
+      {
+        at: 4.5,
+        text: "“It’s only a joke,” and nobody laughs at the jokes he tells.",
+      },
+      { at: 3723.004, text: "Then van Teal went home." },
+    ];
+    const CLEANED = [
+      "WEBVTT",
+      "",
+      "00:00:00.000 --> 00:00:04.500",
+      "So Stańczyk walks into a tavern &amp; says,",
+      "",
+      "00:00:04.500 --> 00:01:08.120",
+      "“It’s only a joke,” and nobody laughs at the jokes he tells.",
+      "",
+      "01:02:03.004 --> 01:02:09.000",
+      "Then van Teal went home.",
+      "",
+    ].join("\n");
+    const uncleaned = (cues: unknown, more: object = {}) =>
+      branch({
+        transcripts: { "ep-3": RAW },
+        cleaned: {},
+        cleanups: [{ cues }],
+        ...more,
+      });
+    const failed = (reason: string) => ({
+      transcript: { status: "failed", reason },
+      recap: { status: "written", text: PASSING },
+    });
+
+    it("is saved as a file of its own with the raw one's cue times, before the Recap", async () => {
+      const { io, files, log } = uncleaned(GOOD);
+      expect(await runEpisodeWriter([prophets], io, copy, scheduled)).toBe(0);
+      expect(Object.keys(files)).toEqual(["ep-3.cleaned.vtt", "ep-3.json"]);
+      expect(files["ep-3.cleaned.vtt"]).toBe(CLEANED);
+      expect(JSON.parse(files["ep-3.json"])).toEqual({
+        recap: expect.objectContaining({ status: "failed" }) as unknown,
+      });
+      expect(log[0]).toBe(
+        '::notice::Saved the cleaned Transcript of "Mockery and the Prophets" in ep-3.cleaned.vtt'
+      );
+    });
+
+    it("comes from the raw cues and the names to spell, and is what the Recap is written from", async () => {
+      const { io, asked } = uncleaned(GOOD);
+      await runEpisodeWriter([prophets], io, copy, scheduled);
+      expect(asked.map(({ job }) => job)).toEqual(["cleanup", "writing"]);
+      const [cleanup, writing] = asked;
+      for (const name of [...copy.spellings, ...copy.jesters]) {
+        expect(cleanup.system).toContain(name);
+      }
+      expect(cleanup.prompt).toContain(
+        '{"at":0,"text":"so stanchik walks into a tavern & says"}'
+      );
+      expect(cleanup.prompt).toContain('{"at":3723.004,"text":"then van teal');
+      expect(writing.prompt).toContain("So Stańczyk walks into a tavern");
+      expect(writing.prompt).not.toContain("stanchik");
+    });
+
+    it.each([
+      ["drops a cue", GOOD.slice(0, 2), "it has 2 cues, not 3"],
+      [
+        "adds a cue",
+        [...GOOD, { at: 3730, text: "Amen." }],
+        "it has 4 cues, not 3",
+      ],
+      [
+        "changes a cue's time",
+        GOOD.map((cue, i) => (i === 1 ? { ...cue, at: 4.6 } : cue)),
+        "its cue 2 starts at 4.6 seconds, not 4.5",
+      ],
+      [
+        "empties a cue",
+        GOOD.map((cue, i) => (i === 2 ? { ...cue, text: " " } : cue)),
+        "its cue at 3723.004 seconds has no words",
+      ],
+      [
+        "changes more than 10% of the words",
+        GOOD.map((cue, i) =>
+          i === 2 ? { ...cue, text: "Then Van Til left." } : cue
+        ),
+        "it changes 4 of 24 words, more than 10%",
+      ],
+      [
+        "keeps every word but adds more than 10%",
+        GOOD.map((cue, i) =>
+          i === 2
+            ? { ...cue, text: "Then van Teal went home, and all was well." }
+            : cue
+        ),
+        "it changes 5 of 24 words, more than 10%",
+      ],
+    ])(
+      "is refused when the cleanup %s, and recorded as failed",
+      async (_, cues, reason) => {
+        const { io, files, log, asked } = uncleaned(cues, {
+          answers: [answer("Elijah heckles. Nobody ducks.")],
+        });
+        expect(await runEpisodeWriter([prophets], io, copy, scheduled)).toBe(0);
+        expect(Object.keys(files)).toEqual(["ep-3.json"]);
+        expect(JSON.parse(files["ep-3.json"])).toEqual({
+          ...failed(reason),
+          recap: { status: "written", text: "Elijah heckles. Nobody ducks." },
+        });
+        expect(log[0]).toBe(
+          `::warning::The cleaned Transcript of "Mockery and the Prophets" failed its guard, so its page shows the raw one: ${reason}`
+        );
+        // The Recap is written from the raw one instead.
+        expect(asked[1].prompt).toContain("so stanchik walks");
+      }
+    );
+
+    it("passes at exactly 10% of the words changed", async () => {
+      const raw =
+        "WEBVTT\n\n00:00.000 --> 00:09.000\none two three four five six seven eight nine ten\n";
+      const cleanup = (text: string) =>
+        branch({
+          transcripts: { "ep-3": raw },
+          cleaned: {},
+          cleanups: [{ cues: [{ at: 0, text }] }],
+        });
+      const one = cleanup("One two three four five six seven eight nine TIN.");
+      await runEpisodeWriter([prophets], one.io, copy, scheduled);
+      expect(Object.keys(one.files)).toContain("ep-3.cleaned.vtt");
+      const two = cleanup("One two three four five six seven eight wine tin.");
+      await runEpisodeWriter([prophets], two.io, copy, scheduled);
+      expect(Object.keys(two.files)).not.toContain("ep-3.cleaned.vtt");
+    });
+
+    it("is never rewritten once saved, so a hand edit sticks, and only the missing Recap is asked for", async () => {
+      const files = { "ep-3.cleaned.vtt": CLEANED };
+      const { io, asked } = uncleaned(GOOD, { files });
+      await runEpisodeWriter([prophets], io, copy, scheduled);
+      expect(files["ep-3.cleaned.vtt"]).toBe(CLEANED);
+      expect(asked.map(({ job }) => job)).toEqual(["writing"]);
+    });
+
+    it("is written again once its file is deleted, leaving the saved Recap alone", async () => {
+      const json = JSON.stringify({
+        recap: { status: "written", text: "Edited by hand. Still here." },
+      });
+      const files: Record<string, string> = { "ep-3.json": json };
+      const { io, asked } = uncleaned(GOOD, { files });
+      await runEpisodeWriter([prophets], io, copy, scheduled);
+      expect(files).toEqual({ "ep-3.json": json, "ep-3.cleaned.vtt": CLEANED });
+      expect(asked.map(({ job }) => job)).toEqual(["cleanup"]);
+    });
+
+    it("isn't asked for again once it failed its guard", async () => {
+      const files = { "ep-3.json": JSON.stringify(failed("it has 2 cues")) };
+      const { io, asked, log } = uncleaned(GOOD, { files });
+      await runEpisodeWriter([prophets], io, copy, scheduled);
+      expect(asked).toEqual([]);
+      expect(log).toEqual([
+        "::notice::Every Episode has its AI-written pieces",
+      ]);
+    });
+
+    it("keeps its recorded failure when the Recap can't be written, so only the Recap is asked for again", async () => {
+      const first = uncleaned(GOOD.slice(1), {
+        answers: [new Error("529 overloaded")],
+      });
+      await runEpisodeWriter([prophets], first.io, copy, scheduled);
+      expect(JSON.parse(first.files["ep-3.json"])).toEqual({
+        transcript: { status: "failed", reason: "it has 2 cues, not 3" },
+      });
+      const next = uncleaned(GOOD, { files: first.files });
+      await runEpisodeWriter([prophets], next.io, copy, scheduled);
+      expect(next.asked.map(({ job }) => job)).toEqual(["writing"]);
+    });
+
+    it.each([
+      ["fails", new Error("529 overloaded"), "529 overloaded"],
+      [
+        "answers something else",
+        { cues: [{ at: "0", text: "So" }] },
+        "the model's answer isn't a list of cues",
+      ],
+    ])(
+      "leaves the whole Episode for the next run when the model %s",
+      async (_, cleanup, problem) => {
+        const { io, files, asked, log } = uncleaned([], {
+          cleanups: [cleanup],
+        });
+        expect(await runEpisodeWriter([prophets], io, copy, scheduled)).toBe(0);
+        expect(files).toEqual({});
+        expect(asked).toHaveLength(1);
+        expect(log).toEqual([
+          `::warning::No cleaned Transcript written for "Mockery and the Prophets", so its Recap waits for the next run too: ${problem}`,
+        ]);
+      }
+    );
+
+    it("fails the run when it can't be saved, and goes on to the next Episode", async () => {
+      const { io, log } = uncleaned(GOOD, {
+        transcripts: { "ep-3": RAW, "ep-2": RAW },
+      });
+      const full = {
+        ...io,
+        save: async () => {
+          throw new Error("ENOSPC: no space left");
+        },
+      };
+      const second = { ...prophets, guid: "ep-2", title: "The Holy Fool" };
+      expect(
+        await runEpisodeWriter([prophets, second], full, copy, scheduled)
+      ).toBe(1);
+      expect(log).toEqual([
+        '::error::Couldn\'t save ep-3.cleaned.vtt for "Mockery and the Prophets": ENOSPC: no space left',
+        '::error::Couldn\'t save ep-2.cleaned.vtt for "The Holy Fool": ENOSPC: no space left',
+      ]);
     });
   });
 
@@ -458,12 +707,14 @@ describe("runEpisodeWriter", () => {
     expect(episodes.length).toBeGreaterThan(1);
     for (const episode of episodes) {
       const { io } = branch({ answers: [answer(episode.opening.text)] });
-      const spoken = (await getTranscript(episode)) ?? [];
+      const spoken = (await getTranscript(episode))?.paragraphs ?? [];
+      const vtt = `WEBVTT\n\n00:00.000 --> 00:09.000\n${spoken.map(({ text }) => text).join(" ")}\n`;
       const files: string[] = [];
       const real = {
         ...io,
-        transcript: async () =>
-          `WEBVTT\n\n00:00.000 --> 00:09.000\n${spoken.map(({ text }) => text).join(" ")}\n`,
+        transcript: async () => vtt,
+        saved: async (fileName: string) =>
+          fileName.endsWith(".cleaned.vtt") ? vtt : null,
         save: async (_: string, text: string) => {
           files.push(text);
         },

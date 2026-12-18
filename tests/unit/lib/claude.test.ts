@@ -1,7 +1,8 @@
 /**
  * @jest-environment node
  */
-import { claudeModel, MODEL } from "@/lib/claude";
+import { claudeModel, JOBS } from "@/lib/claude";
+import type { ModelJob } from "@/lib/episode-writer";
 import { fakeFetch, madeUpResponse } from "../../fake-fetch";
 
 const KEY = "sk-ant-made-up-key";
@@ -11,20 +12,71 @@ const request = {
   schema: { type: "object", properties: {}, additionalProperties: false },
 };
 
-const message = (overrides: object = {}) =>
-  madeUpResponse({
-    id: "msg_1",
-    type: "message",
-    role: "assistant",
-    model: MODEL,
-    content: [{ type: "text", text: '{"recap":"One. Two."}' }],
-    stop_reason: "end_turn",
-    stop_details: null,
-    usage: { input_tokens: 1, output_tokens: 1 },
-    ...overrides,
-  });
+type Block = { type: string; text?: string; [field: string]: unknown };
 
-const ask = () => claudeModel(KEY)(request);
+// A message as the API streams it: the message without its content, each block
+// opened, its text sent in two parts, and closed, then why it stopped.
+const message = ({
+  content = [{ type: "text", text: '{"recap":"One. Two."}' }],
+  stop_reason = "end_turn",
+  stop_details = null,
+}: {
+  content?: Block[];
+  stop_reason?: string;
+  stop_details?: object | null;
+} = {}) => {
+  const usage = { input_tokens: 1, output_tokens: 1 };
+  const events = [
+    {
+      type: "message_start",
+      message: {
+        id: "msg_1",
+        type: "message",
+        role: "assistant",
+        model: JOBS.writing.model,
+        content: [],
+        stop_reason: null,
+        stop_details: null,
+        usage,
+      },
+    },
+    ...content.flatMap((block, index) => [
+      {
+        type: "content_block_start",
+        index,
+        content_block:
+          block.type === "text"
+            ? { ...block, text: "", citations: null }
+            : block,
+      },
+      ...(block.text === undefined
+        ? []
+        : [block.text.slice(0, 5), block.text.slice(5)].map((text) => ({
+            type: "content_block_delta",
+            index,
+            delta: { type: "text_delta", text },
+          }))),
+      { type: "content_block_stop", index },
+    ]),
+    {
+      type: "message_delta",
+      delta: { stop_reason, stop_sequence: null, stop_details },
+      usage,
+    },
+    { type: "message_stop" },
+  ];
+  return madeUpResponse(
+    events
+      .map(
+        (event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`
+      )
+      .join(""),
+    { headers: { "content-type": "text/event-stream" } }
+  );
+};
+
+const ask = (job: ModelJob = "writing") =>
+  claudeModel(KEY)({ ...request, job });
 
 describe("claudeModel", () => {
   afterEach(() => jest.restoreAllMocks());
@@ -42,6 +94,7 @@ describe("claudeModel", () => {
     );
     expect(JSON.parse(String(init?.body))).toMatchObject({
       model: "claude-opus-5-5",
+      stream: true,
       system: request.system,
       messages: [{ role: "user", content: request.prompt }],
       output_config: {
@@ -51,13 +104,22 @@ describe("claudeModel", () => {
     });
   });
 
+  it("asks each job's own model, with room for a whole Transcript in a cleanup", async () => {
+    const fetch = fakeFetch(() => message());
+    await ask("cleanup");
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toMatchObject({
+      model: "claude-sonnet-5-5",
+      max_tokens: 128_000,
+    });
+  });
+
   it("reads past the thinking and the mark a fallback leaves", async () => {
     fakeFetch(() =>
       message({
         content: [
           {
             type: "fallback",
-            from: { model: MODEL },
+            from: { model: JOBS.writing.model },
             to: { model: "claude-opus-4-8" },
           },
           { type: "thinking", thinking: "", signature: "s" },

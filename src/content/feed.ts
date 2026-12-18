@@ -7,7 +7,7 @@ import type { EpisodeListenLink } from "@/lib/episode-listen-links";
 import type { Episode } from "@/lib/feed";
 import { chooseFeedSource, fixtureSource, liveSource } from "@/lib/feed-source";
 import { spotifyKey } from "@/lib/spotify-lookup";
-import type { Transcript } from "@/lib/transcript";
+import type { ShownTranscript } from "@/lib/transcript";
 import { LIVE_FEED_URL, site } from "./site";
 
 const inRepo = (path: string) => join(process.cwd(), path);
@@ -70,11 +70,11 @@ export const feed = createEpisodeFeed(
 // Every Episode, newest first.
 export const getEpisodes = (): Promise<Episode[]> => feed.episodes();
 
-// An Episode's Transcript, or null when it has none or it couldn't be had
-// (the snapshot's log says which).
+// An Episode's Transcript, cleaned where it has been, or null when it has none
+// or it couldn't be had (the snapshot's log says which).
 export const getTranscript = (
   episode: Pick<Episode, "guid">
-): Promise<Transcript | null> => feed.transcript(episode);
+): Promise<ShownTranscript | null> => feed.transcript(episode);
 
 // The Episode's Listen link in each app the show is on; the build log names
 // each one that opens the show for want of the Episode's own.

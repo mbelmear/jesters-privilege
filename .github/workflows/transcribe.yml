@@ -11,8 +11,9 @@ name: Transcribe
 # Transcript then starts Deploy itself, so the site shows it within minutes
 # rather than at the next feed check, which GitHub may run hours late or drop
 # (#298). Then the Episode writer (ADR 0006) asks Claude for the AI-written
-# pieces of each new Episode with a Transcript, saves them beside it as
-# `<episode-guid>.json`, and the same push publishes them; it is off until the
+# pieces of each new Episode with a Transcript, saves them beside it (the
+# cleaned Transcript as `<episode-guid>.cleaned.vtt`, the rest in
+# `<episode-guid>.json`), and the same push publishes them; it is off until the
 # secret ANTHROPIC_API_KEY is set. A pull request that changes either runs the
 # transcriber for real against the live feed and uploads what it made, pushing
 # nothing and never calling Claude.
@@ -42,6 +43,8 @@ on:
       - scripts/recap-rules.ts
       - src/lib/episode-writer.ts
       - src/lib/recap-guard.ts
+      - src/lib/transcript-cleanup.ts
+      - src/lib/hard-names.ts
       - src/lib/episode-pieces.ts
       - src/lib/claude.ts
 
@@ -101,9 +104,11 @@ jobs:
           after its feed GUID (encoded). The Transcribe workflow writes them
           (.github/workflows/transcribe.yml on main, ADR 0003) and builds read
           them. An Episode with a file here is never transcribed again, so a
-          hand fix to its file sticks. The .json beside it holds the Episode's
-          AI-written pieces (ADR 0006), and a hand fix to it sticks too; delete
-          it and the next run started by hand writes it again.
+          hand fix to its file sticks. Beside it, .cleaned.vtt holds the
+          Transcript as AI cleaned it, which the site shows instead, and .json
+          the Episode's other AI-written pieces (ADR 0006). A hand fix to either
+          sticks too; delete one and the next run started by hand writes it
+          again.
           MD
           fi
       - id: plan

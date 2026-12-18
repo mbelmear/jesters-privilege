@@ -2,13 +2,19 @@ import { textContent } from "domutils";
 import { parseDocument } from "htmlparser2";
 import { downloadText, errorMessage, type Fetch } from "./download";
 import type { Episode } from "./feed";
+import { oneLine } from "./one-line";
 
 // An Episode's Transcript as readers see it: paragraphs, each with the time
 // its first words are spoken, so a timestamp can seek the player.
 export type TranscriptParagraph = { startSeconds: number; text: string };
 export type Transcript = TranscriptParagraph[];
 
-type Cue = { startSeconds: number; endSeconds: number; text: string };
+// The Transcript an Episode's page shows, and whether it's the one AI cleaned
+// (ADR 0006) or the raw one.
+export type ShownTranscript = { paragraphs: Transcript; cleaned: boolean };
+
+// A stretch of a Transcript's WebVTT: its words, and when they're said.
+export type Cue = { startSeconds: number; endSeconds: number; text: string };
 
 // Which paragraph is being spoken `position` seconds in: the last one to have
 // started. Before the first paragraph's words begin, it's the first.
@@ -33,8 +39,7 @@ const MAX_WORDS = 120;
 // Transcripts leaves well under half a second between cues.
 const PAUSE_SECONDS = 1;
 
-// WebVTT text in, readable paragraphs out. Throws, naming the problem, when
-// the text isn't WebVTT or holds no words.
+// WebVTT text in, readable paragraphs out. Throws as `parseCues` does.
 export function parseTranscript(vtt: string): Transcript {
   const cues = parseCues(vtt);
   const paragraphs: Transcript = [];
@@ -76,9 +81,10 @@ export function endsSentence(text: string): boolean {
 const TIMESTAMP = String.raw`(?:\d+:)?\d{2}:\d{2}\.\d{3}`;
 const TIMING = new RegExp(`^(${TIMESTAMP})[ \\t]+-->[ \\t]+(${TIMESTAMP})`);
 
-// The cue blocks of a WebVTT file, in order. Notes, styles, regions and the
-// header have no timing line and are skipped.
-function parseCues(vtt: string): Cue[] {
+// The cue blocks of a WebVTT file that hold words, in order. Notes, styles,
+// regions and the header have no timing line and are skipped. Throws, naming
+// the problem, when the text isn't WebVTT or holds no words.
+export function parseCues(vtt: string): Cue[] {
   const text = vtt.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   if (!/^WEBVTT(?:[ \t\n]|$)/.test(text)) {
     throw new Error("Transcript isn't WebVTT: it doesn't start with WEBVTT");
@@ -117,10 +123,39 @@ function cueText(markup: string): string {
     .trim();
 }
 
+// To the millisecond, as WebVTT writes it, so a time read here equals the same
+// time read back from elsewhere.
 function seconds(timestamp: string): number {
-  return timestamp
+  const total = timestamp
     .split(":")
-    .reduce((total, part) => total * 60 + Number(part), 0);
+    .reduce((sum, part) => sum * 60 + Number(part), 0);
+  return Math.round(total * 1000) / 1000;
+}
+
+// Cues as a WebVTT file, which `parseCues` reads back the same.
+export function writeCues(cues: readonly Cue[]): string {
+  const blocks = cues.map(
+    ({ startSeconds, endSeconds, text }) =>
+      `${timestamp(startSeconds)} --> ${timestamp(endSeconds)}\n${asCueText(text)}\n`
+  );
+  return ["WEBVTT\n", ...blocks].join("\n");
+}
+
+// On one line, its markup characters escaped, so words can't end a cue or
+// start another.
+function asCueText(text: string): string {
+  return oneLine(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function timestamp(total: number): string {
+  const ms = Math.round(total * 1000);
+  const pad = (n: number, width = 2) => String(n).padStart(width, "0");
+  const part = (unit: number, size: number) =>
+    pad(Math.floor(ms / unit) % size);
+  return `${pad(Math.floor(ms / 3_600_000))}:${part(60_000, 60)}:${part(1000, 60)}.${pad(ms % 1000, 3)}`;
 }
 
 export type TranscriptIO = {
@@ -141,7 +176,12 @@ export function transcriptFileName(guid: string): string {
   return `${encodeURIComponent(guid)}.vtt`;
 }
 
-// An Episode's Transcript as WebVTT that reads, or null when it has none.
+// The file an Episode's cleaned Transcript is saved as, beside the raw one.
+export function cleanedFileName(guid: string): string {
+  return `${encodeURIComponent(guid)}.cleaned.vtt`;
+}
+
+// An Episode's raw Transcript as WebVTT that reads, or null when it has none.
 // The host's Transcript is used when the feed links one; otherwise the site's
 // own (docs/spec.md, Transcripts). A Transcript that is missing, unreachable
 // or unreadable leaves the Episode without one rather than failing the
@@ -173,9 +213,36 @@ export async function loadTranscriptText(
   }
 }
 
-// Each Episode's Transcript as WebVTT, by feed GUID; an Episode with none is
-// left out.
-export type TranscriptTexts = ReadonlyMap<string, string>;
+// A Transcript as WebVTT, and whether it's the cleaned one.
+export type TranscriptText = { vtt: string; cleaned: boolean };
+
+// The Transcript an Episode's page shows: the cleaned one once the Episode
+// writer has saved it, otherwise the raw one, or null when it has neither. One
+// with no cleaned Transcript yet isn't logged here, since that's every Episode
+// while the writer is off.
+async function loadShownText(
+  episode: Pick<Episode, "guid" | "title" | "transcriptUrl">,
+  io: TranscriptIO
+): Promise<TranscriptText | null> {
+  const fileName = cleanedFileName(episode.guid);
+  try {
+    const vtt = await io.saved(fileName);
+    if (vtt !== null) {
+      parseTranscript(vtt);
+      return { vtt, cleaned: true };
+    }
+  } catch (error: unknown) {
+    io.warn(
+      `Episode "${episode.title}" shows its Transcript uncleaned: ${fileName} can't be used: ${errorMessage(error)}`
+    );
+  }
+  const vtt = await loadTranscriptText(episode, io);
+  return vtt === null ? null : { vtt, cleaned: false };
+}
+
+// Each Episode's shown Transcript, by feed GUID; an Episode with none is left
+// out.
+export type TranscriptTexts = ReadonlyMap<string, TranscriptText>;
 
 export async function loadTranscriptTexts(
   episodes: readonly Pick<Episode, "guid" | "title" | "transcriptUrl">[],
@@ -184,7 +251,7 @@ export async function loadTranscriptTexts(
   const texts = await Promise.all(
     episodes.map(
       async (episode) =>
-        [episode.guid, await loadTranscriptText(episode, io)] as const
+        [episode.guid, await loadShownText(episode, io)] as const
     )
   );
   return new Map(
@@ -196,21 +263,31 @@ export async function loadTranscriptTexts(
 // render the pages and the build manifest, and every one of them reads the
 // same answer (src/lib/episode-feed.ts).
 export function serializeTranscriptTexts(texts: TranscriptTexts): {
-  [guid: string]: string;
+  [guid: string]: TranscriptText;
 } {
   return Object.fromEntries(texts);
 }
 
 export function parseTranscriptTexts(value: unknown): TranscriptTexts {
-  const shape = "Transcripts snapshot must map Episode GUIDs to WebVTT text";
+  const shape =
+    "Transcripts snapshot must map Episode GUIDs to WebVTT text and whether it's cleaned";
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new Error(shape);
   }
   const entries: [string, unknown][] = Object.entries(value);
   return new Map(
     entries.map(([guid, text]) => {
-      if (typeof text !== "string") throw new Error(shape);
-      return [guid, text];
+      if (
+        typeof text !== "object" ||
+        text === null ||
+        !("vtt" in text) ||
+        typeof text.vtt !== "string" ||
+        !("cleaned" in text) ||
+        typeof text.cleaned !== "boolean"
+      ) {
+        throw new Error(shape);
+      }
+      return [guid, { vtt: text.vtt, cleaned: text.cleaned }];
     })
   );
 }

@@ -322,14 +322,16 @@ describe("loadTranscriptTexts", () => {
         fileName === "ep-1.vtt" ? savedTranscript : null,
       warn: (m) => warnings.push(m),
     });
-    expect([...texts]).toEqual([["ep-1", savedTranscript]]);
+    expect([...texts]).toEqual([
+      ["ep-1", { vtt: savedTranscript, cleaned: false }],
+    ]);
     expect(warnings).toHaveLength(1);
   });
 });
 
 describe("parseTranscriptTexts", () => {
   it("reads back what serializing wrote", () => {
-    const texts = new Map([["ep-1", "WEBVTT\n"]]);
+    const texts = new Map([["ep-1", { vtt: "WEBVTT\n", cleaned: true }]]);
     expect(
       parseTranscriptTexts(
         JSON.parse(JSON.stringify(serializeTranscriptTexts(texts)))
@@ -340,10 +342,11 @@ describe("parseTranscriptTexts", () => {
   it.each([
     ["not an object", "WEBVTT"],
     ["a list", ["WEBVTT"]],
-    ["a Transcript that isn't text", { "ep-1": 3 }],
+    ["a Transcript that isn't text", { "ep-1": { vtt: 3, cleaned: true } }],
+    ["one that doesn't say if it's cleaned", { "ep-1": { vtt: "WEBVTT" } }],
   ])("refuses a snapshot that is %s", (_, value) => {
     expect(() => parseTranscriptTexts(value)).toThrow(
-      "Transcripts snapshot must map Episode GUIDs to WebVTT text"
+      "Transcripts snapshot must map Episode GUIDs to WebVTT text and whether it's cleaned"
     );
   });
 });

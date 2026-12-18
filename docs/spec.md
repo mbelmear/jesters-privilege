@@ -64,7 +64,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
 30. As a visitor, I want the Transcript collapsed to a preview at first, so that the page isn't overwhelming.
 31. As a listener, I want to tap a Transcript timestamp and have the player jump there, so that I can find a moment.
 32. As a listener, I want the paragraph currently playing to be highlighted, so that I can read along.
-33. As a reader, I want to know the Transcript is machine-generated, so that I forgive odd spellings.
+33. As a reader, I want to know a machine wrote the Transcript, and whether AI then cleaned it, so that I forgive odd spellings.
 34. As a visitor, I want next and previous Episode links, so that I can keep exploring.
 35. As a visitor on my phone, I want a Share button that opens my phone's share sheet, so that I can send an Episode to a friend.
 36. As a visitor on a desktop, I want Share to copy the link and confirm it, so that I can paste it anywhere.
@@ -182,6 +182,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
 - Spreaker makes no Transcripts, so the site makes its own (ADR 0003). The podcast host's WebVTT Transcript is used when the feed links one; otherwise the site's own.
 - **Making one**: when an Episode has neither, a workflow transcribes its audio once with Whisper (whisper.cpp) on GitHub's runners, free for this public repo, with a prompt of the show's hard names (Stańczyk, Triboulet, Redeemer, Bozeman, the Jesters' names). It writes WebVTT.
 - **Keeping them**: each one is saved as `<episode-guid>.vtt` on a `transcripts` branch that only the workflow writes to, outside `main`'s protection. Builds read from it. An Episode with a saved Transcript is never transcribed again, so a hand fix to its file sticks (ADR 0003).
+- **Cleaning them**: the Episode writer asks Claude to fix misheard words, names and punctuation, keeping every spoken word and every cue's time (ADR 0006). One that keeps the raw one's cues and times, and at least 90% of its words, is saved once as `<episode-guid>.cleaned.vtt` beside it, and the page shows that one. Without one the page shows the raw Transcript, which is kept forever.
 - **Timing**: a new Episode deploys first; its Transcript follows. The feed check also rebuilds when an Episode has gained a Transcript or an Episode Listen link since the last deploy.
 - A **Transcript module** turns the caption cues into readable paragraphs, each with a start timestamp. It groups cues on pauses and sentence ends, within a target paragraph length.
 - A missing, unreachable, or unreadable Transcript leaves that Episode without one and doesn't fail the build. The build log names the Episode and why.

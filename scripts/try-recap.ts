@@ -22,7 +22,7 @@ async function main(file: string): Promise<number> {
     parseFeed(found.feed),
     recapRules,
     {
-      transcript: async ({ guid }) => found.transcripts.get(guid) ?? null,
+      transcript: async ({ guid }) => found.transcripts.get(guid)?.vtt ?? null,
       log: (line) => console.log(line),
     }
   );
