@@ -1,6 +1,6 @@
 {
   "name": "jesters-privilege",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "private": true,
   "scripts": {
     "dev": "npm run images && npm run snapshot && next dev",
@@ -47,6 +47,7 @@
     "ready": "scripts/ready-tickets.sh",
     "worktree": "scripts/fetch.sh --quiet origin && bash -c \"$(git show origin/main:scripts/new-worktree.sh)\" new-worktree",
     "worktree-done": "scripts/worktree-done.sh",
+    "build-main": "scripts/build-main.sh",
     "launch-check": "FEED=live tsx scripts/launch-check.ts",
     "feed-check": "tsx scripts/feed-check.ts",
     "feed-checks-started": "tsx scripts/feed-checks-started.ts",

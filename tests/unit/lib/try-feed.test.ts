@@ -36,6 +36,13 @@ describe("tryFeed", () => {
       "  /episodes/2  The Holy Fool",
       "  /episodes/1  Celebrity Pastors",
       "  /episodes/bonus/introducing-jesters-privilege-trailer  Introducing Jester's Privilege - Trailer",
+      // The fixture's bonus has a changed footer, and its trailer none.
+      expect.stringMatching(
+        /^Feed Episode "Listener Confessions: Christmas Edition" doesn't end with the Feed notes' footer/
+      ),
+      expect.stringMatching(
+        /^Feed Episode "Introducing Jester's Privilege - Trailer" doesn't end with the Feed notes' footer/
+      ),
     ]);
   });
 
