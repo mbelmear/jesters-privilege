@@ -99,13 +99,70 @@ test.describe("Interactive Transcript", () => {
     await expect(transcript(page)).toContainText("AI");
     await expect(transcript(page)).toContainText("the virtue eutrapelia");
     await expect(transcript(page)).not.toContainText("you trapelia");
-    await startEpisode(page, "Play from 0:29");
+    await startEpisode(page, "Play from 0:10");
+    await expect
+      .poll(async () => (await audioState(page)).time, { timeout: 5000 })
+      .toBeGreaterThanOrEqual(10);
+    await expect(transcript(page).locator("[aria-current=true]")).toContainText(
+      "the virtue eutrapelia"
+    );
+  });
+
+  test("plays the Episode from a Chapter, which heads the Transcript there", async ({
+    page,
+  }) => {
+    await page.goto("/episodes/4");
+    const chapters = page.getByRole("region", { name: "Chapters" });
+    const chapter = chapters.getByRole("link", {
+      name: "Play from 0:29 In defense of the Puritans",
+    });
+    await expect(chapter).toHaveAttribute("href", "/episodes/4?t=29");
+    // Once the player has started, a tap plays here; before, it follows the
+    // link, so wait for Play to work.
+    await startEpisode(page, "Play Episode 4");
+    await chapter.click();
     await expect
       .poll(async () => (await audioState(page)).time, { timeout: 5000 })
       .toBeGreaterThanOrEqual(29);
+    await expectPlaying(page);
+    await expect(page).toHaveURL(/\/episodes\/4$/);
     await expect(transcript(page).locator("[aria-current=true]")).toContainText(
       "defend the Puritans"
     );
+
+    // Past the preview, its heading waits for the Transcript to open.
+    const heading = transcript(page).getByRole("heading", {
+      level: 3,
+      name: "In defense of the Puritans",
+    });
+    await expect(heading).toBeHidden();
+    await page
+      .getByRole("button", { name: "Read the full transcript" })
+      .click();
+    await expect(heading).toBeVisible();
+  });
+
+  test("opens a Chapter's link ready to play from its moment", async ({
+    page,
+  }) => {
+    await page.goto("/episodes/4");
+    const href = await page
+      .getByRole("link", { name: /In defense of the Puritans$/ })
+      .getAttribute("href");
+    await page.goto(href ?? "no link");
+    await expect(
+      page.getByRole("button", { name: /^Play from 0:29/ }).first()
+    ).toBeVisible();
+    await expect
+      .poll(async () => (await audioState(page)).paused, { timeout: 5000 })
+      .toBe(true);
+  });
+
+  test("has no Chapters where an Episode has none", async ({ page }) => {
+    await page.goto("/episodes/1");
+    await expect(transcript(page)).toBeVisible();
+    await expect(page.getByRole("region", { name: "Chapters" })).toHaveCount(0);
+    await expect(transcript(page).getByRole("heading")).toHaveCount(1);
   });
 
   test("shows the Transcript the feed links over the site's own", async ({

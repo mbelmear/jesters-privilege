@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { axe } from "jest-axe";
 import { content } from "@/content";
-import { getEpisodes, getShowNotes } from "@/content/feed";
+import { getEpisodes, getShowNotes, getTranscript } from "@/content/feed";
 import { findEpisode, type Episode } from "@/lib/feed";
 import type { EpisodeListenLink } from "@/lib/episode-listen-links";
 import type { ShowNotes } from "@/lib/show-notes";
@@ -194,6 +194,7 @@ describe("EpisodeDetails", () => {
     renderEpisode(["1"], {
       transcript: {
         cleaned: false,
+        chapters: [],
         paragraphs: [
           { startSeconds: 8.457, text: "Welcome to Jester's Privilege." },
         ],
@@ -206,6 +207,42 @@ describe("EpisodeDetails", () => {
         .getByRole("region", { name: "Show notes" })
         .compareDocumentPosition(transcript)
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it("lists its Chapters before the Show notes, and heads the Transcript with them", async () => {
+    const humor = findEpisode(episodes, ["4"])?.episode;
+    if (!humor) throw new Error("The fixture has no Episode 4");
+    const { container } = renderEpisode(["4"], {
+      transcript: await getTranscript(humor),
+    });
+    const chapters = screen.getByRole("region", { name: "Chapters" });
+    expect(chapters).toHaveTextContent(aiNote);
+    const [first, ...rest] = within(chapters).getAllByRole("link");
+    expect(first).toHaveAttribute("href", "/episodes/4?t=0");
+    expect(rest.length).toBeGreaterThan(2);
+    expect(
+      chapters.compareDocumentPosition(
+        screen.getByRole("region", { name: "Show notes" })
+      )
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const transcript = screen.getByRole("region", { name: "Transcript" });
+    const headings = [...transcript.querySelectorAll("h3")];
+    expect(headings).toHaveLength(rest.length + 1);
+    expect(first).toHaveTextContent(headings[0].textContent ?? "missing");
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("has no Chapters section for an Episode without any", () => {
+    renderEpisode(["1"], {
+      transcript: {
+        cleaned: false,
+        chapters: [],
+        paragraphs: [{ startSeconds: 0, text: "Welcome." }],
+      },
+    });
+    expect(
+      screen.queryByRole("region", { name: "Chapters" })
+    ).not.toBeInTheDocument();
   });
 
   it("has no Transcript section for an Episode without one", () => {

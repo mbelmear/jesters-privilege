@@ -1,8 +1,9 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { Fragment, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
+import type { Chapter } from "@/lib/chapters";
 import type { EpisodePage } from "@/lib/content";
 import type { PlayableEpisode } from "@/lib/feed";
 import { formatDuration } from "@/lib/format-duration";
@@ -15,6 +16,8 @@ type Props = {
   transcript: Transcript;
   // Whether AI cleaned it, which its note says.
   cleaned: boolean;
+  // Each starts where one of the paragraphs does, and its title heads it.
+  chapters: readonly Chapter[];
   copy: EpisodePage["transcript"];
 };
 
@@ -33,6 +36,7 @@ const PREVIEW_FADE = {
  * An Episode's Transcript, with each paragraph's timestamp in the margin like
  * a verse number. Tapping one plays the Episode from there, and the paragraph
  * being spoken is highlighted (never scrolled to: the reader may be elsewhere).
+ * Each Chapter's title is a heading over the paragraph it starts with.
  * It opens collapsed to a faded preview; the paragraphs past it are in the
  * page's HTML all along, for search engines, but hidden until the reader
  * opens it in full.
@@ -41,8 +45,10 @@ export function EpisodeTranscript({
   episode,
   transcript,
   cleaned,
+  chapters,
   copy,
 }: Props) {
+  const titles = new Map(chapters.map((c) => [c.startSeconds, c.title]));
   const { player, loaded } = useLoadedEpisode(episode.guid);
   const headingId = useId();
   const [expanded, setExpanded] = useState(false);
@@ -74,33 +80,46 @@ export function EpisodeTranscript({
         className="flex flex-col gap-1"
         style={collapsed ? PREVIEW_FADE : undefined}
       >
-        {transcript.map(({ startSeconds, text }, i) => (
-          <div
-            key={startSeconds}
-            data-paragraph
-            hidden={collapsed && i >= PREVIEW_PARAGRAPHS}
-            aria-current={i === current ? "true" : undefined}
-            className="-mx-2 grid grid-cols-[3.5rem_1fr] gap-x-2 rounded-md px-2 py-2 aria-[current=true]:bg-muted sm:grid-cols-[4rem_1fr]"
-          >
-            <button
-              type="button"
-              ref={i === PREVIEW_PARAGRAPHS ? continuation : undefined}
-              onClick={() =>
-                player
-                  ?.play(episode, { at: startSeconds })
-                  .catch(reportPlayerError)
-              }
-              className={cn(
-                "-mt-0.5 min-h-6 self-start rounded-sm px-1 py-1 text-right font-ui text-xs font-semibold text-brand-ink tabular-nums hover:underline hover:underline-offset-3",
-                focusRing
+        {transcript.map(({ startSeconds, text }, i) => {
+          const hidden = collapsed && i >= PREVIEW_PARAGRAPHS;
+          const title = titles.get(startSeconds);
+          return (
+            <Fragment key={startSeconds}>
+              {title !== undefined && (
+                <h3
+                  hidden={hidden}
+                  className="pt-4 font-display text-xl leading-snug text-balance"
+                >
+                  {title}
+                </h3>
               )}
-            >
-              <span className="sr-only">{copy.playFrom} </span>
-              {formatDuration(startSeconds)}
-            </button>
-            <p className="text-lg leading-relaxed">{text}</p>
-          </div>
-        ))}
+              <div
+                data-paragraph
+                hidden={hidden}
+                aria-current={i === current ? "true" : undefined}
+                className="-mx-2 grid grid-cols-[3.5rem_1fr] gap-x-2 rounded-md px-2 py-2 aria-[current=true]:bg-muted sm:grid-cols-[4rem_1fr]"
+              >
+                <button
+                  type="button"
+                  ref={i === PREVIEW_PARAGRAPHS ? continuation : undefined}
+                  onClick={() =>
+                    player
+                      ?.play(episode, { at: startSeconds })
+                      .catch(reportPlayerError)
+                  }
+                  className={cn(
+                    "-mt-0.5 min-h-6 self-start rounded-sm px-1 py-1 text-right font-ui text-xs font-semibold text-brand-ink tabular-nums hover:underline hover:underline-offset-3",
+                    focusRing
+                  )}
+                >
+                  <span className="sr-only">{copy.playFrom} </span>
+                  {formatDuration(startSeconds)}
+                </button>
+                <p className="text-lg leading-relaxed">{text}</p>
+              </div>
+            </Fragment>
+          );
+        })}
       </div>
       {collapsed && (
         <Button

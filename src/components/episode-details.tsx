@@ -1,11 +1,13 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useId } from "react";
+import { AiNote } from "@/components/ai-note";
+import { EpisodeChapters } from "@/components/episode-chapters";
 import { EpisodeListenLinks } from "@/components/episode-listen-links";
 import { EpisodeTranscript } from "@/components/episode-transcript";
 import { FleuronRule } from "@/components/fleuron-rule";
 import { EpisodeActions } from "@/components/episode-actions";
-import type { Copy, EpisodePage, ListenCopy, PlayerCopy } from "@/lib/content";
+import type { EpisodePage, ListenCopy, PlayerCopy } from "@/lib/content";
 import type { EpisodeListenLink } from "@/lib/episode-listen-links";
 import { episodePath, type Episode, type EpisodeInSequence } from "@/lib/feed";
 import {
@@ -24,7 +26,8 @@ type Props = {
   sequence: EpisodeInSequence;
   // With nothing in them, they have no section.
   showNotes: ShowNotes;
-  // Null for an Episode without one, which then has no Transcript section.
+  // With the Episode's Chapters. Null for an Episode without one, which then
+  // has neither section.
   transcript: ShownTranscript | null;
   // Shown under Play, each opening the Episode in its app, or the show.
   listenLinks: readonly EpisodeListenLink[];
@@ -36,8 +39,9 @@ type Props = {
 /**
  * One Episode's page: its number (or bonus label), title, date, and length;
  * its Recap, with a note that AI wrote it, or its Feed notes' excerpt without
- * one; Play and Share and the Episode's Listen links; then its Show notes, with
- * the same note when AI wrote them, and its Transcript; then the Episodes
+ * one; Play and Share and the Episode's Listen links; then its Chapters, where
+ * it has any, its Show notes, with the same note when AI wrote them, and its
+ * Transcript, which the Chapters head too; then the Episodes
  * published just before and after it.
  */
 export function EpisodeDetails({
@@ -101,6 +105,15 @@ export function EpisodeDetails({
 
       <FleuronRule />
 
+      {transcript && transcript.chapters.length > 0 && (
+        <EpisodeChapters
+          episode={playable}
+          path={episodePath(episode)}
+          chapters={transcript.chapters}
+          copy={copy}
+        />
+      )}
+
       {showNotes.html !== "" && (
         <section aria-labelledby={notesId} className="flex flex-col gap-4">
           <h2
@@ -123,6 +136,7 @@ export function EpisodeDetails({
           episode={playable}
           transcript={transcript.paragraphs}
           cleaned={transcript.cleaned}
+          chapters={transcript.chapters}
           copy={copy.transcript}
         />
       )}
@@ -148,11 +162,6 @@ export function EpisodeDetails({
       </nav>
     </article>
   );
-}
-
-// Beside each piece AI wrote.
-function AiNote({ copy }: { copy: Copy }) {
-  return <p className="text-sm text-muted-foreground">{copy.text}</p>;
 }
 
 function SequenceLink({

@@ -43,6 +43,14 @@ export function momentLink(url: string, seconds: number): string {
   return link.href;
 }
 
+/**
+ * An Episode page's path that opens at the moment, to the whole second a
+ * Moment link holds.
+ */
+export function momentPath(path: string, seconds: number): string {
+  return `${path}?${MOMENT_PARAM}=${Math.floor(seconds)}`;
+}
+
 /** A phrase read before a moment: "Share from" becomes "Share from 12:34". */
 export function momentLabel(phrase: string, seconds: number): string {
   return `${phrase} ${formatDuration(seconds)}`;

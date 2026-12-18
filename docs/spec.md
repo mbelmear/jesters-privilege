@@ -169,6 +169,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
   - required fields are missing
 - The Feed notes are sanitized to a small allowlist (paragraphs, line breaks, links, emphasis, lists). Links open safely. The footer the Jesters end them with for podcast apps (the "Have questions" line, the site's address and the social links) is dropped only when it matches exactly; otherwise the Feed notes keep it and the build log names the Episode.
 - The **Show notes** on the Episode page are AI's write-up of the Episode in the Jesters' voice, from the Feed notes and mostly the Transcript (ADR 0006). The AI is asked for three paragraphs of 150 to 250 words in all, without the names or ages of the Jesters' families or anyone's health; more than three are refused. They are sanitized to the same allowlist. They keep every link the Feed notes hold, at its exact address, and add none, except the ones the site already shows, which they leave out: its own home page, the show's social accounts, and the show in each app (`src/content/dropped-links.ts`). Show notes that break a rule are never published. Without any, the page shows the Feed notes, less those links.
+- The **Chapters** are 4 to 8 titled stretches of the Episode, written by AI (ADR 0006). Each starts exactly where a cue of the Transcript does, in time order. They are listed above the Show notes as Moment links, each of which plays the Episode from there as a timestamp does, and each title is also a heading in the Transcript. Chapters that break a rule are never published, and an Episode without any shows neither.
 - **Episode URLs** are `/episodes/<number>`, and unnumbered Episodes use `/episodes/bonus/<title-slug>` (ADR 0002).
 - Zero Episodes is a normal state. It hides the Episodes nav item and any Episode-dependent sections, and the home page says the Episodes have wandered off (written for a feed that comes back empty, now that Episode 1 is out).
 - **Episode Listen links** (GLOSSARY: Listen link): on an Episode, a Listen link opens that Episode in the app. The build looks them up:
@@ -190,6 +191,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
 - On the page, the Transcript is a secondary section below the Show notes:
   - It's collapsed to a faded preview with "Read the full transcript". The full text is always in the HTML so search engines can index it.
   - Each paragraph has a timestamp in the margin, like verse numbers.
+  - A paragraph starts where each Chapter does, under its title.
   - Tapping a timestamp seeks the player.
   - The paragraph currently playing is highlighted.
   - A note says a machine wrote it, and whether AI then cleaned it, and invites corrections through Speak Freely.
@@ -208,7 +210,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
   - an expanded view with the full controls, the Episode number, and a link to the Episode page
 - Media Session integration: title, artwork, and play/pause/seek/skip handlers for the lock screen, Control Center, and car controls.
 - Resume and finished marks: the position for each Episode is saved on the device (browser storage, so each device and browser keeps its own; nothing syncs between them). A return visit offers to resume. Episodes heard to the end are marked finished.
-- Out of v1: queue, autoplay next, sleep timer, downloads, chapters.
+- Out of v1: queue, autoplay next, sleep timer, downloads, chapters in the player.
 
 ### Pages
 
@@ -224,7 +226,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
   - Each other Episode is a row: a large Episode number in the display face, then the title, date and length, two lines of its Recap (or of its Feed notes without one), and play-in-place.
   - Rows are grouped by year. Bonus and trailer Episodes get an orange label and no number. Finished Episodes show a check.
   - The archive stays a single page; search and filters are in `LATER.md`.
-- **Episode**: title, number, date and length; the Recap, with a note that AI wrote it, or an excerpt of the Feed notes without one; play, with its Episode Listen links as small icons under the player, in alphabetical order as in the footer; Show notes, with the same note when AI wrote them; Transcript; previous/next; Share.
+- **Episode**: title, number, date and length; the Recap, with a note that AI wrote it, or an excerpt of the Feed notes without one; play, with its Episode Listen links as small icons under the player, in alphabetical order as in the footer; Chapters, with the same note; Show notes, with the same note when AI wrote them; Transcript; previous/next; Share.
 - Episode Listen links appear only on the home page's latest Episode and on Episode pages: not on the Episodes page's featured card or archive rows.
 - **Fools' Gallery**
   - A timeline in eras: Holy Fools, the Medieval Court, the Renaissance, the Reformation.
@@ -383,7 +385,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
 ## Out of Scope
 
 - Site-only Episode extras (Scripture passages, books mentioned), the Scripture index, the Jester's Library, topic and series browsing, site search.
-- Player queue, autoplay, sleep timer, downloads, and chapters.
+- Player queue, autoplay, sleep timer, downloads, and chapters in the player.
 - Proofreading every Transcript.
 - Newsletter, merch, blog, comments, accounts, a CMS, and a database.
 - Forwarding `hello@` to several inboxes: everything goes to the show's Gmail.

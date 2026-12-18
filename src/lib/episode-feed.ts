@@ -8,6 +8,7 @@
 // disagrees with the manifest the feed check compares against
 // (CODING_STANDARDS.md).
 import { buildRecord, type BuildRecord } from "./build-manifest";
+import { chaptersProblem, type Chapter } from "./chapters";
 import type { Site } from "./content";
 import { errorMessage, type Fetch } from "./download";
 import {
@@ -25,6 +26,7 @@ import {
 import {
   loadPieces,
   parseSavedPieces,
+  type EpisodePieces,
   type SavedPieces,
 } from "./episode-pieces";
 import { parseFeed, sanitizeNotes, type Episode } from "./feed";
@@ -32,10 +34,12 @@ import { withoutDroppedLinks, type ShowNotes } from "./show-notes";
 import { lookUpSpotify, type SpotifyKey } from "./spotify-lookup";
 import {
   loadTranscriptTexts,
+  parseCues,
   parseTranscript,
   parseTranscriptTexts,
   serializeTranscriptTexts,
   type ShownTranscript,
+  type TranscriptText,
   type TranscriptTexts,
 } from "./transcript";
 
@@ -87,7 +91,8 @@ export type EpisodeFeed = {
   // Recap where it has one.
   episodes(): Promise<Episode[]>;
   // An Episode's Transcript, the cleaned one where it has one, or null when it
-  // has none (the snapshot's log said why).
+  // has none (the snapshot's log said why). With it come the Episode's
+  // Chapters, none when they don't fit it.
   transcript(episode: Pick<Episode, "guid">): Promise<ShownTranscript | null>;
   // An Episode's Show notes: the AI's, or, when it has none, its Feed notes
   // without the links the site already shows.
@@ -102,8 +107,9 @@ export type EpisodeFeed = {
   // Asks the source afresh for everything a build reads. Throws when the
   // feed can't be read or breaks a rule; a Transcript, saved piece or lookup
   // that fails never does, and `warn` names each Episode left without its
-  // Transcript, Recap or Show notes, each whose cleaned Transcript failed, each
-  // whose Feed notes keep their footer, and each app whose lookup failed.
+  // Transcript, Recap, Show notes or Chapters, each whose cleaned Transcript
+  // failed, each whose Feed notes keep their footer, and each app whose lookup
+  // failed.
   lookUp(options?: { warn?: (message: string) => void }): Promise<FeedSnapshot>;
   // The feed's Episodes read afresh, for a run with no snapshot that needs
   // nothing else (Transcribe).
@@ -160,10 +166,15 @@ export function createEpisodeFeed(
     draft: source.draft,
     episodes: async () => [...(await readEpisodes())],
     async transcript(episode) {
-      const text = (await read()).transcripts.get(episode.guid);
-      return text === undefined
-        ? null
-        : { paragraphs: parseTranscript(text.vtt), cleaned: text.cleaned };
+      const { transcripts, pieces } = await read();
+      const text = transcripts.get(episode.guid);
+      if (text === undefined) return null;
+      const { chapters } = fittingChapters(text, pieces.get(episode.guid));
+      return {
+        paragraphs: parseTranscript(text.vtt, chapters),
+        cleaned: text.cleaned,
+        chapters,
+      };
     },
     async showNotes({ guid }) {
       const written = (await read()).pieces.get(guid)?.showNotes;
@@ -198,7 +209,14 @@ export function createEpisodeFeed(
       ]);
       for (const { guid, title } of found) {
         const failure = pieces.get(guid)?.transcript;
-        if (failure && transcripts.get(guid)?.cleaned === false) {
+        const text = transcripts.get(guid);
+        const { problem } = fittingChapters(text, pieces.get(guid));
+        if (problem !== null) {
+          lookUpWarn(
+            `Episode "${title}" left without its Chapters, which don't fit its Transcript: ${problem}`
+          );
+        }
+        if (failure && text?.cleaned === false) {
           lookUpWarn(
             `Episode "${title}" shows its Transcript uncleaned, as the cleanup failed its guard: ${failure.reason}`
           );
@@ -216,6 +234,21 @@ export function createEpisodeFeed(
     },
     freshEpisodes: async () => parseFeed(await source.feedText()),
   };
+}
+
+// The Episode's Chapters, if they fit the Transcript it shows, and otherwise
+// none and why: a hand edit to either can move one off its cue. Which names a
+// title holds is the Episode writer's to check, not an edit's.
+function fittingChapters(
+  text: TranscriptText | undefined,
+  pieces: EpisodePieces | undefined
+): { chapters: Chapter[]; problem: string | null } {
+  const saved = pieces?.chapters;
+  if (text === undefined || saved?.status !== "written") {
+    return { chapters: [], problem: null };
+  }
+  const problem = chaptersProblem(saved.chapters, parseCues(text.vtt), []);
+  return { chapters: problem === null ? saved.chapters : [], problem };
 }
 
 // The snapshot as a file: `.feed-snapshot.json` in a build (gitignored).

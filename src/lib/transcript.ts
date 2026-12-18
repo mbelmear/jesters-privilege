@@ -1,5 +1,6 @@
 import { textContent } from "domutils";
 import { parseDocument } from "htmlparser2";
+import type { Chapter } from "./chapters";
 import { downloadText, errorMessage, type Fetch } from "./download";
 import type { Episode } from "./feed";
 import { oneLine } from "./one-line";
@@ -10,8 +11,13 @@ export type TranscriptParagraph = { startSeconds: number; text: string };
 export type Transcript = TranscriptParagraph[];
 
 // The Transcript an Episode's page shows, and whether it's the one AI cleaned
-// (ADR 0006) or the raw one.
-export type ShownTranscript = { paragraphs: Transcript; cleaned: boolean };
+// (ADR 0006) or the raw one. Each of its Chapters opens one of its paragraphs;
+// an Episode without Chapters has an empty list.
+export type ShownTranscript = {
+  paragraphs: Transcript;
+  cleaned: boolean;
+  chapters: Chapter[];
+};
 
 // A stretch of a Transcript's WebVTT: its words, and when they're said.
 export type Cue = { startSeconds: number; endSeconds: number; text: string };
@@ -39,8 +45,13 @@ const MAX_WORDS = 120;
 // Transcripts leaves well under half a second between cues.
 const PAUSE_SECONDS = 1;
 
-// WebVTT text in, readable paragraphs out. Throws as `parseCues` does.
-export function parseTranscript(vtt: string): Transcript {
+// WebVTT text in, readable paragraphs out, with one starting at each Chapter
+// so its title can head it. Throws as `parseCues` does.
+export function parseTranscript(
+  vtt: string,
+  chapters: readonly Chapter[] = []
+): Transcript {
+  const chapterStarts = new Set(chapters.map((c) => c.startSeconds));
   const cues = parseCues(vtt);
   const paragraphs: Transcript = [];
   let paragraphCues: Cue[] = [];
@@ -54,6 +65,8 @@ export function parseTranscript(vtt: string): Transcript {
     const last = next === undefined;
     if (
       last ||
+      (chapterStarts.has(next.startSeconds) &&
+        next.startSeconds !== cue.startSeconds) ||
       words >= MAX_WORDS ||
       (words >= MIN_WORDS && (endsSentence(cue.text) || pause))
     ) {

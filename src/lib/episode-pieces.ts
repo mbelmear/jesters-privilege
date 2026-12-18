@@ -1,3 +1,4 @@
+import { chaptersSaved, type Chapter } from "./chapters";
 import { errorMessage } from "./download";
 import type { Episode } from "./feed";
 import { oneLine } from "./one-line";
@@ -13,6 +14,8 @@ import { oneLine } from "./one-line";
 // A piece that failed its guard is kept as failed, with why, and the page
 // uses that piece's fallback.
 export type Piece = { status: "written"; text: string } | FailedPiece;
+export type ChaptersPiece =
+  { status: "written"; chapters: Chapter[] } | FailedPiece;
 export type FailedPiece = { status: "failed"; reason: string };
 
 // A piece left out hasn't been written yet. A cleaned Transcript that passed is
@@ -23,6 +26,7 @@ export type EpisodePieces = {
   recap?: Piece;
   // Its text is HTML.
   showNotes?: Piece;
+  chapters?: ChaptersPiece;
 };
 
 // The file an Episode's pieces are saved as, named as its Transcript's is
@@ -40,7 +44,7 @@ export type SavedPieces = ReadonlyMap<string, EpisodePieces>;
 
 // The pieces whose absence the build log names. A failed Transcript is named by
 // the Episode feed, which knows whether a hand-made one took its place.
-const SHOWN_PIECES = ["recap", "showNotes"] as const;
+const SHOWN_PIECES = ["recap", "showNotes", "chapters"] as const;
 type ShownPiece = (typeof SHOWN_PIECES)[number];
 
 const PIECES: { [P in ShownPiece]: { failed: string; missing: string } } = {
@@ -51,6 +55,10 @@ const PIECES: { [P in ShownPiece]: { failed: string; missing: string } } = {
   showNotes: {
     failed: "Show notes, which failed their guard",
     missing: "No Show notes saved yet, so these show their Feed notes",
+  },
+  chapters: {
+    failed: "Chapters, which failed their guard",
+    missing: "No Chapters saved yet, so these have none",
   },
 };
 
@@ -67,7 +75,11 @@ export async function loadPieces(
   }
 ): Promise<SavedPieces> {
   const found = new Map<string, EpisodePieces>();
-  const missing: { [P in ShownPiece]: string[] } = { recap: [], showNotes: [] };
+  const missing: { [P in ShownPiece]: string[] } = {
+    recap: [],
+    showNotes: [],
+    chapters: [],
+  };
   const files = await Promise.all(
     episodes.map(async ({ guid, title }) => {
       const fileName = piecesFileName(guid);
@@ -136,6 +148,8 @@ function toPieces(named: string, value: unknown): EpisodePieces {
   const transcript =
     "transcript" in held ? toPiece(held.transcript) : undefined;
   const showNotes = "showNotes" in held ? toPiece(held.showNotes) : undefined;
+  const chapters =
+    "chapters" in held ? toChaptersPiece(held.chapters) : undefined;
   // `{}` is a file emptied by hand, to have its pieces written again. Anything
   // else without a piece is a slip, which mustn't be written over.
   const emptied =
@@ -146,13 +160,15 @@ function toPieces(named: string, value: unknown): EpisodePieces {
   if (
     recap === null ||
     showNotes === null ||
+    chapters === null ||
     (recap === undefined &&
       showNotes === undefined &&
+      chapters === undefined &&
       transcript === undefined &&
       !emptied)
   ) {
     throw new Error(
-      `${named} must hold a "recap" or "showNotes", each {"status": "written", "text": "..."}, or "failed" with a "reason"`
+      `${named} must hold a "recap" or "showNotes", each {"status": "written", "text": "..."}, or "chapters", {"status": "written", "chapters": [{"startSeconds": 83.46, "title": "..."}]}, or any of them "failed" with a "reason"`
     );
   }
   if (transcript === null || transcript?.status === "written") {
@@ -164,6 +180,7 @@ function toPieces(named: string, value: unknown): EpisodePieces {
     ...(transcript && { transcript }),
     ...(recap && { recap }),
     ...(showNotes && { showNotes }),
+    ...(chapters && { chapters }),
   };
 }
 
@@ -180,12 +197,25 @@ function toPiece(value: unknown): Piece | null {
   ) {
     return { status: "written", text: oneLine(value.text) };
   }
-  if (
+  return toFailedPiece(value);
+}
+
+function toChaptersPiece(value: unknown): ChaptersPiece | null {
+  if (typeof value !== "object" || value === null || !("status" in value)) {
+    return null;
+  }
+  if (value.status === "written" && "chapters" in value) {
+    const chapters = chaptersSaved(value.chapters);
+    return chapters && { status: "written", chapters };
+  }
+  return toFailedPiece(value);
+}
+
+function toFailedPiece(value: object): FailedPiece | null {
+  return "status" in value &&
     value.status === "failed" &&
     "reason" in value &&
     typeof value.reason === "string"
-  ) {
-    return { status: "failed", reason: value.reason };
-  }
-  return null;
+    ? { status: "failed", reason: value.reason }
+    : null;
 }
