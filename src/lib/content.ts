@@ -287,8 +287,10 @@ export type Home = {
 export type EpisodePage = EpisodeLabels & {
   // How an Episode's length reads: "43 min", "1 hr 5 min".
   readonly units: TimeUnits;
-  // Beside the Recap and the Show notes: that AI wrote them, from the Episode.
+  // Beside the Recap, the Chapters and the Show notes: that AI wrote them, from
+  // the Episode.
   readonly aiNote: Copy;
+  readonly chapters: string;
   readonly showNotes: string;
   // The Transcript section: its heading, the button that opens the collapsed
   // preview, the words read before a timestamp ("Play from 4:05"), and the

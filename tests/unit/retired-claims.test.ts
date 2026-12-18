@@ -80,6 +80,10 @@ const RETIRED: [RegExp, string][] = [
     /\buntil #361\b|\bClaude writes two pieces\b|\bso far it writes two\b/i,
     "AI writes the Show notes from the Feed notes and the Transcript, its third piece (#361)",
   ],
+  [
+    /\bClaude writes three pieces\b|\bcall writes both pieces\b|\bso far it writes three\b|\bNo Recap or Show notes written\b/i,
+    "the writing call also returns the Chapters, the fourth piece (#362)",
+  ],
 ];
 
 const LEFT_AS_WRITTEN = [
@@ -136,6 +140,10 @@ describe("retired claims", () => {
     "Until #361 has AI write the Show notes from them, the Episode page shows",
     "Claude writes two pieces of an Episode's page",
     "So far it writes two: the cleaned Transcript, then the Recap",
+    "Claude writes three pieces of an Episode's page",
+    "The call writes both pieces even when one is already saved",
+    "So far it writes three:\n// the cleaned Transcript",
+    "- **No Recap or Show notes written** (`::warning::`): Claude declined",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });

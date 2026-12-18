@@ -148,10 +148,12 @@ describe("createEpisodeFeed", () => {
     expect(await feed.transcript(captioned)).toEqual({
       paragraphs: [{ startSeconds: 0, text: "From the host" }],
       cleaned: false,
+      chapters: [],
     });
     expect(await feed.transcript(saved)).toEqual({
       paragraphs: [{ startSeconds: 0, text: "Saved by the site" }],
       cleaned: false,
+      chapters: [],
     });
     expect(await feed.transcript(untranscribed)).toBeNull();
   });
@@ -182,6 +184,7 @@ describe("createEpisodeFeed", () => {
     const raw = {
       paragraphs: [{ startSeconds: 0, text: "Saved by the site" }],
       cleaned: false,
+      chapters: [],
     };
 
     it("is shown in place of the raw one, the host's included", async () => {
@@ -192,10 +195,12 @@ describe("createEpisodeFeed", () => {
       expect(first).toEqual({
         paragraphs: [{ startSeconds: 0, text: "From the host, cleaned." }],
         cleaned: true,
+        chapters: [],
       });
       expect(second).toEqual({
         paragraphs: [{ startSeconds: 0, text: "Saved by the site, cleaned." }],
         cleaned: true,
+        chapters: [],
       });
       expect(log).toEqual([]);
     });
@@ -239,11 +244,17 @@ describe("createEpisodeFeed", () => {
       [`${encodeURIComponent(guid)}.json`]: text,
     });
     const showNotes = { status: "written", text: "<p>Notes.</p>" };
+    const chapters = { status: "failed", reason: "there are 3, not 4 to 8" };
     const written = (text: string) =>
-      JSON.stringify({ recap: { status: "written", text }, showNotes });
+      JSON.stringify({
+        recap: { status: "written", text },
+        showNotes,
+        chapters,
+      });
     const failed = JSON.stringify({
       recap: { status: "failed", reason: "it has 1 sentence, not 2 or 3" },
       showNotes,
+      chapters,
     });
     const openings = async (saved: Record<string, string>) => {
       const feed = await snapshotted(memorySource({ saved }));
@@ -261,7 +272,9 @@ describe("createEpisodeFeed", () => {
       const log = warn.mock.calls.map(([message]) => message);
       return {
         snapshot,
-        log: log.filter((m) => /Recap|Show notes|AI-written/.test(m)),
+        log: log.filter((m) =>
+          /Recap|Show notes|Chapters saved|AI-written/.test(m)
+        ),
       };
     };
     const all = {
@@ -304,11 +317,16 @@ describe("createEpisodeFeed", () => {
               reason: "it has 1 sentence, not 2 or 3",
             },
             showNotes,
+            chapters,
           },
         ],
         [
           CAPTIONED,
-          { recap: { status: "written", text: "One. Two." }, showNotes },
+          {
+            recap: { status: "written", text: "One. Two." },
+            showNotes,
+            chapters,
+          },
         ],
       ]);
     });
@@ -318,6 +336,7 @@ describe("createEpisodeFeed", () => {
       expect((await logOf({})).log).toEqual([
         'No Recap saved yet, so these open with their Feed notes: "Episode 3", "Episode 2", "Episode 1"',
         'No Show notes saved yet, so these show their Feed notes: "Episode 3", "Episode 2", "Episode 1"',
+        'No Chapters saved yet, so these have none: "Episode 3", "Episode 2", "Episode 1"',
       ]);
       expect((await logOf({ ...all, ...pieces(SAVED, failed) })).log).toEqual([
         'Episode "Episode 2" left without its Recap, which failed its guard: it has 1 sentence, not 2 or 3',
@@ -340,6 +359,16 @@ describe("createEpisodeFeed", () => {
       [
         'must hold a "recap" or "showNotes"',
         JSON.stringify({ recap: { status: "new" } }),
+      ],
+      [
+        'must hold a "recap" or "showNotes"',
+        JSON.stringify({ chapters: { status: "written", text: "One" } }),
+      ],
+      [
+        'must hold a "recap" or "showNotes"',
+        JSON.stringify({
+          chapters: { status: "written", chapters: [{ title: "One" }] },
+        }),
       ],
     ])(
       "falls back, naming the Episode and file, when the saved file %s: %s",
@@ -380,6 +409,7 @@ describe("createEpisodeFeed", () => {
       expect((await logOf(saved)).log).toEqual([
         'No Recap saved yet, so these open with their Feed notes: "Episode 2"',
         'No Show notes saved yet, so these show their Feed notes: "Episode 2"',
+        'No Chapters saved yet, so these have none: "Episode 2"',
       ]);
     });
 
@@ -514,6 +544,97 @@ describe("createEpisodeFeed", () => {
       await expect(
         (await snapshotted()).showNotes({ guid: "nope" })
       ).rejects.toThrow('The feed has no Episode with guid "nope"');
+    });
+  });
+
+  describe("each Episode's Chapters", () => {
+    // Five short cues, which make one paragraph without any Chapters.
+    const FIVE = [
+      "WEBVTT",
+      ...["One.", "Two.", "Three.", "Four.", "Five."].map(
+        (word, i) => `00:0${i}.500 --> 00:0${i + 1}.500\n${word}`
+      ),
+    ].join("\n\n");
+    const CHAPTERS = [
+      { startSeconds: 0.5, title: "The start" },
+      { startSeconds: 1.5, title: "The middle" },
+      { startSeconds: 3.5, title: "The turn" },
+      { startSeconds: 4.5, title: "The end" },
+    ];
+    const shown = async (chapters?: unknown, transcript = FIVE) => {
+      const file = encodeURIComponent(SAVED);
+      const warn = jest.fn<void, [string]>();
+      const { store } = memoryFiles();
+      const source = memorySource({
+        saved: {
+          [`${file}.vtt`]: transcript,
+          ...(chapters !== undefined && {
+            [`${file}.json`]: JSON.stringify({ chapters }),
+          }),
+        },
+      });
+      const feed = createEpisodeFeed(source, store, {
+        listen: SHOW,
+        droppedLinks,
+        warn,
+      });
+      await store.write(await feed.lookUp());
+      return {
+        transcript: await feed.transcript({ guid: SAVED }),
+        log: warn.mock.calls
+          .map(([message]) => message)
+          .filter((message) => /"Episode 2".*Chapters/.test(message)),
+      };
+    };
+    const whole = {
+      paragraphs: [{ startSeconds: 0.5, text: "One. Two. Three. Four. Five." }],
+      cleaned: false,
+      chapters: [],
+    };
+
+    it("come with its Transcript, which starts a paragraph at each", async () => {
+      const { transcript, log } = await shown({
+        status: "written",
+        chapters: CHAPTERS,
+      });
+      expect(transcript).toEqual({
+        paragraphs: [
+          { startSeconds: 0.5, text: "One." },
+          { startSeconds: 1.5, text: "Two. Three." },
+          { startSeconds: 3.5, text: "Four." },
+          { startSeconds: 4.5, text: "Five." },
+        ],
+        cleaned: false,
+        chapters: CHAPTERS,
+      });
+      expect(log).toEqual([]);
+    });
+
+    it("are none, leaving the Transcript as it was, when none are saved", async () => {
+      expect((await shown()).transcript).toEqual(whole);
+    });
+
+    it("are none when they failed, and the log says why", async () => {
+      const { transcript, log } = await shown({
+        status: "failed",
+        reason: "there are 3, not 4 to 8",
+      });
+      expect(transcript).toEqual(whole);
+      expect(log).toEqual([
+        'Episode "Episode 2" left without its Chapters, which failed their guard: there are 3, not 4 to 8',
+      ]);
+    });
+
+    it("are none when an edit leaves one off the Transcript's cue times, and the log says why", async () => {
+      const [first, ...rest] = CHAPTERS;
+      const { transcript, log } = await shown({
+        status: "written",
+        chapters: [{ ...first, startSeconds: 1 }, ...rest],
+      });
+      expect(transcript).toEqual(whole);
+      expect(log).toEqual([
+        'Episode "Episode 2" left without its Chapters, which don\'t fit its Transcript: no cue starts at 1 seconds, where "The start" does',
+      ]);
     });
   });
 

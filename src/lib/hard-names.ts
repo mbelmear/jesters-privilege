@@ -1,6 +1,6 @@
 // The Jesters' own church. A Transcript may say it, but nothing else a visitor
-// reads names a church (the elders' request on #6), so no Recap or
-// Show notes may hold it.
+// reads names a church (the elders' request on #6), so no Recap,
+// Show notes or Chapter may hold it.
 export const CHURCH = "Redeemer";
 
 // Names Whisper would otherwise misspell (docs/spec.md, Transcripts).

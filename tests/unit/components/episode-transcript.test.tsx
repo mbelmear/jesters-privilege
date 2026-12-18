@@ -1,10 +1,11 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { content } from "@/content";
 import { FakeAudio } from "@/lib/fake-audio";
 import type { PlayableEpisode } from "@/lib/feed";
 import { createPlayer } from "@/lib/player";
+import type { Chapter } from "@/lib/chapters";
 import type { Transcript } from "@/lib/transcript";
 import { EpisodeTranscript } from "@/components/episode-transcript";
 import { PlayerContext } from "@/components/player-provider";
@@ -34,7 +35,16 @@ const transcript: Transcript = [
   { startSeconds: 3725, text: "That's the Episode. Go in peace." },
 ];
 
-function setup({ cleaned = false } = {}) {
+const chapters: Chapter[] = [
+  { startSeconds: 8.457, title: "A warm welcome" },
+  { startSeconds: 245, title: "Who gets the title" },
+  { startSeconds: 3725, title: "Go in peace" },
+];
+
+function setup({
+  cleaned = false,
+  chapters = [],
+}: { cleaned?: boolean; chapters?: Chapter[] } = {}) {
   const audio = new FakeAudio();
   const player = createPlayer({ audio });
   const result = render(
@@ -43,6 +53,7 @@ function setup({ cleaned = false } = {}) {
         episode={episode}
         transcript={transcript}
         cleaned={cleaned}
+        chapters={chapters}
         copy={content.episodePage.transcript}
       />
     </PlayerContext>
@@ -134,6 +145,7 @@ describe("EpisodeTranscript", () => {
           episode={episode}
           transcript={transcript.slice(0, 2)}
           cleaned={false}
+          chapters={[]}
           copy={content.episodePage.transcript}
         />
       </PlayerContext>
@@ -142,6 +154,42 @@ describe("EpisodeTranscript", () => {
     expect(
       screen.queryByRole("button", { name: "Read the full transcript" })
     ).not.toBeInTheDocument();
+  });
+
+  it("heads the paragraph each Chapter starts with its title, only in the open part while collapsed", async () => {
+    const { container, user } = setup({ chapters });
+    const section = screen.getByRole("region", { name: "Transcript" });
+    const titles = () =>
+      within(section)
+        .queryAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent);
+    expect(titles()).toEqual(["A warm welcome"]);
+    expect(screen.getByText("Who gets the title")).not.toBeVisible();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await user.click(
+      screen.getByRole("button", { name: "Read the full transcript" })
+    );
+    expect(titles()).toEqual([
+      "A warm welcome",
+      "Who gets the title",
+      "Go in peace",
+    ]);
+    for (const [title, words] of [
+      ["A warm welcome", "Welcome to Jester's Privilege."],
+      ["Who gets the title", "So who gets to call himself a pastor?"],
+      ["Go in peace", "That's the Episode. Go in peace."],
+    ]) {
+      expect(
+        screen.getByRole("heading", { name: title }).nextElementSibling
+      ).toBe(paragraph(words));
+    }
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("has no headings of its own without Chapters", () => {
+    setup();
+    expect(screen.getAllByRole("heading")).toHaveLength(1);
   });
 
   it("is headed Transcript, with a note that a machine wrote it", async () => {

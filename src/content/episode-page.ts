@@ -11,6 +11,7 @@ export const episodePage = {
     text: "AI wrote this from the Episode. The folly in it is all ours.",
     draft: true,
   },
+  chapters: "Chapters",
   showNotes: "Show notes",
   transcript: {
     title: "Transcript",

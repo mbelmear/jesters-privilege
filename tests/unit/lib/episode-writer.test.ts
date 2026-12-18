@@ -30,18 +30,33 @@ const TRANSCRIPT = [
   "says Redeemer Church had it coming, a Christian church. Only a C.S. Lewis",
   "fan and John the Baptist agree with Calvin.",
   "",
+  "00:00:08.000 --> 00:00:12.500",
+  "so they laugh",
+  "",
+  "00:00:12.500 --> 00:00:16.000",
+  "and they laugh again",
+  "",
 ].join("\n");
 
 const PASSING =
   "Elijah heckles the prophets of Baal, and Dan takes notes. Then Martin Luther gets his turn, and nobody's pope is safe.";
 
-// The model's answer: a Recap, the names it says are in it, and the Show
-// notes' paragraphs.
+// Chapters on the Transcript's own cue times, as the model answers them.
+const CHAPTERS = [
+  { at: 0, title: "Luther walks into a tavern" },
+  { at: 4, title: "A Christian church has it coming" },
+  { at: 8, title: "The first laugh" },
+  { at: 12.5, title: "The second laugh" },
+];
+
+// The model's answer: a Recap, the names it says are in it, the Show notes'
+// paragraphs, and the Chapters.
 const answer = (
   recap: string,
   { jesters = [], others = [] }: { jesters?: string[]; others?: string[] } = {},
-  showNotes: string[] = ["Elijah heckles.", "Nobody <em>ducks</em>."]
-) => madeUp({ recap, jesters, others, showNotes });
+  showNotes: string[] = ["Elijah heckles.", "Nobody <em>ducks</em>."],
+  chapters: unknown[] = CHAPTERS
+) => madeUp({ recap, jesters, others, showNotes, chapters });
 const SHOW_NOTES = {
   status: "written",
   text: "<p>Elijah heckles.</p><p>Nobody <em>ducks</em>.</p>",
@@ -94,7 +109,11 @@ function branch({
     const pieces = JSON.parse(files[`${guid}.json`]) as { showNotes: unknown };
     return pieces.showNotes;
   };
-  return { io, files, log, asked, recap, showNotes };
+  const chapters = (guid: string): unknown => {
+    const pieces = JSON.parse(files[`${guid}.json`]) as { chapters: unknown };
+    return pieces.chapters;
+  };
+  return { io, files, log, asked, recap, showNotes, chapters };
 }
 
 const copy = {
@@ -107,15 +126,25 @@ const copy = {
 const scheduled = { now, anyAge: false, pullRequest: false };
 
 describe("runEpisodeWriter", () => {
-  it("saves a Recap and Show notes that pass their guards, in the Episode's own file", async () => {
-    const { io, recap, showNotes, asked, log } = branch();
+  it("saves a Recap, Show notes and Chapters that pass their guards, in the Episode's own file", async () => {
+    const { io, recap, showNotes, chapters, asked, log } = branch();
     expect(await runEpisodeWriter([prophets], io, copy, scheduled)).toBe(0);
     expect(recap("ep-3")).toEqual({ status: "written", text: PASSING });
     expect(showNotes("ep-3")).toEqual(SHOW_NOTES);
+    expect(chapters("ep-3")).toEqual({
+      status: "written",
+      chapters: [
+        { startSeconds: 0, title: "Luther walks into a tavern" },
+        { startSeconds: 4, title: "A Christian church has it coming" },
+        { startSeconds: 8, title: "The first laugh" },
+        { startSeconds: 12.5, title: "The second laugh" },
+      ],
+    });
     expect(asked).toHaveLength(1);
     expect(log).toEqual([
       '::notice::Saved the Recap of "Mockery and the Prophets" in ep-3.json',
       '::notice::Saved the Show notes of "Mockery and the Prophets" in ep-3.json',
+      '::notice::Saved the Chapters of "Mockery and the Prophets" in ep-3.json',
     ]);
   });
 
@@ -124,6 +153,7 @@ describe("runEpisodeWriter", () => {
     const edited = JSON.stringify({
       recap: { status: "written", text: "Edited by hand. Still here." },
       showNotes: { status: "written", text: "<p>By hand.</p>" },
+      chapters: { status: "failed", reason: "there are 3, not 4 to 8" },
     });
     const files = { "ep-3.json": edited };
     const { io, asked, log } = branch({ files });
@@ -133,20 +163,30 @@ describe("runEpisodeWriter", () => {
     expect(log).toEqual(["::notice::Every Episode has its AI-written pieces"]);
   });
 
+  const byHand = {
+    recap: { status: "written", text: "By hand. Still here." },
+    showNotes: { status: "written", text: "<p>By hand.</p>" },
+    chapters: {
+      status: "written",
+      chapters: [{ startSeconds: 4, title: "By hand" }],
+    },
+  };
   it.each([
-    ["recap", "showNotes", "Show notes"],
-    ["showNotes", "recap", "Recap"],
-  ])(
-    "writes only what's missing beside a saved %s",
-    async (held, missing, named) => {
-      const kept = { status: "written", text: "By hand. Still here." };
-      const files = { "ep-3.json": JSON.stringify({ [held]: kept }) };
+    ["recap", "Recap"],
+    ["showNotes", "Show notes"],
+    ["chapters", "Chapters"],
+  ] as const)(
+    "writes only a missing %s, keeping what's saved",
+    async (missing, named) => {
+      const kept = { ...byHand, [missing]: undefined };
+      const files = { "ep-3.json": JSON.stringify(kept) };
       const { io, log } = branch({ files });
       await runEpisodeWriter([prophets], io, copy, scheduled);
       expect(JSON.parse(files["ep-3.json"])).toEqual({
-        [held]: kept,
+        ...byHand,
         [missing]: expect.objectContaining({ status: "written" }) as unknown,
       });
+      expect(JSON.parse(files["ep-3.json"])).not.toEqual(byHand);
       expect(log).toEqual([
         `::notice::Saved the ${named} of "Mockery and the Prophets" in ep-3.json`,
       ]);
@@ -196,6 +236,7 @@ describe("runEpisodeWriter", () => {
         '::notice::Left lacking AI-written pieces, being older than 7 days: "The Holy Fool", "Celebrity Pastors". Run workflow on Transcribe writes them.',
         '::notice::Saved the Recap of "Mockery and the Prophets" in ep-3.json',
         '::notice::Saved the Show notes of "Mockery and the Prophets" in ep-3.json',
+        '::notice::Saved the Chapters of "Mockery and the Prophets" in ep-3.json',
       ]);
     });
 
@@ -257,7 +298,7 @@ describe("runEpisodeWriter", () => {
     ).toBe(0);
     expect(Object.keys(files)).toEqual(["ep-2.json"]);
     expect(log[0]).toBe(
-      '::warning::No Recap or Show notes written for "Mockery and the Prophets": 529 overloaded'
+      '::warning::No Recap, Show notes or Chapters written for "Mockery and the Prophets": 529 overloaded'
     );
   });
 
@@ -267,14 +308,22 @@ describe("runEpisodeWriter", () => {
     { recap: PASSING },
     { recap: 1, jesters: [], others: [], showNotes: [] },
     { recap: PASSING, jesters: [], others: [], showNotes: "<p>One.</p>" },
+    { recap: PASSING, jesters: [], others: [], showNotes: ["One."] },
+    {
+      recap: PASSING,
+      jesters: [],
+      others: [],
+      showNotes: ["One."],
+      chapters: [{ at: "0", title: "Luther" }],
+    },
   ])(
-    "saves nothing when the answer isn't a Recap, its names and Show notes: %j",
+    "saves nothing when the answer isn't a Recap, its names, Show notes and Chapters: %j",
     async (wrong) => {
       const { io, files, log } = branch({ answers: [madeUp(wrong)] });
       expect(await runEpisodeWriter([prophets], io, copy, scheduled)).toBe(0);
       expect(files).toEqual({});
       expect(log).toEqual([
-        "::warning::No Recap or Show notes written for \"Mockery and the Prophets\": the model's answer isn't a Recap, the names in it and Show notes",
+        "::warning::No Recap, Show notes or Chapters written for \"Mockery and the Prophets\": the model's answer isn't a Recap, the names in it, Show notes and Chapters",
       ]);
     }
   );
@@ -312,13 +361,19 @@ describe("runEpisodeWriter", () => {
     expect(prompt).toContain(
       "Elijah mocks the prophets of Baal on Mount Carmel. Is sarcasm a gift of the Spirit?"
     );
+    // Each cue with its start, which a Chapter copies.
     expect(prompt).toContain(
-      "So Martin Luther walks into a tavern, and Dan says Redeemer Church had it coming, a Christian church. Only a C.S. Lewis fan and John the Baptist agree with Calvin."
+      [
+        "[0] So Martin Luther walks into a tavern, and Dan",
+        "[4] says Redeemer Church had it coming, a Christian church. Only a C.S. Lewis fan and John the Baptist agree with Calvin.",
+        "[8] so they laugh",
+        "[12.5] and they laugh again",
+      ].join("\n")
     );
     expect(prompt).not.toMatch(/WEBVTT|-->|<p>/);
     expect(schema).toMatchObject({
       type: "object",
-      required: ["recap", "jesters", "others", "showNotes"],
+      required: ["recap", "jesters", "others", "showNotes", "chapters"],
       additionalProperties: false,
     });
   });
@@ -374,6 +429,12 @@ describe("runEpisodeWriter", () => {
       transcript: { status: "failed", reason },
       recap: { status: "written", text: PASSING },
       showNotes: SHOW_NOTES,
+      // The raw Transcript here has no cue where the answer's second starts.
+      chapters: {
+        status: "failed",
+        reason:
+          'no cue starts at 4 seconds, where "A Christian church has it coming" does',
+      },
     });
 
     it("is saved as a file of its own with the raw one's cue times, before the Recap", async () => {
@@ -384,6 +445,7 @@ describe("runEpisodeWriter", () => {
       expect(JSON.parse(files["ep-3.json"])).toEqual({
         recap: expect.objectContaining({ status: "failed" }) as unknown,
         showNotes: SHOW_NOTES,
+        chapters: failed("").chapters,
       });
       expect(log[0]).toBe(
         '::notice::Saved the cleaned Transcript of "Mockery and the Prophets" in ep-3.cleaned.vtt'
@@ -495,6 +557,7 @@ describe("runEpisodeWriter", () => {
       const json = JSON.stringify({
         recap: { status: "written", text: "Edited by hand. Still here." },
         showNotes: SHOW_NOTES,
+        chapters: failed("").chapters,
       });
       const files: Record<string, string> = { "ep-3.json": json };
       const { io, asked } = uncleaned(GOOD, { files });
@@ -549,8 +612,7 @@ describe("runEpisodeWriter", () => {
     );
 
     it("says nothing of the rest when it's already saved when the model fails", async () => {
-      const { recap, showNotes } = failed("");
-      const json = JSON.stringify({ recap, showNotes });
+      const json = JSON.stringify({ ...failed(""), transcript: undefined });
       const { io, log } = uncleaned([], {
         files: { "ep-3.json": json },
         cleanups: [madeUp(new Error("529 overloaded"))],
@@ -863,7 +925,7 @@ describe("runEpisodeWriter", () => {
       const reason = `they lack the link ${BOOK}`;
       expect(piece).toEqual({ status: "failed", reason });
       expect(recap("ep-3")).toMatchObject({ status: "written" });
-      expect(log.at(-1)).toBe(
+      expect(log).toContain(
         `::warning::The Show notes of "Mockery and the Prophets" failed their guard, so its page shows its Feed notes: ${reason}`
       );
     });
@@ -948,6 +1010,123 @@ describe("runEpisodeWriter", () => {
       ],
     ])("fails %s", async (_, showNotes, reason) => {
       expect((await pieceFor(...showNotes)).piece).toEqual({
+        status: "failed",
+        reason,
+      });
+    });
+  });
+
+  // Each is checked against the cue times of the Transcript above.
+  describe("the Chapters' guard", () => {
+    async function pieceFor(chapters: unknown[]) {
+      const written = branch({
+        answers: [answer(PASSING, { jesters: ["Dan"] }, undefined, chapters)],
+        transcripts: { "ep-3": nine },
+        cleaned: { "ep-3": nine },
+      });
+      expect(
+        await runEpisodeWriter([prophets], written.io, copy, scheduled)
+      ).toBe(0);
+      return { ...written, piece: written.chapters("ep-3") };
+    }
+    // Nine cues, one every 5.25 seconds from 0.08.
+    const at = (i: number) => Math.round((0.08 + i * 5.25) * 1000) / 1000;
+    const stamp = (seconds: number) =>
+      `00:${seconds.toFixed(3).padStart(6, "0")}`;
+    const nine = `WEBVTT\n\n${Array.from(
+      { length: 9 },
+      (_, i) =>
+        `${stamp(at(i))} --> ${stamp(at(i) + 5)}\nElijah mocks, and Dan quotes Martin Luther.\n`
+    ).join("\n")}`;
+    const chaptersAt = (...starts: number[]) =>
+      starts.map((start, i) => ({ at: start, title: `Laugh ${i + 1}` }));
+    const first = (count: number) =>
+      chaptersAt(...Array.from({ length: count }, (_, i) => at(i)));
+
+    it("asks for 4 to 8, each copying a line's start", async () => {
+      const { asked } = await pieceFor(first(4));
+      expect(asked[0].prompt).toContain("4 to 8 Chapters");
+      expect(asked[0].prompt).toContain("[5.33] Elijah mocks");
+    });
+
+    it.each([
+      ["4", first(4)],
+      ["8", first(8)],
+      ["4 spread out", chaptersAt(at(1), at(3), at(4), at(8))],
+    ])("passes %s", async (_, chapters) => {
+      expect((await pieceFor(chapters)).piece).toEqual({
+        status: "written",
+        chapters: chapters.map(({ at: startSeconds, title }) => ({
+          startSeconds,
+          title,
+        })),
+      });
+    });
+
+    it("puts each title on one line", async () => {
+      const [one, ...rest] = first(4);
+      const { piece } = await pieceFor([
+        { ...one, title: " Elijah\n heckles " },
+        ...rest,
+      ]);
+      expect(piece).toMatchObject({
+        chapters: [{ title: "Elijah heckles" }, {}, {}, {}],
+      });
+    });
+
+    it("saves a failure with its reason, keeping the rest, and says so", async () => {
+      const { piece, recap, showNotes, log } = await pieceFor(first(3));
+      const reason = "there are 3, not 4 to 8";
+      expect(piece).toEqual({ status: "failed", reason });
+      expect(recap("ep-3")).toMatchObject({ status: "written" });
+      expect(showNotes("ep-3")).toMatchObject({ status: "written" });
+      expect(log.at(-1)).toBe(
+        `::warning::The Chapters of "Mockery and the Prophets" failed their guard, so its page has none: ${reason}`
+      );
+    });
+
+    it.each([
+      ["none", [], "there are 0, not 4 to 8"],
+      ["more than 8", first(9), "there are 9, not 4 to 8"],
+      [
+        "one between two cues",
+        chaptersAt(at(0), at(1), 12, at(3)),
+        'no cue starts at 12 seconds, where "Laugh 3" does',
+      ],
+      [
+        "one rounded to the second",
+        chaptersAt(0, at(1), at(2), at(3)),
+        'no cue starts at 0 seconds, where "Laugh 1" does',
+      ],
+      [
+        "one past the end",
+        chaptersAt(at(0), at(1), at(2), 900),
+        'no cue starts at 900 seconds, where "Laugh 4" does',
+      ],
+      [
+        "two out of order",
+        chaptersAt(at(0), at(2), at(1), at(3)),
+        '"Laugh 3" starts no later than "Laugh 2" before it',
+      ],
+      [
+        "two at the same moment",
+        chaptersAt(at(0), at(1), at(1), at(3)),
+        '"Laugh 3" starts no later than "Laugh 2" before it',
+      ],
+      [
+        "one with no title",
+        first(4).map((c, i) => (i === 1 ? { ...c, title: " " } : c)),
+        "the one at 5.33 seconds has no words in its title",
+      ],
+      [
+        "the Jesters' church named",
+        first(4).map((c, i) =>
+          i === 1 ? { ...c, title: "How redeemer laughs" } : c
+        ),
+        'they name "Redeemer"',
+      ],
+    ])("fails %s", async (_, chapters, reason) => {
+      expect((await pieceFor(chapters)).piece).toEqual({
         status: "failed",
         reason,
       });

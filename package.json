@@ -1,6 +1,6 @@
 {
   "name": "jesters-privilege",
-  "version": "1.7.1",
+  "version": "1.8.0",
   "private": true,
   "scripts": {
     "dev": "npm run images && npm run snapshot && next dev",
@@ -55,6 +55,7 @@
     "try-feed": "tsx scripts/try-feed.ts",
     "try-recap": "FEED=live tsx scripts/try-recap.ts",
     "try-show-notes": "FEED=live tsx scripts/try-show-notes.ts",
+    "try-chapters": "tsx scripts/try-chapters.ts",
     "try-cleanup": "tsx scripts/try-cleanup.ts",
     "pr-status": "tsx scripts/pr-status.ts",
     "fonts": "tsx scripts/fonts.ts",

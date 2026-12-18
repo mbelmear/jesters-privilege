@@ -6,5 +6,26 @@
   "showNotes": {
     "status": "written",
     "text": "<p>Aquinas thought a person who never jokes is guilty of a vice, and he put it in writing. The Jesters read <a href=\"https://www.newadvent.org/summa/3168.htm\">what he said in the <em>Summa Theologiae</em></a> and take it as permission.</p><p>The old word for the virtue is <em>eutrapelia</em>, which is Greek for knowing when to stop. Where does wit end and mockery begin? Michael defends the pun, Dan defends the Puritans, and Aaron keeps the levels even, which is more than the argument managed.</p><p>If you have laughed at the wrong moment in church, <a href=\"https://jestersprivilegepodcast.com/speak-freely\">send us a Question or a Confession</a>. You won't be the worst one.</p>"
+  },
+  "chapters": {
+    "status": "written",
+    "chapters": [
+      {
+        "startSeconds": 0.08,
+        "title": "The pun nobody could stop"
+      },
+      {
+        "startSeconds": 10.127,
+        "title": "Aquinas on the vice of never joking"
+      },
+      {
+        "startSeconds": 29.735,
+        "title": "In defense of the Puritans"
+      },
+      {
+        "startSeconds": 51.565,
+        "title": "Where wit ends and mockery begins"
+      }
+    ]
   }
 }

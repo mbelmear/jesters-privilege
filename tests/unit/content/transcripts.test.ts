@@ -65,6 +65,13 @@ describe("the fixture's Transcripts", () => {
     ).toBeNull();
   });
 
+  it("has Chapters for one Episode, and none for the rest", async () => {
+    const humor = await getTranscript(await episode("Is Humor a Virtue?"));
+    expect(humor?.chapters.length).toBeGreaterThanOrEqual(4);
+    const fool = await getTranscript(await episode("The Holy Fool"));
+    expect(fool?.chapters).toEqual([]);
+  });
+
   it("prefers the Transcript the feed links to the site's own", async () => {
     expect(await words("Celebrity Pastors")).not.toContain(
       "This saved Transcript loses"
