@@ -41,6 +41,14 @@ describe("tryChapters", () => {
     });
   });
 
+  it("takes Chapters as they're saved too, to check a hand edit", () => {
+    const saved = sample(0.5, 1.5, 2.5, 3.5).replaceAll(
+      '"at"',
+      '"startSeconds"'
+    );
+    expect(run(saved).log[0]).toBe("passes:");
+  });
+
   it("holds the titles to the names no Chapter may have", () => {
     const { log } = run(
       sample(0.5, 1.5, 2.5, 3.5).replace("From 1.5", "At Redeemer")

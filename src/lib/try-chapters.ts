@@ -1,13 +1,18 @@
 // What the Chapters' guard makes of samples on a real Transcript, to try a
 // change to it on cues nobody made up for its tests, or to check a hand edit.
 // Run by scripts/try-chapters.ts.
-import { chaptersAnswered, chaptersProblem, type Chapter } from "./chapters";
+import {
+  chaptersAnswered,
+  chaptersProblem,
+  chaptersSaved,
+  type Chapter,
+} from "./chapters";
 import { formatDuration } from "./format-duration";
 import { parseCues } from "./transcript";
 
-// Tries each line of `text`, a JSON list of Chapters as the model answers
-// them, on the Transcript, and returns the exit code: 1 when a line can't be
-// read or there is none.
+// Tries each line of `text`, a JSON list of Chapters as the model answers them
+// or as they're saved, on the Transcript, and returns the exit code: 1 when a
+// line can't be read or there is none.
 export function tryChapters(
   vtt: string,
   text: string,
@@ -46,7 +51,8 @@ export function tryChapters(
 
 function chaptersIn(line: string): Chapter[] | null {
   try {
-    return chaptersAnswered(JSON.parse(line));
+    const value: unknown = JSON.parse(line);
+    return chaptersAnswered(value) ?? chaptersSaved(value);
   } catch {
     return null;
   }

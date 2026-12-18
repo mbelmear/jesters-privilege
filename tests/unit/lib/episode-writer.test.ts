@@ -1016,7 +1016,7 @@ describe("runEpisodeWriter", () => {
     });
   });
 
-  // Each is checked against the cue times of the Transcript above.
+  // Each is checked against the cue times of `nine`, below.
   describe("the Chapters' guard", () => {
     async function pieceFor(chapters: unknown[]) {
       const written = branch({

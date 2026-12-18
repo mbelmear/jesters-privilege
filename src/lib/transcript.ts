@@ -65,7 +65,8 @@ export function parseTranscript(
     const last = next === undefined;
     if (
       last ||
-      chapterStarts.has(next.startSeconds) ||
+      (chapterStarts.has(next.startSeconds) &&
+        next.startSeconds !== cue.startSeconds) ||
       words >= MAX_WORDS ||
       (words >= MIN_WORDS && (endsSentence(cue.text) || pause))
     ) {

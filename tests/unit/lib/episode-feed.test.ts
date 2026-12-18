@@ -610,6 +610,16 @@ describe("createEpisodeFeed", () => {
       expect(log).toEqual([]);
     });
 
+    it("head one paragraph each, even where two cues start together", async () => {
+      const { transcript } = await shown(
+        { status: "written", chapters: CHAPTERS },
+        FIVE.replace("00:02.500 -->", "00:01.500 -->")
+      );
+      expect(transcript?.paragraphs.map((p) => p.startSeconds)).toEqual([
+        0.5, 1.5, 3.5, 4.5,
+      ]);
+    });
+
     it("are none, leaving the Transcript as it was, when none are saved", async () => {
       expect((await shown()).transcript).toEqual(whole);
     });
