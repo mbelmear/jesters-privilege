@@ -78,7 +78,7 @@ const RETIRED: [RegExp, string][] = [
   ],
   [
     /\buntil #361\b|\bClaude writes two pieces\b|\bso far it writes two\b/i,
-    "AI writes the Show notes from the Feed notes, its third piece (#361)",
+    "AI writes the Show notes from the Feed notes and the Transcript, its third piece (#361)",
   ],
 ];
 

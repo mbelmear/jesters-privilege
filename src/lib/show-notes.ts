@@ -1,6 +1,7 @@
-// The Show notes (GLOSSARY.md): AI writes them from the Feed notes, and until
-// it has, or when they fail, the Feed notes stand in for them. Either way they
-// leave out the links the site already shows (src/content/dropped-links.ts).
+// The Show notes (GLOSSARY.md): AI writes them from the Feed notes and the
+// Transcript, and until it has, or when they fail, the Feed notes stand in for
+// them. Either way they leave out the links the site already shows
+// (src/content/dropped-links.ts).
 import {
   getAttributeValue,
   getElementsByTagName,

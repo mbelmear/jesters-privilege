@@ -499,7 +499,7 @@ Then write its Show notes: a write-up of the Episode that's fun to read on its o
 
 - Write ${SHOW_NOTES_PARAGRAPHS} paragraphs, each an item in showNotes, of 150 to 250 words in all, and never more than ${SHOW_NOTES_PARAGRAPHS}. No lists, headings, or line breaks.
 - Take the subject from the Feed notes and most of the rest from the Transcript. Both are your only sources.
-- Open with what the Jesters set out to talk about and why anyone should care. Then give the best of it: the arguments, the stories, the tangent that took over. Close with where they ended up, or what they left unsettled. Pick a few real moments over a list of everything.
+- Open with what the Jesters set out to talk about and why they think it matters. Then give the best of it: the arguments, the stories, the tangent that took over. Close with where they say they ended up, or what they left unsettled. Pick a few real moments over a list of everything.
 - The Transcript doesn't say who is speaking. Credit a Jester by name only where the words make it plain, and otherwise say "one of the Jesters".
 - Leave out the names and ages of the Jesters' families, and anyone's health.
 - ${
