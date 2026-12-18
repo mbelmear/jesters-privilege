@@ -495,10 +495,13 @@ Write this Episode's Recap: the few lines that open its page, which also show in
 
 Then list the names of people in your Recap, each exactly as the Recap writes it: the Jesters in jesters, and everyone else in others. Use an empty list for none.
 
-Then write its Show notes: the Feed notes rewritten in the show's voice, for someone deciding what to hear or looking for something they heard. They come further down the same page, so don't repeat the Recap or its jokes.
+Then write its Show notes: a write-up of the Episode that's fun to read on its own, for someone deciding what to hear or looking for something they heard. They come further down the same page, so don't repeat the Recap or its jokes.
 
-- At most ${SHOW_NOTES_PARAGRAPHS} paragraphs, each an item in showNotes. Fewer is fine, and short Feed notes need only one. No lists, headings, or line breaks.
-- Say what the Feed notes say, with what the Transcript adds to it. Both are your only sources.
+- Write ${SHOW_NOTES_PARAGRAPHS} paragraphs, each an item in showNotes, of 150 to 250 words in all, and never more than ${SHOW_NOTES_PARAGRAPHS}. No lists, headings, or line breaks.
+- Take the subject from the Feed notes and most of the rest from the Transcript. Both are your only sources.
+- Open with what the Jesters set out to talk about and why anyone should care. Then give the best of it: the arguments, the stories, the tangent that took over. Close with where they ended up, or what they left unsettled. Pick a few real moments over a list of everything.
+- The Transcript doesn't say who is speaking. Credit a Jester by name only where the words make it plain, and otherwise say "one of the Jesters".
+- Leave out the names and ages of the Jesters' families, and anyone's health.
 - ${
       links.length === 0
         ? "There are no links to keep, so write none."

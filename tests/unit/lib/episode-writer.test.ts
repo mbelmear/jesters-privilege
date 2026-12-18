@@ -796,6 +796,14 @@ describe("runEpisodeWriter", () => {
       return { ...written, piece: written.showNotes("ep-3") };
     }
 
+    it("asks for three full paragraphs, with no Jester credited on a guess and no family named", async () => {
+      const { asked } = await pieceFor(KEPT);
+      expect(asked[0].prompt).toContain("3 paragraphs");
+      expect(asked[0].prompt).toContain("150 to 250 words");
+      expect(asked[0].prompt).toContain("doesn't say who is speaking");
+      expect(asked[0].prompt).toContain("the Jesters' families");
+    });
+
     it("gives the model each link to keep, with its exact address, and none to drop", async () => {
       const { asked } = await pieceFor(KEPT);
       expect(asked[0].prompt).toContain(
