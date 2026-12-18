@@ -1,6 +1,7 @@
 // Whether the site could build from a feed, before pointing the site at it:
-// reads the feed at `url` with the same rules the build uses, and lists the
-// page each Episode would get. Run by scripts/try-feed.ts.
+// reads the feed at `url` with the same rules the build uses, lists the
+// page each Episode would get, then what the build would warn of, such as
+// Feed notes that keep their footer. Run by scripts/try-feed.ts.
 import { downloadText, errorMessage, type Fetch } from "./download";
 import { episodePath, parseFeed, type Episode } from "./feed";
 
@@ -12,8 +13,11 @@ export type TryFeedIO = {
 // Returns the exit code.
 export async function tryFeed(url: string, io: TryFeedIO): Promise<number> {
   let episodes: Episode[];
+  const warnings: string[] = [];
   try {
-    episodes = parseFeed(await downloadText("Feed", url, io.fetch));
+    episodes = parseFeed(await downloadText("Feed", url, io.fetch), {
+      warn: (message) => warnings.push(message),
+    });
   } catch (error: unknown) {
     io.log(`The site can't build from ${url}: ${errorMessage(error)}`);
     return 1;
@@ -22,5 +26,6 @@ export async function tryFeed(url: string, io: TryFeedIO): Promise<number> {
   for (const episode of episodes) {
     io.log(`  ${episodePath(episode)}  ${episode.title}`);
   }
+  for (const warning of warnings) io.log(warning);
   return 0;
 }

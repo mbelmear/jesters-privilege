@@ -63,7 +63,7 @@ A browser test that times an animation under about 400 ms waits for its PR's CI 
 
 ### Before review: a guard on AI writing
 
-Try a new or changed guard on the live Episodes before review, and put the output in the PR body: `npm run try-recap -- <file>` for the Recap's (CODING_STANDARDS.md, TypeScript, says what to try).
+Try a new or changed guard, or a change to what it reads (the Feed notes, the Transcript), on the live Episodes before review, and put the output in the PR body: `npm run try-recap -- <file>` for the Recap's (CODING_STANDARDS.md, TypeScript, says what to try).
 
 ### Before review: first-screen cost
 
@@ -159,7 +159,7 @@ Once it is reviewed:
 
 1. **Check the built page** with `npm run screenshots -- <path>`: phone and desktop, light and dark, kept local. The PR names each command and what it showed, as #244 did.
    - For a state reached by interaction, use `--click "<button>"` and the other steps in `scripts/screenshots.ts`'s header; `--storage <key>=<json>` for one from this device's history; `--element <selector>` for just the header or footer.
-   - For a change that should leave the rest of the page as it was, shoot the same commands at `origin/main` before changing anything. `npm run screenshots:compare -- <before> <after>` names each shot that changed and the rectangle that did, as #249's label was 165×21 on the phone.
+   - For a change that should leave the rest of the page as it was, shoot the same commands at `origin/main`: `FEED=live npm run build-main` builds it in `../jp-main` from the ticket's worktree, whenever the branch has already changed (#355's were taken after review). `npm run screenshots:compare -- <before> <after>` names each shot that changed and the rectangle that did, as #249's label was 165×21 on the phone.
 2. **Comment on the PR**, for a Jester who hasn't read the ticket, in this order:
    - **What visitors will see** once it merges.
    - **What's added but switched off**, and what turns it on. Say so when nothing is.
