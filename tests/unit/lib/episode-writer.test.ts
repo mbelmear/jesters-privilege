@@ -785,7 +785,7 @@ describe("runEpisodeWriter", () => {
     const SOCIAL = "https://www.instagram.com/jestersprivilegepod/";
     const linked = {
       ...prophets,
-      feedNotesHtml: `Elijah mocks the prophets of Baal. Read <a href="${BOOK.replace("&", "&amp;")}">Frame</a> at frame.org.<br /><br /><a href="${SOCIAL}">Instagram</a>`,
+      feedNotesHtml: `Elijah mocks the prophets of Baal. Read <a href="${BOOK.replace("&", "&amp;")}">Frame</a> at frame.org<br /><br /><a href="${SOCIAL}">Instagram</a>`,
     };
     const KEPT = `Read <a href="${BOOK.replace("&", "&amp;")}">Frame</a>.`;
     async function pieceFor(...showNotes: string[]) {
@@ -812,6 +812,9 @@ describe("runEpisodeWriter", () => {
         [KEPT, KEPT.replace("Frame", "It")],
       ],
       ["an address the Feed notes spell out", [`${KEPT} Or go to frame.org.`]],
+      ["it in the possessive", [`${KEPT} It's frame.org's best.`]],
+      ["it at a paragraph's end", [`${KEPT} Or frame.org`, "Two."]],
+      ["degrees", [`${KEPT} Dan has an M.Div/Th.M.`]],
       ["an ordinary stop with no space", [`${KEPT} So it goes...and goes.`]],
     ])("passes %s", async (_, showNotes) => {
       expect((await pieceFor(...showNotes)).piece).toMatchObject({
@@ -872,6 +875,11 @@ describe("runEpisodeWriter", () => {
         "an address added as words",
         [`${KEPT} See example.com/frame.`],
         'they spell out the address "example.com/frame"',
+      ],
+      [
+        "an address hidden at a paragraph's end",
+        [`${KEPT} See example.com`, "Two."],
+        'they spell out the address "example.com"',
       ],
       [
         "a short link added as words",

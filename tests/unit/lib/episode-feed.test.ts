@@ -472,6 +472,11 @@ describe("createEpisodeFeed", () => {
         `Find us on <b>Instagram</b> or <a href="${BOOK}" ${SAFE}>read</a>.`,
       ],
       [
+        "a dropped link, leaving nothing of only blanks",
+        `<p> </p><p>${SOCIAL}Us</a></p>`,
+        "",
+      ],
+      [
         "a dropped link, keeping a link of no letters beside it",
         `One.<br /><a href="${BOOK}">📖</a> ${SOCIAL}Us</a>`,
         `One.<br /><a href="${BOOK}" ${SAFE}>📖</a> Us`,

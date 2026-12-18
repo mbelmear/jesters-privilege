@@ -11,7 +11,7 @@ import {
 } from "domutils";
 import { isTag, isText, type ChildNode, type Element } from "domhandler";
 import { parseDocument } from "htmlparser2";
-import { sanitizeNotes, type Episode } from "./feed";
+import { feedNotesText, sanitizeNotes, type Episode } from "./feed";
 import { oneLine } from "./one-line";
 
 // The most paragraphs Show notes may have (Michael, 2026-12-15, #361).
@@ -57,6 +57,7 @@ export function withoutDroppedLinks(
     if (end) removeElement(end);
   }
   for (const link of dropped) unwrap(link);
+  if (textContent(document).trim() === "") return "";
   return sanitizeNotes(getInnerHTML(document))
     .replace(/(?:<br \/>\s*){3,}/g, "<br /><br />")
     .replace(/^(?:\s|<br \/>)+|(?:\s|<br \/>)+$/g, "");
@@ -96,7 +97,7 @@ export function showNotesProblem(
   if (paragraphs > SHOW_NOTES_PARAGRAPHS) {
     return `they have ${paragraphs} paragraphs, more than ${SHOW_NOTES_PARAGRAPHS}`;
   }
-  const text = textContent(document);
+  const text = feedNotesText(html);
   const banned = neverNamed.find((name) =>
     text.toLowerCase().includes(name.toLowerCase())
   );
@@ -117,7 +118,7 @@ export function showNotesProblem(
   const fallback = withoutDroppedLinks(feedNotesHtml, droppedLinks);
   const known = [
     ...kept.map(({ address }) => address),
-    ...addressesIn(textContent(parseDocument(fallback))),
+    ...addressesIn(feedNotesText(fallback)),
   ].map(bare);
   const spelledOut = addressesIn(text).find(
     (address) => !known.includes(bare(address))
@@ -134,13 +135,13 @@ const addressesIn = (text: string) =>
     address.replace(/[^\p{L}\p{N}/]+$/u, "")
   );
 const ADDRESS =
-  /(?:https?:\/\/|www\.)\S+|\b[\w-]+\.(?:[a-z]{2,}\/|(?:com|org|net|edu|gov|info|io|co|tv|fm|church)\b)\S*/gi;
+  /(?:(?:https?:\/\/|www\.)|\b(?:[\w.+-]+@)?(?:[\w-]{2,}\.[a-z]{2,}\/|[\w-]+\.(?:com|org|net|edu|gov|info|io|co|tv|fm|church)\b))[^\s'’—]*/gi;
 
 // An address as it's often written: without its scheme, "www." or last slash.
 const bare = (address: string) =>
   address
     .toLowerCase()
-    .replace(/^https?:\/\//, "")
+    .replace(/^(?:https?:\/\/|mailto:)/, "")
     .replace(/^www\./, "")
     .replace(/\/$/, "");
 
