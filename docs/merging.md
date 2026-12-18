@@ -164,7 +164,7 @@ Once it is reviewed:
    - **What visitors will see** once it merges.
    - **What's added but switched off**, and what turns it on. Say so when nothing is.
    - **What they aren't approving yet**: draft wording, a piece a later ticket builds. Say so when nothing is.
-   - **Where to look**, by address. CI posts two previews: one reads the live feed, the other the fixture's made-up Episodes, for what no live Episode has yet. #371's comment opened with pages to look at, and Michael asked "what all did we change? im confused what im approving".
+   - **Where to look**, as full links that open the page itself. CI posts two previews: `https://pr-<n>-jesters-privilege-preview.jestersprivilege.workers.dev` reads the live feed, and `https://pr-<n>-fixture-jesters-privilege-preview.jestersprivilege.workers.dev` the fixture's made-up Episodes, for what no live Episode has yet. #377's comment gave only `/episodes/4`, and Michael had to ask for the link. #371's comment opened with pages to look at, and Michael asked "what all did we change? im confused what im approving".
 3. **Apply the `ready-for-human` label** with `npm run mark-ready -- <n>` (`scripts/mark-ready.ts`, its logic in `src/lib/pr-gate/mark-ready.ts`; it reads the first-screen files through `scripts/pr-gate-first-screen.ts`). It refuses an unreviewed head, waits for the head's checks and preview, and refuses unless all pass and it merges cleanly.
 4. **Wait for a Jester to approve.** Do not merge them yourself.
 

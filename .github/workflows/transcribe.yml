@@ -97,7 +97,9 @@ jobs:
           else
             echo "::notice::No transcripts branch yet; starting one"
             git worktree add --orphan -b transcripts "$dir"
-            cat > "$dir/README.md" <<'MD'
+          fi
+          # On every run, so new wording here reaches the branch.
+          cat > "$dir/README.md" <<'MD'
           # Transcripts
 
           The site's own Episode Transcripts, one WebVTT file per Episode, named
@@ -110,7 +112,6 @@ jobs:
           sticks too; delete one and the next run started by hand writes it
           again.
           MD
-          fi
       - id: plan
         run: npm run transcribe -- --plan
       - name: Install ffmpeg
