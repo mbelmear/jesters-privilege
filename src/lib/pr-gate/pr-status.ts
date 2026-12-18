@@ -3,8 +3,9 @@
 // preview built from that head, and whether it merges cleanly with main. A push
 // during the wait stops it. A head without the `PR gate` status fails, since
 // main's ruleset requires it, after waiting for it, and for a newer one when
-// a failed status predates the latest passed review. Read-only.
-import { anyFailed, failedCheckReport } from "./failed-checks";
+// a failed status predates the latest passed review. A head that lacks only a
+// passed review passes here, not in mark-ready. Read-only.
+import { anyFailed, failedCheckReport, onlyUnreviewed } from "./failed-checks";
 import {
   gateMissingReport,
   hasGateStatus,
@@ -51,8 +52,8 @@ const asGhTable = (a: Check, b: Check) =>
 const byByte = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
- * Returns the exit code: 0 when every check passed, `PR gate` among them, and
- * it merges cleanly.
+ * Returns the exit code: 0 when every check passed, `PR gate` among them unless
+ * it only waits for a passed review, and it merges cleanly.
  */
 export async function prStatus(pr: number, gate: Gate): Promise<number> {
   try {
@@ -66,7 +67,13 @@ async function report(pr: number, gate: Gate): Promise<number> {
   const pullRequest = gate.github.pullRequest(pr);
   if (!isOpenElseSay(pr, pullRequest, gate.out)) return 1;
   const head = await pushedHead(pr, pullRequest, gate);
-  return (await waitForHead(pr, head, gate)).passed ? 0 : 1;
+  const { result } = await waitForHead(pr, head, gate);
+  if (result === "awaits review") {
+    gate.out(
+      "Every check that ran passed. The PR gate waits for a passed review, and checks its other rules once it has one."
+    );
+  }
+  return result === "failed" ? 1 : 0;
 }
 
 /** Whether the PR is open; if not, says so, as there's nothing to wait for. */
@@ -80,7 +87,11 @@ export function isOpenElseSay(
   return false;
 }
 
-export type HeadStatus = { passed: boolean; preview?: Preview };
+export type HeadStatus = {
+  /** "awaits review" when a passed review is all it lacks. */
+  result: "passed" | "awaits review" | "failed";
+  preview?: Preview;
+};
 
 /**
  * Waits for `head`'s checks and preview, reporting each, then whether it
@@ -102,7 +113,7 @@ export async function waitForHead(
     out(
       "Merges cleanly with main: no (CONFLICTING); merge origin/main in and push first."
     );
-    return { passed: false };
+    return { result: "failed" };
   }
 
   const finished = await finishedChecks(pr, head, gate);
@@ -110,7 +121,7 @@ export async function waitForHead(
     gate.err(
       `No checks reported on #${pr} yet; wait for CI to start, then run this again.`
     );
-    return { passed: false };
+    return { result: "failed" };
   }
   const { checks, age } = await waitForGate(pr, head, finished, gate);
   const gateSet = hasGateStatus(checks);
@@ -132,5 +143,13 @@ export async function waitForHead(
 
   const merges = git.mergesCleanly(head);
   out(`Merges cleanly with main: ${MERGES[merges]}`);
-  return { passed: passed && merges === "yes", preview: built };
+  const result = (): HeadStatus["result"] => {
+    if (merges !== "yes") return "failed";
+    if (passed) return "passed";
+    // A stale status was set before the review, so it can't say one is missing.
+    return age === "current" && onlyUnreviewed(checks)
+      ? "awaits review"
+      : "failed";
+  };
+  return { result: result(), preview: built };
 }

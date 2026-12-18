@@ -2,8 +2,9 @@
 // report: every check, each browser test that passed only on a retry, the
 // preview URL built from that head, and whether the PR merges cleanly with
 // main. Exits 1 if a check fails, the `PR gate` status is missing, the head
-// moves during the wait, it conflicts, or it can't tell. Read-only. The logic
-// is src/lib/pr-gate/pr-status.ts.
+// moves during the wait, it conflicts, or it can't tell. A `PR gate` that only
+// waits for a passed review doesn't count as failed. Read-only. The logic is
+// src/lib/pr-gate/pr-status.ts.
 // Usage: npm run pr-status -- <pr-number>
 import { join } from "node:path";
 import { prStatus } from "@/lib/pr-gate/pr-status";
