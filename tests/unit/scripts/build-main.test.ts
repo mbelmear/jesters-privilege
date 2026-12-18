@@ -82,8 +82,8 @@ describe("build-main.sh", () => {
       encoding: "utf8",
     });
 
-  it("builds origin/main beside the main checkout, with the ticket's images and FEED", () => {
-    const built = join(root, "jp-main");
+  it("builds origin/main beside the main checkout, named for the ticket, with its images and FEED", () => {
+    const built = join(root, "jp-7-main");
 
     const result = run("live");
 
@@ -96,12 +96,15 @@ describe("build-main.sh", () => {
       `${built} ci --no-audit --no-fund FEED=live\n` +
         `${built} run build FEED=live\n`
     );
-    expect(result.stdout).toContain(`npm run screenshots`);
+    // Saved in the ticket's worktree, which removing the build leaves alone.
+    expect(result.stdout).toContain(
+      `npm run screenshots -- <path> ${join(root, "jp-7")}/.screenshots/before/`
+    );
     expect(result.stdout).toContain(`git worktree remove --force ${built}`);
   });
 
   it("refuses when the folder is already there, building nothing", () => {
-    mkdirSync(join(root, "jp-main"));
+    mkdirSync(join(root, "jp-7-main"));
 
     const result = run();
 
