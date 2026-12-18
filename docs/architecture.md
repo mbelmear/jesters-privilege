@@ -132,6 +132,18 @@ When the model gives no cleanup at all (an error, or it declines), nothing is sa
 
 The feed snapshot carries each Episode's cleaned Transcript in place of the raw one, saying which it is so the page's note on the Transcript can. It carries the saved pieces too, and the Episode feed turns them into each Episode's `opening`: the Recap, or an excerpt of the Feed notes when there is none. The Episode page, the Episode list, the latest-Episode panel and the page's descriptions for search and link previews all show that `opening`; the Episode page also says when AI wrote it. The page asks the feed for an Episode's Show notes too (`showNotes`): AI's, sanitized as the Feed notes are, or the Feed notes without the links the site already shows (`withoutDroppedLinks` in `src/lib/show-notes.ts`, its list in `src/content/dropped-links.ts`). A dropped link with a line to itself goes with its words; one in a sentence leaves them. An Episode's Chapters come with its Transcript (`transcript`), which starts a paragraph at each so its title can head it. The feed holds them again to the Transcript the page shows (`fittingChapters` in `src/lib/episode-feed.ts`), since a hand edit can move one off its cue; ones that don't fit are left out, and the snapshot's log says why. The writer stays off until the secret `ANTHROPIC_API_KEY` is set, and never calls Claude on a pull request ([`deploy.md`](deploy.md), Episode writer).
 
+### Adding an AI-written piece
+
+Easy to miss, beyond the writer, the feed and the page:
+
+- **The guard** refuses the Jesters' church (`neverNamed`, from `scripts/recap-rules.ts`) and gets a `try-` script of its own, listed in `docs/merging.md` and `CODING_STANDARDS.md`.
+- **A hand edit** skips the guard, so the Episode feed checks again whatever an edit could break on the page, as `fittingChapters` does.
+- **An Episode saved before the piece existed** gets it on the next run that takes the Episode, and keeps the pieces it has: test both.
+- **Transcribe's `paths`** (`.github/workflows/transcribe.yml`) list the modules that guard and save the pieces. Add the new one's, or a PR that changes only that skips Transcribe's trial run.
+- **The fixture** (`src/content/saved-transcripts/`) holds the piece for one Episode, so the fixture preview shows it, and leaves another Episode without, so its absence shows too.
+- **The docs** that name each piece: `docs/spec.md`; in this file, the first two diagrams, the paragraph that opens "No one presses a button", and The Episode writer; and `docs/deploy.md`, Episode writer, with what a run logs and how to fix the piece by hand. Wording the piece makes false goes in `tests/unit/retired-claims.test.ts`.
+- **The launch (#368)** has a Jester read the piece, for whatever only the prompt forbids.
+
 ### Transcripts on the page
 
 The Transcript module (`src/lib/transcript.ts`) groups WebVTT cues into timestamped paragraphs. The full text is always in the HTML for search engines; tapping a timestamp seeks the player.

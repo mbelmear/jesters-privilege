@@ -5,4 +5,7 @@ scripts/first-screen-reminder.sh
 npx tsx scripts/version-step.ts
 # One at a time: Prettier rewrites the files the linters read.
 npx lint-staged --concurrent false
+# First of the tests, as it takes 2 seconds: a long comment used to fail only
+# after lint, the type check and the rest of Jest (retro of #362).
+npx jest tests/unit/comment-width.test.ts
 npm run check
