@@ -167,7 +167,8 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
   - two full Episodes share a number
   - a full Episode lacks a number
   - required fields are missing
-- The Feed notes are sanitized to a small allowlist (paragraphs, line breaks, links, emphasis, lists). Links open safely. The footer the Jesters end them with for podcast apps (the "Have questions" line, the site's address and the social links) is dropped only when it matches exactly; otherwise the Feed notes show whole and the build log names the Episode. Until #361 has AI write the Show notes from them, the Episode page shows them as its Show notes.
+- The Feed notes are sanitized to a small allowlist (paragraphs, line breaks, links, emphasis, lists). Links open safely. The footer the Jesters end them with for podcast apps (the "Have questions" line, the site's address and the social links) is dropped only when it matches exactly; otherwise the Feed notes keep it and the build log names the Episode.
+- The **Show notes** on the Episode page are AI's rewrite of the Feed notes in the Jesters' voice, at most three paragraphs (ADR 0006), sanitized to the same allowlist. They keep every link the Feed notes hold, at its exact address, and add none, except the ones the site already shows, which they leave out: its own home page, the show's social accounts, and the show in each app (`src/content/dropped-links.ts`). Show notes that break a rule are never published. Without any, the page shows the Feed notes, less those links.
 - **Episode URLs** are `/episodes/<number>`, and unnumbered Episodes use `/episodes/bonus/<title-slug>` (ADR 0002).
 - Zero Episodes is a normal state. It hides the Episodes nav item and any Episode-dependent sections, and the home page says the Episodes have wandered off (written for a feed that comes back empty, now that Episode 1 is out).
 - **Episode Listen links** (GLOSSARY: Listen link): on an Episode, a Listen link opens that Episode in the app. The build looks them up:
@@ -223,7 +224,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
   - Each other Episode is a row: a large Episode number in the display face, then the title, date and length, two lines of its Recap (or of its Feed notes without one), and play-in-place.
   - Rows are grouped by year. Bonus and trailer Episodes get an orange label and no number. Finished Episodes show a check.
   - The archive stays a single page; search and filters are in `LATER.md`.
-- **Episode**: title, number, date and length; the Recap, with a note that AI wrote it, or an excerpt of the Feed notes without one; play, with its Episode Listen links as small icons under the player, in alphabetical order as in the footer; Show notes; Transcript; previous/next; Share.
+- **Episode**: title, number, date and length; the Recap, with a note that AI wrote it, or an excerpt of the Feed notes without one; play, with its Episode Listen links as small icons under the player, in alphabetical order as in the footer; Show notes, with the same note when AI wrote them; Transcript; previous/next; Share.
 - Episode Listen links appear only on the home page's latest Episode and on Episode pages: not on the Episodes page's featured card or archive rows.
 - **Fools' Gallery**
   - A timeline in eras: Holy Fools, the Medieval Court, the Renaissance, the Reformation.

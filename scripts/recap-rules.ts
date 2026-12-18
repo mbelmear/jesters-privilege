@@ -1,5 +1,6 @@
 // The names the Recap's guard holds every Episode to, for the Episode writer
-// and `npm run try-recap`.
+// and `npm run try-recap`. The Show notes may not hold the never-named ones
+// either (`npm run try-show-notes`).
 import { content } from "@/content";
 import { CHURCH } from "@/lib/hard-names";
 

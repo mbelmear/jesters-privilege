@@ -1,5 +1,6 @@
 import { content } from "@/content";
-import { getEpisodes, getTranscript } from "@/content/feed";
+import { droppedLinks } from "@/content/dropped-links";
+import { getEpisodes, getShowNotes, getTranscript } from "@/content/feed";
 import {
   runEpisodeWriter,
   type EpisodeWriterIO,
@@ -34,11 +35,17 @@ const TRANSCRIPT = [
 const PASSING =
   "Elijah heckles the prophets of Baal, and Dan takes notes. Then Martin Luther gets his turn, and nobody's pope is safe.";
 
-// The model's answer: a Recap, and the names it says are in it.
+// The model's answer: a Recap, the names it says are in it, and the Show
+// notes' paragraphs.
 const answer = (
   recap: string,
-  { jesters = [], others = [] }: { jesters?: string[]; others?: string[] } = {}
-) => madeUp({ recap, jesters, others });
+  { jesters = [], others = [] }: { jesters?: string[]; others?: string[] } = {},
+  showNotes: string[] = ["Elijah heckles.", "Nobody <em>ducks</em>."]
+) => madeUp({ recap, jesters, others, showNotes });
+const SHOW_NOTES = {
+  status: "written",
+  text: "<p>Elijah heckles.</p><p>Nobody <em>ducks</em>.</p>",
+};
 const passing = answer(PASSING, {
   jesters: ["Dan"],
   others: ["Elijah", "Martin Luther"],
@@ -83,24 +90,32 @@ function branch({
     const pieces = JSON.parse(files[`${guid}.json`]) as { recap: unknown };
     return pieces.recap;
   };
-  return { io, files, log, asked, recap };
+  const showNotes = (guid: string): unknown => {
+    const pieces = JSON.parse(files[`${guid}.json`]) as { showNotes: unknown };
+    return pieces.showNotes;
+  };
+  return { io, files, log, asked, recap, showNotes };
 }
 
 const copy = {
   voiceGuide: content.voiceGuide,
   jesters: content.jesters.map(({ name }) => name),
   neverNamed: ["Redeemer"],
+  droppedLinks,
   spellings: ["Stańczyk", "Van Til", "Redeemer"],
 };
 const scheduled = { now, anyAge: false, pullRequest: false };
 
 describe("runEpisodeWriter", () => {
-  it("saves a Recap that passes its guard, in the Episode's own file", async () => {
-    const { io, recap, log } = branch();
+  it("saves a Recap and Show notes that pass their guards, in the Episode's own file", async () => {
+    const { io, recap, showNotes, asked, log } = branch();
     expect(await runEpisodeWriter([prophets], io, copy, scheduled)).toBe(0);
     expect(recap("ep-3")).toEqual({ status: "written", text: PASSING });
+    expect(showNotes("ep-3")).toEqual(SHOW_NOTES);
+    expect(asked).toHaveLength(1);
     expect(log).toEqual([
       '::notice::Saved the Recap of "Mockery and the Prophets" in ep-3.json',
+      '::notice::Saved the Show notes of "Mockery and the Prophets" in ep-3.json',
     ]);
   });
 
@@ -108,6 +123,7 @@ describe("runEpisodeWriter", () => {
     const byHand = { ...scheduled, anyAge: true };
     const edited = JSON.stringify({
       recap: { status: "written", text: "Edited by hand. Still here." },
+      showNotes: { status: "written", text: "<p>By hand.</p>" },
     });
     const files = { "ep-3.json": edited };
     const { io, asked, log } = branch({ files });
@@ -116,6 +132,26 @@ describe("runEpisodeWriter", () => {
     expect(asked).toEqual([]);
     expect(log).toEqual(["::notice::Every Episode has its AI-written pieces"]);
   });
+
+  it.each([
+    ["recap", "showNotes", "Show notes"],
+    ["showNotes", "recap", "Recap"],
+  ])(
+    "writes only what's missing beside a saved %s",
+    async (held, missing, named) => {
+      const kept = { status: "written", text: "By hand. Still here." };
+      const files = { "ep-3.json": JSON.stringify({ [held]: kept }) };
+      const { io, log } = branch({ files });
+      await runEpisodeWriter([prophets], io, copy, scheduled);
+      expect(JSON.parse(files["ep-3.json"])).toEqual({
+        [held]: kept,
+        [missing]: expect.objectContaining({ status: "written" }) as unknown,
+      });
+      expect(log).toEqual([
+        `::notice::Saved the ${named} of "Mockery and the Prophets" in ep-3.json`,
+      ]);
+    }
+  );
 
   it("leaves a saved file it can't read alone, and says so", async () => {
     const files = { "ep-3.json": "edited badly" };
@@ -159,6 +195,7 @@ describe("runEpisodeWriter", () => {
       expect(log).toEqual([
         '::notice::Left lacking AI-written pieces, being older than 7 days: "The Holy Fool", "Celebrity Pastors". Run workflow on Transcribe writes them.',
         '::notice::Saved the Recap of "Mockery and the Prophets" in ep-3.json',
+        '::notice::Saved the Show notes of "Mockery and the Prophets" in ep-3.json',
       ]);
     });
 
@@ -220,7 +257,7 @@ describe("runEpisodeWriter", () => {
     ).toBe(0);
     expect(Object.keys(files)).toEqual(["ep-2.json"]);
     expect(log[0]).toBe(
-      '::warning::No Recap written for "Mockery and the Prophets": 529 overloaded'
+      '::warning::No Recap or Show notes written for "Mockery and the Prophets": 529 overloaded'
     );
   });
 
@@ -228,15 +265,16 @@ describe("runEpisodeWriter", () => {
     null,
     "a Recap",
     { recap: PASSING },
-    { recap: 1, jesters: [], others: [] },
+    { recap: 1, jesters: [], others: [], showNotes: [] },
+    { recap: PASSING, jesters: [], others: [], showNotes: "<p>One.</p>" },
   ])(
-    "saves nothing when the answer isn't a Recap and its names: %j",
+    "saves nothing when the answer isn't a Recap, its names and Show notes: %j",
     async (wrong) => {
       const { io, files, log } = branch({ answers: [madeUp(wrong)] });
       expect(await runEpisodeWriter([prophets], io, copy, scheduled)).toBe(0);
       expect(files).toEqual({});
       expect(log).toEqual([
-        "::warning::No Recap written for \"Mockery and the Prophets\": the model's answer isn't a Recap and the names in it",
+        "::warning::No Recap or Show notes written for \"Mockery and the Prophets\": the model's answer isn't a Recap, the names in it and Show notes",
       ]);
     }
   );
@@ -280,7 +318,7 @@ describe("runEpisodeWriter", () => {
     expect(prompt).not.toMatch(/WEBVTT|-->|<p>/);
     expect(schema).toMatchObject({
       type: "object",
-      required: ["recap", "jesters", "others"],
+      required: ["recap", "jesters", "others", "showNotes"],
       additionalProperties: false,
     });
   });
@@ -335,6 +373,7 @@ describe("runEpisodeWriter", () => {
     const failed = (reason: string) => ({
       transcript: { status: "failed", reason },
       recap: { status: "written", text: PASSING },
+      showNotes: SHOW_NOTES,
     });
 
     it("is saved as a file of its own with the raw one's cue times, before the Recap", async () => {
@@ -344,6 +383,7 @@ describe("runEpisodeWriter", () => {
       expect(files["ep-3.cleaned.vtt"]).toBe(CLEANED);
       expect(JSON.parse(files["ep-3.json"])).toEqual({
         recap: expect.objectContaining({ status: "failed" }) as unknown,
+        showNotes: SHOW_NOTES,
       });
       expect(log[0]).toBe(
         '::notice::Saved the cleaned Transcript of "Mockery and the Prophets" in ep-3.cleaned.vtt'
@@ -454,6 +494,7 @@ describe("runEpisodeWriter", () => {
     it("is written again once its file is deleted, leaving the saved Recap alone", async () => {
       const json = JSON.stringify({
         recap: { status: "written", text: "Edited by hand. Still here." },
+        showNotes: SHOW_NOTES,
       });
       const files: Record<string, string> = { "ep-3.json": json };
       const { io, asked } = uncleaned(GOOD, { files });
@@ -502,13 +543,14 @@ describe("runEpisodeWriter", () => {
         expect(files).toEqual({});
         expect(asked).toHaveLength(1);
         expect(log).toEqual([
-          `::warning::No cleaned Transcript written for "Mockery and the Prophets", and its Recap waits for the next run with it: ${problem}`,
+          `::warning::No cleaned Transcript written for "Mockery and the Prophets", and the rest of its page's text waits for the next run with it: ${problem}`,
         ]);
       }
     );
 
-    it("says nothing of a Recap that's already saved when the model fails", async () => {
-      const json = JSON.stringify({ recap: failed("").recap });
+    it("says nothing of the rest when it's already saved when the model fails", async () => {
+      const { recap, showNotes } = failed("");
+      const json = JSON.stringify({ recap, showNotes });
       const { io, log } = uncleaned([], {
         files: { "ep-3.json": json },
         cleanups: [madeUp(new Error("529 overloaded"))],
@@ -564,9 +606,9 @@ describe("runEpisodeWriter", () => {
       const { piece, log } = await pieceFor("Elijah heckles the prophets.");
       const reason = "it has 1 sentence, not 2 or 3";
       expect(piece).toEqual(failed(reason));
-      expect(log).toEqual([
-        `::warning::The Recap of "Mockery and the Prophets" failed its guard, so its page goes without one: ${reason}`,
-      ]);
+      expect(log[0]).toBe(
+        `::warning::The Recap of "Mockery and the Prophets" failed its guard, so its page goes without one: ${reason}`
+      );
     });
 
     it.each([
@@ -737,13 +779,149 @@ describe("runEpisodeWriter", () => {
     });
   });
 
-  // The fixture's Recaps are what tests and previews show, so they keep to the
-  // rules a published one does, checked against the fixture's own words.
-  it("would pass every Recap the fixture holds", async () => {
+  // Each is checked against these Feed notes, whose second link is dropped.
+  describe("the Show notes' guard", () => {
+    const BOOK = "https://www.amazon.com/dp/B0C9N1DB9N?a=b&ref=clp_hp_h_pc";
+    const SOCIAL = "https://www.instagram.com/jestersprivilegepod/";
+    const linked = {
+      ...prophets,
+      feedNotesHtml: `Elijah mocks the prophets of Baal. Read <a href="${BOOK.replace("&", "&amp;")}">Frame</a> at frame.org.<br /><br /><a href="${SOCIAL}">Instagram</a>`,
+    };
+    const KEPT = `Read <a href="${BOOK.replace("&", "&amp;")}">Frame</a>.`;
+    async function pieceFor(...showNotes: string[]) {
+      const written = branch({ answers: [answer(PASSING, {}, showNotes)] });
+      expect(
+        await runEpisodeWriter([linked], written.io, copy, scheduled)
+      ).toBe(0);
+      return { ...written, piece: written.showNotes("ep-3") };
+    }
+
+    it("gives the model each link to keep, with its exact address, and none to drop", async () => {
+      const { asked } = await pieceFor(KEPT);
+      expect(asked[0].prompt).toContain(
+        `{"address":"${BOOK}","words":"Frame"}`
+      );
+      expect(asked[0].prompt).not.toContain(SOCIAL);
+    });
+
+    it.each([
+      ["three paragraphs", [KEPT, "Two.", "Three."]],
+      ["a bare & in a kept address", [`Read <a href="${BOOK}">Frame</a>.`]],
+      ["a kept link under other words, twice", [KEPT, KEPT]],
+      ["an address the Feed notes spell out", [`${KEPT} Or go to frame.org.`]],
+      ["an ordinary stop with no space", [`${KEPT} So it goes...and goes.`]],
+    ])("passes %s", async (_, showNotes) => {
+      expect((await pieceFor(...showNotes)).piece).toMatchObject({
+        status: "written",
+      });
+    });
+
+    it("saves them sanitized, each paragraph on its own", async () => {
+      const { piece } = await pieceFor(
+        `${KEPT}<script>alert(1)</script>`,
+        "<h2>Two.</h2>",
+        "<p>Three.</p>"
+      );
+      expect(piece).toEqual({
+        status: "written",
+        text: `<p>Read <a href="${BOOK.replace("&", "&amp;")}" target="_blank" rel="noopener noreferrer">Frame</a>.</p><p>Two.</p><p>Three.</p>`,
+      });
+    });
+
+    it("saves a failure with its reason, keeping the Recap, and says so", async () => {
+      const { piece, recap, log } = await pieceFor("No link.");
+      const reason = `they lack the link ${BOOK}`;
+      expect(piece).toEqual({ status: "failed", reason });
+      expect(recap("ep-3")).toMatchObject({ status: "written" });
+      expect(log.at(-1)).toBe(
+        `::warning::The Show notes of "Mockery and the Prophets" failed their guard, so its page shows its Feed notes: ${reason}`
+      );
+    });
+
+    it.each([
+      ["a kept link dropped", ["Read Frame."], `they lack the link ${BOOK}`],
+      [
+        "a link's address changed",
+        ['Read <a href="https://www.amazon.com/dp/B0C9N1DB9N">Frame</a>.'],
+        `they lack the link ${BOOK}`,
+      ],
+      [
+        "an affiliate tag added beside the real link",
+        [KEPT, `<a href="${BOOK}&tag=jester-20">Again</a>`],
+        `they add the link ${BOOK}&tag=jester-20`,
+      ],
+      [
+        "a link added",
+        [`${KEPT} <a href="https://example.com/">More</a>`],
+        "they add the link https://example.com/",
+      ],
+      [
+        "a dropped link kept",
+        [`${KEPT} <a href="${SOCIAL}">Instagram</a>`],
+        `they add the link ${SOCIAL}`,
+      ],
+      [
+        "a kept link no one can see",
+        [`Read Frame.<a href="${BOOK}"> </a>`],
+        `they lack the link ${BOOK}`,
+      ],
+      [
+        "an address added as words",
+        [`${KEPT} See example.com/frame.`],
+        'they spell out the address "example.com/frame"',
+      ],
+      [
+        "a kept link that reads as another address",
+        [`<a href="${BOOK}">https://example.com</a>`],
+        'they spell out the address "https://example.com"',
+      ],
+      [
+        "four paragraphs",
+        [KEPT, "Two.", "Three.", "Four."],
+        "they have 4 paragraphs, more than 3",
+      ],
+      [
+        "a fourth paragraph hidden behind line breaks",
+        [KEPT, "Two.<br>Still two?<br><br>Four."],
+        "they have 4 paragraphs, more than 3",
+      ],
+      [
+        "a list run long",
+        [KEPT, "<ul><li>Two</li><li>Three</li><li>Four</li></ul>"],
+        "they have 4 paragraphs, more than 3",
+      ],
+      ["no words", [" ", "<em></em>"], "they have no words"],
+      [
+        "the Jesters' church named",
+        [`${KEPT} Redeemer approves.`],
+        'they name "Redeemer"',
+      ],
+    ])("fails %s", async (_, showNotes, reason) => {
+      expect((await pieceFor(...showNotes)).piece).toEqual({
+        status: "failed",
+        reason,
+      });
+    });
+  });
+
+  // The fixture's Recaps and Show notes are what tests and previews
+  // show, so they keep to the rules published ones do, checked against the
+  // fixture's own words.
+  it("would pass every Recap and the Show notes the fixture holds", async () => {
     const episodes = (await getEpisodes()).filter((e) => e.opening.byAi);
     expect(episodes.length).toBeGreaterThan(1);
-    for (const episode of episodes) {
-      const { io } = branch({ answers: [answer(episode.opening.text)] });
+    const notes = await Promise.all(episodes.map(getShowNotes));
+    expect(notes.filter(({ byAi }) => byAi)).not.toEqual([]);
+    for (const [i, episode] of episodes.entries()) {
+      const { io } = branch({
+        answers: [
+          answer(
+            episode.opening.text,
+            {},
+            notes[i].byAi ? [notes[i].html] : undefined
+          ),
+        ],
+      });
       const spoken = (await getTranscript(episode))?.paragraphs ?? [];
       const vtt = `WEBVTT\n\n00:00.000 --> 00:09.000\n${spoken.map(({ text }) => text).join(" ")}\n`;
       const files: string[] = [];
@@ -758,8 +936,15 @@ describe("runEpisodeWriter", () => {
       };
       const byHand = { ...scheduled, anyAge: true };
       await runEpisodeWriter([episode], real, copy, byHand);
-      expect(files.map((text): unknown => JSON.parse(text))).toEqual([
-        { recap: { status: "written", text: episode.opening.text } },
+      expect(files.map((text): unknown => JSON.parse(text))).toMatchObject([
+        {
+          recap: { status: "written", text: episode.opening.text },
+          ...(notes[i].byAi && {
+            showNotes: expect.objectContaining({
+              status: "written",
+            }) as unknown,
+          }),
+        },
       ]);
     }
   });

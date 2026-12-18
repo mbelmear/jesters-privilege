@@ -8,6 +8,7 @@ import {
   feed,
   getEpisodeListenLinks,
   getEpisodes,
+  getShowNotes,
   getTranscript,
 } from "@/content/feed";
 import { series } from "@/content/series";
@@ -50,6 +51,7 @@ export default async function EpisodePage({
   params,
 }: PageProps<"/episodes/[...address]">) {
   const sequence = await episodeAt((await params).address);
+  const showNotes = await getShowNotes(sequence.episode);
   const transcript = await getTranscript(sequence.episode);
   const listenLinks = await getEpisodeListenLinks(sequence.episode);
   const { shell, site, episodePage, listen } = content;
@@ -68,6 +70,7 @@ export default async function EpisodePage({
       <JsonLd data={episodeJsonLd(series, sequence.episode)} />
       <EpisodeDetails
         sequence={sequence}
+        showNotes={showNotes}
         transcript={transcript}
         listenLinks={listenLinks}
         copy={episodePage}

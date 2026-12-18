@@ -63,7 +63,7 @@ A browser test that times an animation under about 400 ms waits for its PR's CI 
 
 ### Before review: a guard on AI writing
 
-Try a new or changed guard, or a change to what it reads (the Feed notes, the Transcript), on the live Episodes before review, and put the output in the PR body: `npm run try-recap -- <file>` for the Recap's, `npm run try-cleanup -- <raw.vtt> <cleaned.vtt>` for the cleaned Transcript's (CODING_STANDARDS.md, TypeScript, says what to try).
+Try a new or changed guard, or a change to what it reads (the Feed notes, the Transcript), on the live Episodes before review, and put the output in the PR body: `npm run try-recap -- <file>` for the Recap's, `npm run try-show-notes -- <file>` for the Show notes', `npm run try-cleanup -- <raw.vtt> <cleaned.vtt>` for the cleaned Transcript's (CODING_STANDARDS.md, TypeScript, says what to try).
 
 ### Before review: first-screen cost
 

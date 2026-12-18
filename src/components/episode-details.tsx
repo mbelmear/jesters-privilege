@@ -5,7 +5,7 @@ import { EpisodeListenLinks } from "@/components/episode-listen-links";
 import { EpisodeTranscript } from "@/components/episode-transcript";
 import { FleuronRule } from "@/components/fleuron-rule";
 import { EpisodeActions } from "@/components/episode-actions";
-import type { EpisodePage, ListenCopy, PlayerCopy } from "@/lib/content";
+import type { Copy, EpisodePage, ListenCopy, PlayerCopy } from "@/lib/content";
 import type { EpisodeListenLink } from "@/lib/episode-listen-links";
 import { episodePath, type Episode, type EpisodeInSequence } from "@/lib/feed";
 import {
@@ -16,11 +16,13 @@ import {
   publishDateAttribute,
 } from "@/lib/format-episode";
 import { playableEpisode } from "@/lib/player";
+import type { ShowNotes } from "@/lib/show-notes";
 import type { ShownTranscript } from "@/lib/transcript";
 import { cn, focusRing } from "@/lib/utils";
 
 type Props = {
   sequence: EpisodeInSequence;
+  showNotes: ShowNotes;
   // Null for an Episode without one, which then has no Transcript section.
   transcript: ShownTranscript | null;
   // Shown under Play, each opening the Episode in its app, or the show.
@@ -33,11 +35,13 @@ type Props = {
 /**
  * One Episode's page: its number (or bonus label), title, date, and length;
  * its Recap, with a note that AI wrote it, or its Feed notes' excerpt without
- * one; Play and Share and the Episode's Listen links; then its Show notes and
- * Transcript; then the Episodes published just before and after it.
+ * one; Play and Share and the Episode's Listen links; then its Show notes, with
+ * the same note when AI wrote them, and its Transcript; then the Episodes
+ * published just before and after it.
  */
 export function EpisodeDetails({
   sequence,
+  showNotes,
   transcript,
   listenLinks,
   copy,
@@ -79,11 +83,7 @@ export function EpisodeDetails({
         </p>
         <div className="flex flex-col gap-2">
           <p className="text-xl">{episode.opening.text}</p>
-          {episode.opening.byAi && (
-            <p className="text-sm text-muted-foreground">
-              {copy.recapNote.text}
-            </p>
-          )}
+          {episode.opening.byAi && <AiNote copy={copy.aiNote} />}
         </div>
         <div className="mt-2">
           <EpisodeActions
@@ -107,12 +107,12 @@ export function EpisodeDetails({
         >
           {copy.showNotes}
         </h2>
-        {/* The Feed notes, until #361 writes the Show notes. The Feed module
-            sanitized them to simple formatting. */}
+        {/* The Episode feed sanitized them to simple formatting. */}
         <div
           className="text-lg [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-3 [&_a:hover]:decoration-2 [&_li]:mt-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&>ol]:my-4 [&>p]:my-4 [&>ul]:my-4"
-          dangerouslySetInnerHTML={{ __html: episode.feedNotesHtml }}
+          dangerouslySetInnerHTML={{ __html: showNotes.html }}
         />
+        {showNotes.byAi && <AiNote copy={copy.aiNote} />}
       </section>
 
       {transcript && (
@@ -145,6 +145,11 @@ export function EpisodeDetails({
       </nav>
     </article>
   );
+}
+
+// Beside each piece AI wrote.
+function AiNote({ copy }: { copy: Copy }) {
+  return <p className="text-sm text-muted-foreground">{copy.text}</p>;
 }
 
 function SequenceLink({

@@ -5,8 +5,8 @@
 // and each podcast app's lookup of them. It writes the answer to one snapshot,
 // which every page and the build manifest read (src/lib/episode-feed.ts). A
 // feed that can't be read fails here, so the last good deploy stays live (ADR
-// 0001); an Episode left without its Transcript, Recap or Listen link is named
-// in the log and never fails the build.
+// 0001); an Episode left without its Transcript, Recap, Show notes or Listen
+// link is named in the log and never fails the build.
 // Usage: npm run snapshot (run by build and dev)
 import { feed, FEED_SNAPSHOT, feedSnapshot } from "@/content/feed";
 

@@ -1,13 +1,13 @@
 import type { EpisodePage } from "@/lib/content";
 
-// The Episode page's interface words. Its title, Feed notes, date, and length
-// come from the Feed (feed.ts).
+// The Episode page's interface words. Its title, Show notes, date, and length
+// come from the Episode feed (feed.ts).
 export const episodePage = {
   episode: "Episode",
   bonus: "Bonus",
   trailer: "Trailer",
   units: { hours: "hr", minutes: "min" },
-  recapNote: {
+  aiNote: {
     text: "AI wrote this from the Episode. The folly in it is all ours.",
     draft: true,
   },

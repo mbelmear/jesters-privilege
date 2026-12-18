@@ -27,7 +27,8 @@ import {
   parseSavedPieces,
   type SavedPieces,
 } from "./episode-pieces";
-import { parseFeed, type Episode } from "./feed";
+import { parseFeed, sanitizeNotes, type Episode } from "./feed";
+import { withoutDroppedLinks, type ShowNotes } from "./show-notes";
 import { lookUpSpotify, type SpotifyKey } from "./spotify-lookup";
 import {
   loadTranscriptTexts,
@@ -88,6 +89,9 @@ export type EpisodeFeed = {
   // An Episode's Transcript, the cleaned one where it has one, or null when it
   // has none (the snapshot's log said why).
   transcript(episode: Pick<Episode, "guid">): Promise<ShownTranscript | null>;
+  // An Episode's Show notes: the AI's, or, when it has none, its Feed notes
+  // without the links the site already shows.
+  showNotes(episode: Pick<Episode, "guid">): Promise<ShowNotes>;
   // The Episode's Listen link in each app the show is on; the feed's `warn`
   // names each one that opens the show for want of the Episode's own.
   listenLinks(
@@ -98,8 +102,8 @@ export type EpisodeFeed = {
   // Asks the source afresh for everything a build reads. Throws when the
   // feed can't be read or breaks a rule; a Transcript, saved piece or lookup
   // that fails never does, and `warn` names each Episode left without its
-  // Transcript or its Recap, each whose cleaned Transcript failed, each whose
-  // Feed notes keep their footer, and each app whose lookup failed.
+  // Transcript, Recap or Show notes, each whose cleaned Transcript failed, each
+  // whose Feed notes keep their footer, and each app whose lookup failed.
   lookUp(options?: { warn?: (message: string) => void }): Promise<FeedSnapshot>;
   // The feed's Episodes read afresh, for a run with no snapshot that needs
   // nothing else (Transcribe).
@@ -111,9 +115,12 @@ export function createEpisodeFeed(
   store: SnapshotStore,
   {
     listen,
+    droppedLinks,
     warn = (message) => console.warn(message),
   }: {
     listen: Site["listen"];
+    // The links no Show notes hold (src/content/dropped-links.ts).
+    droppedLinks: readonly RegExp[];
     warn?: (message: string) => void;
   }
 ): EpisodeFeed {
@@ -157,6 +164,20 @@ export function createEpisodeFeed(
       return text === undefined
         ? null
         : { paragraphs: parseTranscript(text.vtt), cleaned: text.cleaned };
+    },
+    async showNotes({ guid }) {
+      const written = (await read()).pieces.get(guid)?.showNotes;
+      if (written?.status === "written") {
+        return { html: sanitizeNotes(written.text), byAi: true };
+      }
+      const episode = (await readEpisodes()).find((e) => e.guid === guid);
+      if (!episode) {
+        throw new Error(`The feed has no Episode with guid "${guid}"`);
+      }
+      return {
+        html: withoutDroppedLinks(episode.feedNotesHtml, droppedLinks),
+        byAi: false,
+      };
     },
     async listenLinks(episode) {
       return episodeListenLinks(episode, listen, (await read()).lookups, warn);

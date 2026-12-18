@@ -282,13 +282,13 @@ export type Home = {
   };
 };
 
-// The Episode page's own copy. Titles and the Feed notes come from the Feed.
+// The Episode page's own copy. Titles and the Show notes come from the Episode
+// feed.
 export type EpisodePage = EpisodeLabels & {
   // How an Episode's length reads: "43 min", "1 hr 5 min".
   readonly units: TimeUnits;
-  // Beside the Recap: that AI wrote it, from the Episode.
-  readonly recapNote: Copy;
-  // Heads the Show notes: until #361 writes them, the Feed notes.
+  // Beside the Recap and the Show notes: that AI wrote them, from the Episode.
+  readonly aiNote: Copy;
   readonly showNotes: string;
   // The Transcript section: its heading, the button that opens the collapsed
   // preview, the words read before a timestamp ("Play from 4:05"), and the
