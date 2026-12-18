@@ -359,20 +359,16 @@ describe("the Feed notes' footer", () => {
   });
 
   it.each([
-    ["changed", FOOTER.replace("TikTok", "TikTok and Spotify")],
-    ["followed by more", `${FOOTER}Thanks for listening.`],
-    ["cut short", FOOTER.slice(FOOTER.indexOf("Follow us on"))],
-    ["missing", ""],
+    ["changed", FOOTER.replace("TikTok", "TikTok and Spotify"), "and Spotify"],
+    ["followed by more", `${FOOTER}Thanks for listening.`, "Follow us on..."],
+    ["cut short", FOOTER.slice(FOOTER.indexOf("Follow us on")), "YouTube"],
+    ["missing", "", "John Frame"],
   ])(
     "shows the Feed notes whole when the footer is %s, naming the Episode",
-    (_, footer) => {
+    (_, footer, kept) => {
       const { episode, log } = parse(BODY + footer);
       expect(episode.feedNotesHtml).toContain("John Frame");
-      if (footer) {
-        expect(episode.feedNotesHtml).toContain(
-          footer.includes("Spotify") ? "TikTok and Spotify" : "Follow us on..."
-        );
-      }
+      expect(episode.feedNotesHtml).toContain(kept);
       expect(log).toEqual([
         `Feed Episode "Pastors" doesn't end with the Feed notes' footer, so its page shows them whole; has the footer changed in Spreaker?`,
       ]);

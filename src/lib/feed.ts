@@ -21,6 +21,7 @@ type EpisodeDetails = {
   publishedAt: Date;
   durationSeconds: number;
   audioUrl: string;
+  // The Feed notes, sanitized, without their footer when they end with it.
   feedNotesHtml: string;
   opening: Opening;
   artworkUrl: string;
@@ -144,12 +145,13 @@ function toEpisode(
   const sanitized = sanitizeFeedNotes(
     required("Feed notes", childText(item, "description"))
   );
-  const feedNotesHtml = withoutFooter(sanitized);
-  if (feedNotesHtml === undefined) {
+  const withoutItsFooter = withoutFooter(sanitized);
+  if (withoutItsFooter === undefined) {
     warn(
       `Feed Episode ${episodeLabel} doesn't end with the Feed notes' footer, so its page shows them whole; has the footer changed in Spreaker?`
     );
   }
+  const feedNotesHtml = withoutItsFooter ?? sanitized;
   const details: EpisodeDetails = {
     guid: required("guid", guid),
     title,
@@ -162,8 +164,8 @@ function toEpisode(
       required("duration", childText(item, "itunes:duration"))
     ),
     audioUrl: required("audio URL", childAttribute(item, "enclosure", "url")),
-    feedNotesHtml: feedNotesHtml ?? sanitized,
-    opening: { text: excerpt(feedNotesHtml ?? sanitized), byAi: false },
+    feedNotesHtml,
+    opening: { text: excerpt(feedNotesHtml), byAi: false },
     artworkUrl: required(
       "artwork",
       childAttribute(item, "itunes:image", "href") ?? showArtworkUrl
@@ -218,7 +220,9 @@ const LINK_SCHEMES = ["http", "https", "mailto"];
 // The footer the Jesters end every Episode's Feed notes with in Spreaker, for
 // the podcast apps: the site's address and the show's social accounts. On the
 // site it repeats the site footer, so the page drops it (#355), from the line
-// that points to "the website below". As the live feed had it on 2026-12-18.
+// that points to "the website below". As the live feed had it on 2026-12-18,
+// down to the no-break space after "thoughts!": should Spreaker ever send a
+// plain one, every Episode keeps its footer and the build log names each.
 const FEED_NOTES_FOOTER = sanitizeFeedNotes(
   "Have questions, comments, criticisms, or topic ideas? Head over to the website below and let us know your thoughts!\u00a0<br /><br />" +
     '<a href="https://jestersprivilegepodcast.com">https://jestersprivilegepodcast.com</a><br /><br />' +
