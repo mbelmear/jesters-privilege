@@ -9,6 +9,9 @@ import type { Association, Comment } from "./github";
 import type { Gate } from "./pr-status";
 import { refusing, type Action } from "./snapshot";
 
+/** In the refusal of a head without a passed review, and in no other. */
+export const UNREVIEWED = "but the last passed review is at";
+
 const PASSED = /^Code review: passed at ([0-9a-f]{40})/;
 
 // The associations with write access. Anyone can comment on a public repo,
@@ -92,7 +95,7 @@ export function requireReview(
   throw refusing(
     action,
     pr,
-    `head is ${head}, but the last passed review is at ${reviewed ?? "no commit"}.`,
+    `head is ${head}, ${UNREVIEWED} ${reviewed ?? "no commit"}.`,
     `Review it (docs/merging.md) with ${since} as the fixed point, then: npm run review-passed -- ${pr} ${head}`
   );
 }

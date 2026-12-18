@@ -6,6 +6,7 @@
 // once).
 import { GATE_JOB, GATE_STATUS, type Check, type GitHub } from "./github";
 import { jobLines } from "./job-log";
+import { UNREVIEWED } from "./review";
 
 /**
  * Whether the checks failed: any failed, or was cancelled, which gh alone
@@ -14,15 +15,38 @@ import { jobLines } from "./job-log";
 export const anyFailed = (checks: readonly Check[]) =>
   checks.some((check) => check.state === "fail" || needsRerun(check, checks));
 
+/**
+ * Whether the only thing the checks lack is a passed review: the `PR gate`
+ * status refused the head for that, and nothing else failed. Every head is
+ * like this between its push and its review (#380's pr-status failed three).
+ */
+export const onlyUnreviewed = (checks: readonly Check[]) =>
+  checks.some(unreviewed) &&
+  checks.every(
+    (check) =>
+      unreviewed(check) ||
+      (check.state !== "fail" && !needsRerun(check, checks))
+  );
+
+const unreviewed = (check: Check) =>
+  check.name === GATE_STATUS &&
+  check.state === "fail" &&
+  !!check.description?.includes(UNREVIEWED);
+
 const needsRerun = (check: Check, checks: readonly Check[]) =>
   check.state === "cancel" && !superseded(check, checks);
 
 // The gate workflow cancels a run when a newer one starts for the same PR, as
-// a review-passed comment soon after the PR opens does (#330). Once the
-// status passed, a newer run set it, so the cancelled job needs no rerun.
+// a review-passed comment soon after the PR opens does (#330), or a comment
+// edited soon after a push (#380). Once the status passed, or says the head
+// has no passed review, a rerun would change nothing.
 const superseded = (check: Check, checks: readonly Check[]) =>
   check.name === GATE_JOB &&
-  checks.some((other) => other.name === GATE_STATUS && other.state === "pass");
+  checks.some(
+    (other) =>
+      (other.name === GATE_STATUS && other.state === "pass") ||
+      unreviewed(other)
+  );
 
 /** The report's lines, for stderr. */
 export function failedCheckReport(

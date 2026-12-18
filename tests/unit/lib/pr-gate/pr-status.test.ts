@@ -463,11 +463,95 @@ describe("pr-status", () => {
 
     it("says the gate's own reason, not how main ran it", async () => {
       const t = setup();
-      refused(t);
+      // Made up.
+      const reason =
+        "Refusing to merge #7: merging it closes #209, which neither its title names nor its body's first line closes.";
+      t.github.gateStatus = {
+        name: "PR gate",
+        state: "fail",
+        link: "https://github.com/o/r/actions/runs/5",
+        description: reason,
+      };
 
       expect(await t.run()).toBe(1);
-      expect(t.err).toEqual([`PR gate: ${REFUSAL}`]);
+      expect(t.err).toEqual([`PR gate: ${reason}`]);
       expect(t.clock.slept).toEqual([]);
+    });
+
+    // #380's pr-status failed on three heads whose CI had passed, each only
+    // waiting for its review.
+    describe("that only waits for a passed review", () => {
+      const WAITING =
+        "CI passed. The PR gate waits for a passed review, and checks its other rules once it has one.";
+
+      it("passes, saying so", async () => {
+        const t = setup();
+        refused(t);
+
+        expect(await t.run()).toBe(0);
+        expect(t.err).toEqual([`PR gate: ${REFUSAL}`]);
+        expect(t.out.at(-1)).toBe(WAITING);
+      });
+
+      it("passes on the reason as GitHub keeps it, cut short", async () => {
+        const t = setup();
+        refused(t);
+        // Recorded: #380's status (2026-12-18).
+        t.github.gateStatus = {
+          name: "PR gate",
+          state: "fail",
+          link: "https://github.com/o/r/actions/runs/5",
+          description:
+            "Refusing to merge #380: head is b71863eab2195ed7776a0214a48b8ed5c515d249, but the last passed review is at b63c53583d84f4e7fb41b0fed6ca495a…",
+        };
+
+        expect(await t.run()).toBe(0);
+        expect(t.out.at(-1)).toBe(WAITING);
+      });
+
+      it("passes a gate job a newer gate run cancelled", async () => {
+        const t = setup();
+        refused(t);
+        // Made up: the link; the job as #380's run listed it, cancelled by a
+        // comment edited 10 seconds after the push.
+        t.github.checkList.push({
+          name: "Set the PR gate status",
+          state: "cancel",
+          link: "https://github.com/o/r/actions/runs/4/job/44",
+        });
+
+        expect(await t.run()).toBe(0);
+        expect(t.err).toEqual([`PR gate: ${REFUSAL}`]);
+      });
+
+      it.each(["fail", "cancel"] as const)(
+        "still fails when another check ended as %s",
+        async (state) => {
+          const t = setup();
+          refused(t);
+          // Made up: the check, and main's run of it.
+          t.github.checkList.push({ name: "Build", state, link: "" });
+          t.github.main.Build = "success";
+
+          expect(await t.run()).toBe(1);
+          expect(t.out).not.toContain(WAITING);
+        }
+      );
+
+      it("still fails when it conflicts with main", async () => {
+        const t = setup();
+        refused(t);
+        // Made up: clean before the wait, conflicting after it.
+        const answers = ["yes", "no"] as const;
+        let asked = 0;
+        t.gate.git = {
+          ...t.gate.git,
+          mergesCleanly: () => answers[asked++] ?? "no",
+        };
+
+        expect(await t.run()).toBe(1);
+        expect(t.out).not.toContain(WAITING);
+      });
     });
 
     it("links its run when it gave no reason", async () => {
@@ -556,7 +640,7 @@ describe("pr-status", () => {
       // Made up: anyone can comment on a public repo.
       t.github.associations[passedAt(t.head)] = "NONE";
 
-      expect(await t.run()).toBe(1);
+      expect(await t.run()).toBe(0);
       expect(t.err).toEqual([`PR gate: ${REFUSAL}`]);
       expect(t.clock.slept).toEqual([]);
     });

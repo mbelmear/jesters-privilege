@@ -163,6 +163,24 @@ describe("mark-ready", () => {
     expect(t.github.labels).toEqual(["ready-for-human"]);
   });
 
+  it("refuses while the PR gate still waits for a review, as pr-status doesn't", async () => {
+    const t = setup();
+    // Made up: a status the gate's run for the review hasn't replaced.
+    t.github.gateStatus = {
+      name: "PR gate",
+      state: "fail",
+      link: "",
+      description:
+        "Refusing to merge #7: head is abc, but the last passed review is at no commit.",
+    };
+
+    expect(await t.run()).toBe(1);
+    expect(t.err.at(-1)).toBe(
+      "Refusing to label #7: pr-status didn't pass (see above)."
+    );
+    expect(t.github.labels).toEqual([]);
+  });
+
   it("refuses when a check fails", async () => {
     const t = setup();
     // Made up: the check, and main's run of it.
