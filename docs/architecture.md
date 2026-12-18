@@ -141,7 +141,7 @@ Easy to miss, beyond the writer, the feed and the page:
 - **An Episode saved before the piece existed** gets it on the next run that takes the Episode, and keeps the pieces it has: test both.
 - **Transcribe's `paths`** (`.github/workflows/transcribe.yml`) list the modules that guard and save the pieces. Add the new one's, or a PR that changes only that skips Transcribe's trial run.
 - **The fixture** (`src/content/saved-transcripts/`) holds the piece for one Episode, so the fixture preview shows it, and leaves another Episode without, so its absence shows too.
-- **The docs** that name each piece: `docs/spec.md`; The Episode writer, above; and `docs/deploy.md`, Episode writer, with what a run logs and how to fix the piece by hand. Wording the piece makes false goes in `tests/unit/retired-claims.test.ts`.
+- **The docs** that name each piece: `docs/spec.md`; in this file, the first two diagrams, the paragraph that opens "No one presses a button", and The Episode writer; and `docs/deploy.md`, Episode writer, with what a run logs and how to fix the piece by hand. Wording the piece makes false goes in `tests/unit/retired-claims.test.ts`.
 - **The launch (#368)** has a Jester read the piece, for whatever only the prompt forbids.
 
 ### Transcripts on the page
