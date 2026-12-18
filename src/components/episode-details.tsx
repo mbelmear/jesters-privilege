@@ -22,6 +22,7 @@ import { cn, focusRing } from "@/lib/utils";
 
 type Props = {
   sequence: EpisodeInSequence;
+  // With nothing in them, they have no section.
   showNotes: ShowNotes;
   // Null for an Episode without one, which then has no Transcript section.
   transcript: ShownTranscript | null;
@@ -100,20 +101,22 @@ export function EpisodeDetails({
 
       <FleuronRule />
 
-      <section aria-labelledby={notesId} className="flex flex-col gap-4">
-        <h2
-          id={notesId}
-          className="font-ui text-sm font-semibold tracking-widest text-muted-foreground uppercase"
-        >
-          {copy.showNotes}
-        </h2>
-        {/* The Episode feed sanitized them to simple formatting. */}
-        <div
-          className="text-lg [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-3 [&_a:hover]:decoration-2 [&_li]:mt-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&>ol]:my-4 [&>p]:my-4 [&>ul]:my-4"
-          dangerouslySetInnerHTML={{ __html: showNotes.html }}
-        />
-        {showNotes.byAi && <AiNote copy={copy.aiNote} />}
-      </section>
+      {showNotes.html !== "" && (
+        <section aria-labelledby={notesId} className="flex flex-col gap-4">
+          <h2
+            id={notesId}
+            className="font-ui text-sm font-semibold tracking-widest text-muted-foreground uppercase"
+          >
+            {copy.showNotes}
+          </h2>
+          {/* The Episode feed sanitized them to simple formatting. */}
+          <div
+            className="text-lg [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-3 [&_a:hover]:decoration-2 [&_li]:mt-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&>ol]:my-4 [&>p]:my-4 [&>ul]:my-4"
+            dangerouslySetInnerHTML={{ __html: showNotes.html }}
+          />
+          {showNotes.byAi && <AiNote copy={copy.aiNote} />}
+        </section>
+      )}
 
       {transcript && (
         <EpisodeTranscript

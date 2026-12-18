@@ -11,7 +11,7 @@ import {
 } from "domutils";
 import { isTag, isText, type ChildNode, type Element } from "domhandler";
 import { parseDocument } from "htmlparser2";
-import { sanitizeNotes } from "./feed";
+import { sanitizeNotes, type Episode } from "./feed";
 import { oneLine } from "./one-line";
 
 // The most paragraphs Show notes may have (Michael, 2026-12-15, #361).
@@ -51,7 +51,8 @@ export function withoutDroppedLinks(
   if (dropped.size === 0) return feedNotesHtml;
   for (const { links, words, end } of lines) {
     const rest = words.filter(({ link }) => link === null);
-    if (links.size === 0 || rest.some(({ node }) => hasWords(node))) continue;
+    const stays = rest.some(({ node }) => hasWords(node) || isInLink(node));
+    if (links.size === 0 || stays) continue;
     for (const { node } of words) removeWithEmptied(node);
     if (end) removeElement(end);
   }
@@ -74,8 +75,6 @@ export function keptLinks(
 }
 
 export type ShowNotesRules = {
-  // The Episode's sanitized Feed notes.
-  feedNotesHtml: string;
   droppedLinks: readonly RegExp[];
   // Names no Show notes may hold, though an Episode may say them.
   neverNamed: readonly string[];
@@ -85,7 +84,8 @@ export type ShowNotesRules = {
 // they publish with no one reading them first (ADR 0006).
 export function showNotesProblem(
   html: string,
-  { feedNotesHtml, droppedLinks, neverNamed }: ShowNotesRules
+  { feedNotesHtml }: Pick<Episode, "feedNotesHtml">,
+  { droppedLinks, neverNamed }: ShowNotesRules
 ): string | null {
   const document = parseDocument(html);
   // A line break starts a paragraph too, so none can hide behind one.
@@ -114,26 +114,35 @@ export function showNotesProblem(
   );
   if (added) return `they add the link ${added.address}`;
 
+  const fallback = withoutDroppedLinks(feedNotesHtml, droppedLinks);
   const known = [
     ...kept.map(({ address }) => address),
-    textContent(
-      parseDocument(withoutDroppedLinks(feedNotesHtml, droppedLinks))
-    ),
-  ].map((source) => source.toLowerCase());
-  const spelledOut = (text.match(ADDRESS) ?? [])
-    .map((address) => address.replace(/[^\p{L}\p{N}/]+$/u, ""))
-    .find(
-      (address) =>
-        !known.some((source) => source.includes(address.toLowerCase()))
-    );
+    ...addressesIn(textContent(parseDocument(fallback))),
+  ].map(bare);
+  const spelledOut = addressesIn(text).find(
+    (address) => !known.includes(bare(address))
+  );
   return spelledOut === undefined
     ? null
     : `they spell out the address "${spelledOut}"`;
 }
 
-// An address written as words, which a visitor could follow by hand.
+// The addresses written as words, which a visitor could follow by hand: any
+// with a path, and a bare domain with one of the endings sites mostly have.
+const addressesIn = (text: string) =>
+  (text.match(ADDRESS) ?? []).map((address) =>
+    address.replace(/[^\p{L}\p{N}/]+$/u, "")
+  );
 const ADDRESS =
-  /(?:https?:\/\/|www\.)\S+|\b[\w-]+\.(?:com|org|net|edu|gov|io|co|tv|fm|church)\b\S*/gi;
+  /(?:https?:\/\/|www\.)\S+|\b[\w-]+\.(?:[a-z]{2,}\/|(?:com|org|net|edu|gov|info|io|co|tv|fm|church)\b)\S*/gi;
+
+// An address as it's often written: without its scheme, "www." or last slash.
+const bare = (address: string) =>
+  address
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/^www\./, "")
+    .replace(/\/$/, "");
 
 const linksIn = (html: string): KeptLink[] =>
   getElementsByTagName("a", parseDocument(html)).flatMap((link) => {
@@ -184,6 +193,9 @@ function linesOf(
   for (const node of nodes) read(node, null);
   return lines;
 }
+
+const isInLink = ({ parent }: ChildNode): boolean =>
+  parent !== null && isTag(parent) && (parent.name === "a" || isInLink(parent));
 
 const hasWords = (node: ChildNode) => /[\p{L}\p{N}]/u.test(textContent(node));
 

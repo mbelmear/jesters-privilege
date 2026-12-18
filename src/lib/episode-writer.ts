@@ -32,7 +32,6 @@ import {
   showNotesProblem,
   SHOW_NOTES_PARAGRAPHS,
   type KeptLink,
-  type ShowNotesRules,
 } from "./show-notes";
 import {
   cleanedFileName,
@@ -320,7 +319,7 @@ async function writingFor(
     const showNotes = showNotesHtml(answer.showNotes);
     return {
       recap: guarded(recap, checkRecap({ ...answer, recap }, sources, copy)),
-      showNotes: guarded(showNotes, checkShowNotes(showNotes, episode, copy)),
+      showNotes: guarded(showNotes, showNotesProblem(showNotes, episode, copy)),
     };
   } catch (error: unknown) {
     io.log(
@@ -341,14 +340,6 @@ export const showNotesHtml = (paragraphs: readonly string[]) =>
     .filter((html) => html !== "")
     .map((html) => (/<(?:p|ul|ol)>/.test(html) ? html : `<p>${html}</p>`))
     .join("");
-
-// The Show notes' guard, held to the Episode's Feed notes; `npm run
-// try-show-notes` asks it the same way.
-export const checkShowNotes = (
-  html: string,
-  { feedNotesHtml }: Pick<Episode, "feedNotesHtml">,
-  rules: Omit<ShowNotesRules, "feedNotesHtml">
-) => showNotesProblem(html, { ...rules, feedNotesHtml });
 
 type Sources = { title: string; feedNotes: string; transcript: string };
 

@@ -1,9 +1,13 @@
 // What the Show notes' guard makes of samples on real Episodes, to try a
 // change to it on Feed notes nobody made up for its tests, and what stands in
 // for the Show notes of each. Run by scripts/try-show-notes.ts.
-import { checkShowNotes, isStrings, showNotesHtml } from "./episode-writer";
+import { isStrings, showNotesHtml } from "./episode-writer";
 import type { Episode } from "./feed";
-import { withoutDroppedLinks, type ShowNotesRules } from "./show-notes";
+import {
+  showNotesProblem,
+  withoutDroppedLinks,
+  type ShowNotesRules,
+} from "./show-notes";
 
 // Tries each line of `text`, a JSON list of paragraphs as the model answers
 // them, on each Episode, and returns the exit code: 1 when a line can't be
@@ -11,7 +15,7 @@ import { withoutDroppedLinks, type ShowNotesRules } from "./show-notes";
 export function tryShowNotes(
   text: string,
   episodes: readonly Pick<Episode, "title" | "feedNotesHtml">[],
-  rules: Omit<ShowNotesRules, "feedNotesHtml">,
+  rules: ShowNotesRules,
   log: (line: string) => void
 ): number {
   const samples: string[] = [];
@@ -36,7 +40,7 @@ export function tryShowNotes(
       `  without any: ${withoutDroppedLinks(episode.feedNotesHtml, rules.droppedLinks)}`
     );
     for (const html of samples) {
-      const reason = checkShowNotes(html, episode, rules);
+      const reason = showNotesProblem(html, episode, rules);
       log(
         reason === null ? `  passes: ${html}` : `  fails, as ${reason}: ${html}`
       );

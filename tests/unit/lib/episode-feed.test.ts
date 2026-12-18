@@ -471,6 +471,11 @@ describe("createEpisodeFeed", () => {
         `Find us on ${SOCIAL}<b>Instagram</b></a> or <a href="${BOOK}">read</a>.`,
         `Find us on <b>Instagram</b> or <a href="${BOOK}" ${SAFE}>read</a>.`,
       ],
+      [
+        "a dropped link, keeping a link of no letters beside it",
+        `One.<br /><a href="${BOOK}">📖</a> ${SOCIAL}Us</a>`,
+        `One.<br /><a href="${BOOK}" ${SAFE}>📖</a> Us`,
+      ],
     ])("fall back without %s", async (_, feedNotes, html) => {
       expect(await showNotes(feedNotes)).toEqual({ html, byAi: false });
     });

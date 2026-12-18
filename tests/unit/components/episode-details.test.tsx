@@ -31,18 +31,21 @@ function renderEpisode(
   {
     transcript = null,
     listenLinks = [appleLink],
+    notes = undefined,
   }: {
+    notes?: ShowNotes;
     transcript?: ShownTranscript | null;
     listenLinks?: readonly EpisodeListenLink[];
   } = {}
 ) {
   const sequence = findEpisode(episodes, address);
-  const notes = sequence && showNotes.get(sequence.episode.guid);
-  if (!notes) throw new Error(`The fixture has no Episode at ${address}`);
+  const shown = notes ?? showNotes.get(sequence?.episode.guid ?? "");
+  if (!sequence || !shown)
+    throw new Error(`The fixture has no Episode at ${address}`);
   return render(
     <EpisodeDetails
       sequence={sequence}
-      showNotes={notes}
+      showNotes={shown}
       transcript={transcript}
       listenLinks={listenLinks}
       copy={content.episodePage}
@@ -146,6 +149,13 @@ describe("EpisodeDetails", () => {
     expect(notes).not.toHaveTextContent("Instagram");
     expect(notes.querySelectorAll("br")).toHaveLength(2);
     expect(notes).not.toHaveTextContent(aiNote);
+  });
+
+  it("has no Show notes section when nothing is left to show in it", () => {
+    renderEpisode(["1"], { notes: { html: "", byAi: false } });
+    expect(
+      screen.queryByRole("region", { name: "Show notes" })
+    ).not.toBeInTheDocument();
   });
 
   it("links to the Episodes published before and after", () => {

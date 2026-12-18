@@ -807,7 +807,10 @@ describe("runEpisodeWriter", () => {
     it.each([
       ["three paragraphs", [KEPT, "Two.", "Three."]],
       ["a bare & in a kept address", [`Read <a href="${BOOK}">Frame</a>.`]],
-      ["a kept link under other words, twice", [KEPT, KEPT]],
+      [
+        "a kept link again, under other words",
+        [KEPT, KEPT.replace("Frame", "It")],
+      ],
       ["an address the Feed notes spell out", [`${KEPT} Or go to frame.org.`]],
       ["an ordinary stop with no space", [`${KEPT} So it goes...and goes.`]],
     ])("passes %s", async (_, showNotes) => {
@@ -869,6 +872,16 @@ describe("runEpisodeWriter", () => {
         "an address added as words",
         [`${KEPT} See example.com/frame.`],
         'they spell out the address "example.com/frame"',
+      ],
+      [
+        "a short link added as words",
+        [`${KEPT} Watch at youtu.be/abc123.`],
+        'they spell out the address "youtu.be/abc123"',
+      ],
+      [
+        "part of a kept address as words",
+        [`${KEPT} It's on amazon.com.`],
+        'they spell out the address "amazon.com"',
       ],
       [
         "a kept link that reads as another address",
