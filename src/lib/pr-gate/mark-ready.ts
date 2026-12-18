@@ -68,7 +68,7 @@ async function label(pr: number, gate: MarkReadyGate) {
   requireFirstScreenCost(pr, contents, gate.firstScreen, ACTION);
 
   const status = await waitForPr(pr, pullRequest, head, gate);
-  if (!status?.passed) {
+  if (status?.result !== "passed") {
     throw refusing(ACTION, pr, "pr-status didn't pass (see above).");
   }
   if (!builtUrl(status.preview)) {

@@ -67,7 +67,7 @@ Try a new or changed guard, or a change to what it reads (the Feed notes, the Tr
 
 ### Before review: a sample of AI writing
 
-A PR that changes what the AI is asked to write (a new piece, its length, its tone) shows a Jester a sample before its first review, while a change is still cheap. Write it by hand, following the PR's own prompt, from a live Episode's real Transcript and Feed notes (`git show "origin/transcripts:<file>"`; `git ls-tree --name-only origin/transcripts` lists them), and pass it through the piece's guard. Put it in the PR comment for the Jester (Visual PRs, below), labelled as a hand-written sample that won't publish, and ask whether its length and tone are what they want.
+A PR that changes what the AI is asked to write (a new piece, its length, its tone) shows a Jester a sample before its first review, while a change is still cheap. Write it by hand, following the PR's own prompt, from a live Episode's real Feed notes and Transcript (`git ls-tree --name-only origin/transcripts` lists the Transcripts; `git show "origin/transcripts:<file>"` prints one), and pass it through the piece's guard. Post it as a PR comment of its own, with a link to it in your reply to Michael, labelled as a hand-written sample that won't publish, and ask whether its length and tone are what they want.
 
 A fixture's made-up text shows the layout, not what the AI will write: #380's preview held such text while its prompt asked for as little as one paragraph, and Michael, who wanted three full ones, found out only after `mark-ready`.
 
@@ -147,7 +147,7 @@ npm run pr-status -- <pr-number>                           # optional: wait for 
 `pr-status` waits for checks to appear after a push and for pending ones to finish, reading them through a dropped connection for up to half an hour.
 
 - **A failed job:** it prints the job's log from its first error, and whether main's head fails the same check, which points at CI rather than the PR. For a failed `PR gate` it prints the gate's own reason instead, since main is never a PR (`src/lib/pr-gate/failed-checks.ts`).
-- **Only the review missing:** it says so and exits 0, as every head is red between its push and its review (`onlyUnreviewed` in `src/lib/pr-gate/failed-checks.ts`). #380's background waits failed on three heads whose CI had passed. `mark-ready` still refuses such a head.
+- **Only the review missing:** it says so and exits 0, as long as another check passed, since every head is red between its push and its review (`onlyUnreviewed` in `src/lib/pr-gate/failed-checks.ts`). #380's background waits failed on three heads whose CI had passed. `mark-ready` still refuses such a head.
 - **A flaky test:** it names each browser test that passed only on a retry, without failing for it (`src/lib/pr-gate/flaky-checks.ts`).
 - **A push during the wait** stops it (`refuseMoved` in `src/lib/pr-gate/snapshot.ts`), so run it again for the new head: `gh` reads the checks of whatever head the PR has now, and #323's report once gave a commit the next one's.
 - **No `PR gate` status:** it fails the head two minutes after the other checks finish, linking the gate's run (`src/lib/pr-gate/gate-status.ts`). GitHub refused to start #309's gate, and `pr-status`, reading only the checks there were, passed it.
@@ -170,7 +170,7 @@ Once it is reviewed:
 2. **Comment on the PR**, for a Jester who hasn't read the ticket, in this order:
    - **What visitors will see** once it merges.
    - **What's added but switched off**, and what turns it on. Say so when nothing is.
-   - **A sample of any AI writing** the PR changes the request for (Before review: a sample of AI writing, above).
+   - **The sample of any AI writing** the PR changes the request for, linked from its own comment (Before review: a sample of AI writing, above).
    - **What they aren't approving yet**: draft wording, a piece a later ticket builds. Say so when nothing is.
    - **Where to look**, as full links that open the page itself. CI posts two previews: `https://pr-<n>-jesters-privilege-preview.jestersprivilege.workers.dev` reads the live feed, and `https://pr-<n>-fixture-jesters-privilege-preview.jestersprivilege.workers.dev` the fixture's made-up Episodes, for what no live Episode has yet. #377's comment gave only `/episodes/4`, and Michael had to ask for the link. #371's comment opened with pages to look at, and Michael asked "what all did we change? im confused what im approving".
 3. **Apply the `ready-for-human` label** with `npm run mark-ready -- <n>` (`scripts/mark-ready.ts`, its logic in `src/lib/pr-gate/mark-ready.ts`; it reads the first-screen files through `scripts/pr-gate-first-screen.ts`). It refuses an unreviewed head, waits for the head's checks and preview, and refuses unless all pass and it merges cleanly.

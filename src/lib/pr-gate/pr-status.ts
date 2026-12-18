@@ -67,13 +67,13 @@ async function report(pr: number, gate: Gate): Promise<number> {
   const pullRequest = gate.github.pullRequest(pr);
   if (!isOpenElseSay(pr, pullRequest, gate.out)) return 1;
   const head = await pushedHead(pr, pullRequest, gate);
-  const { passed, awaitsReview } = await waitForHead(pr, head, gate);
-  if (awaitsReview) {
+  const { result } = await waitForHead(pr, head, gate);
+  if (result === "awaits review") {
     gate.out(
-      "CI passed. The PR gate waits for a passed review, and checks its other rules once it has one."
+      "Every check that ran passed. The PR gate waits for a passed review, and checks its other rules once it has one."
     );
   }
-  return passed || awaitsReview ? 0 : 1;
+  return result === "failed" ? 1 : 0;
 }
 
 /** Whether the PR is open; if not, says so, as there's nothing to wait for. */
@@ -88,9 +88,8 @@ export function isOpenElseSay(
 }
 
 export type HeadStatus = {
-  passed: boolean;
-  /** Not passed, but only for want of a passed review. */
-  awaitsReview?: boolean;
+  /** "awaits review" when a passed review is all it lacks. */
+  result: "passed" | "awaits review" | "failed";
   preview?: Preview;
 };
 
@@ -114,7 +113,7 @@ export async function waitForHead(
     out(
       "Merges cleanly with main: no (CONFLICTING); merge origin/main in and push first."
     );
-    return { passed: false };
+    return { result: "failed" };
   }
 
   const finished = await finishedChecks(pr, head, gate);
@@ -122,7 +121,7 @@ export async function waitForHead(
     gate.err(
       `No checks reported on #${pr} yet; wait for CI to start, then run this again.`
     );
-    return { passed: false };
+    return { result: "failed" };
   }
   const { checks, age } = await waitForGate(pr, head, finished, gate);
   const gateSet = hasGateStatus(checks);
@@ -144,11 +143,13 @@ export async function waitForHead(
 
   const merges = git.mergesCleanly(head);
   out(`Merges cleanly with main: ${MERGES[merges]}`);
-  return {
-    passed: passed && merges === "yes",
+  const result = (): HeadStatus["result"] => {
+    if (merges !== "yes") return "failed";
+    if (passed) return "passed";
     // A stale status was set before the review, so it can't say one is missing.
-    awaitsReview:
-      onlyUnreviewed(checks) && age === "current" && merges === "yes",
-    preview: built,
+    return age === "current" && onlyUnreviewed(checks)
+      ? "awaits review"
+      : "failed";
   };
+  return { result: result(), preview: built };
 }

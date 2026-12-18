@@ -37,7 +37,7 @@ A test that writes to `console.error` or `console.warn` fails (`jest.setup.ts`),
 
 `npm run check` runs ESLint, the type check, and the whole Jest suite. The pre-commit and pre-merge-commit hooks run it, so a commit or merge with a lint error, type error, or failing test is refused, and the pre-push hook refuses a branch missing commits from `origin/main`. Each hook in `.husky/` says why.
 
-A suite run that takes many minutes, with tests failing on `Exceeded timeout`, may be the Mac sleeping partway, not the code. `pmset -g log | grep "Entering Sleep"` lists when it slept; if that overlaps the run, commit again with the Mac awake. #380's commit took 916 seconds that way, failed a player test it didn't touch, and took 16 on the retry. `caffeinate -i` doesn't prevent it: one was held while the Mac slept for 15 minutes the same day.
+A suite run that takes many minutes, with tests failing on `Exceeded timeout`, may be the Mac sleeping partway, not the code. `pmset -g log | grep "Entering Sleep"` lists when it slept; if that overlaps the run, commit again with the Mac awake. #380's commit took 916 seconds that way, failed a player test it didn't touch, and took 16 on the retry. `caffeinate -i` stops idle sleep only, not a closed lid's: one was held while the Mac, its lid closed, slept for 15 minutes the same day.
 
 ### Dependencies that ship only as ES modules
 

@@ -482,7 +482,7 @@ describe("pr-status", () => {
     // waiting for its review.
     describe("that only waits for a passed review", () => {
       const WAITING =
-        "CI passed. The PR gate waits for a passed review, and checks its other rules once it has one.";
+        "Every check that ran passed. The PR gate waits for a passed review, and checks its other rules once it has one.";
 
       it("passes, saying so", async () => {
         const t = setup();
@@ -496,7 +496,7 @@ describe("pr-status", () => {
       it("passes on the reason as GitHub keeps it, cut short", async () => {
         const t = setup();
         refused(t);
-        // Recorded: #380's status (2026-12-18).
+        // Recorded: #380's reason (2026-12-18). Made up: the link.
         t.github.gateStatus = {
           name: "PR gate",
           state: "fail",
@@ -537,6 +537,19 @@ describe("pr-status", () => {
           expect(t.out).not.toContain(WAITING);
         }
       );
+
+      it("still fails when no check but the gate's own ran", async () => {
+        const t = setup();
+        refused(t);
+        // Made up: as if GitHub never started CI, as it did #309's gate.
+        t.github.checkList = [
+          { name: "Set the PR gate status", state: "pass", link: "" },
+          { name: "Preview URL", state: "skipping", link: "" },
+        ];
+
+        expect(await t.run()).toBe(1);
+        expect(t.out).not.toContain(WAITING);
+      });
 
       it("still fails when it conflicts with main", async () => {
         const t = setup();

@@ -17,11 +17,13 @@ export const anyFailed = (checks: readonly Check[]) =>
 
 /**
  * Whether the only thing the checks lack is a passed review: the `PR gate`
- * status refused the head for that, and nothing else failed. Every head is
- * like this between its push and its review (#380's pr-status failed three).
+ * status refused the head for that, nothing else failed, and a check besides
+ * the gate's own passed, so CI did start. Every head is like this between its
+ * push and its review (#380's pr-status failed three).
  */
 export const onlyUnreviewed = (checks: readonly Check[]) =>
   checks.some(unreviewed) &&
+  checks.some((check) => check.state === "pass" && check.name !== GATE_JOB) &&
   checks.every(
     (check) =>
       unreviewed(check) ||
@@ -39,7 +41,7 @@ const needsRerun = (check: Check, checks: readonly Check[]) =>
 // The gate workflow cancels a run when a newer one starts for the same PR, as
 // a review-passed comment soon after the PR opens does (#330), or a comment
 // edited soon after a push (#380). Once the status passed, or says the head
-// has no passed review, a rerun would change nothing.
+// has no passed review, the cancelled job needs no rerun.
 const superseded = (check: Check, checks: readonly Check[]) =>
   check.name === GATE_JOB &&
   checks.some(
