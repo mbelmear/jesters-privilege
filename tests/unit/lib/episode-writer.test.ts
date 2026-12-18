@@ -221,6 +221,7 @@ describe("runEpisodeWriter", () => {
 
   it("saves nothing when the model fails, so the next run asks again, and goes on to the next Episode", async () => {
     const { io, files, log } = branch({
+      // Made up.
       answers: [new Error("529 overloaded"), passing],
     });
     const second = { ...prophets, guid: "ep-2", title: "The Holy Fool" };
@@ -234,6 +235,7 @@ describe("runEpisodeWriter", () => {
   });
 
   it.each([
+    // Made up, each one.
     null,
     "a Recap",
     { recap: PASSING },
@@ -255,6 +257,7 @@ describe("runEpisodeWriter", () => {
     const full = {
       ...io,
       save: async () => {
+        // Made up.
         throw new Error("ENOSPC: no space left");
       },
     };
@@ -492,7 +495,7 @@ describe("runEpisodeWriter", () => {
     });
 
     it.each([
-      // Made up.
+      // Both made up.
       ["fails", new Error("529 overloaded"), "529 overloaded"],
       [
         "answers something else",

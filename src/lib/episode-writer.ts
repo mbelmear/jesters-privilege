@@ -400,8 +400,8 @@ function parseCleanupAnswer(value: unknown): CleanedCue[] {
 }
 
 // `cleaned` says whether the Transcript is the cleaned one. Only then is the
-// model given the names to spell: the raw one misspells them, so a Recap that
-// spelled one right would fail its guard.
+// model given the names to spell: the raw one may misspell one, and a Recap
+// that spelled it right could then fail its guard.
 function recapRequest(
   sources: Sources,
   cleaned: boolean,
