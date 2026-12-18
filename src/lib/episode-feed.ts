@@ -98,7 +98,8 @@ export type EpisodeFeed = {
   // Asks the source afresh for everything a build reads. Throws when the
   // feed can't be read or breaks a rule; a Transcript, saved piece or lookup
   // that fails never does, and `warn` names each Episode left without its
-  // Transcript or its Recap and each app whose lookup failed.
+  // Transcript or its Recap, each whose Feed notes keep their footer, and each
+  // app whose lookup failed.
   lookUp(options?: { warn?: (message: string) => void }): Promise<FeedSnapshot>;
   // The feed's Episodes read afresh, for a run with no snapshot that needs
   // nothing else (Transcribe).
@@ -161,7 +162,7 @@ export function createEpisodeFeed(
     record: async () => buildRecord(await read()),
     async lookUp({ warn: lookUpWarn = warn } = {}) {
       const feed = await source.feedText();
-      const found = parseFeed(feed);
+      const found = parseFeed(feed, { warn: lookUpWarn });
       const saved = (fileName: string) => source.savedFile(fileName);
       const [transcripts, pieces, lookups] = await Promise.all([
         loadTranscriptTexts(found, {

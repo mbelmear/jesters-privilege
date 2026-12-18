@@ -322,6 +322,77 @@ describe("parseFeed", () => {
   });
 });
 
+// The footer every Episode's Feed notes ended with in the live feed on
+// 2026-12-18, as Spreaker writes it (#355).
+const FOOTER =
+  "Have questions, comments, criticisms, or topic ideas? Head over to the website below and let us know your thoughts!\u00a0<br /><br />" +
+  '<a href="https://jestersprivilegepodcast.com" target="_blank" rel="noreferrer noopener">https://jestersprivilegepodcast.com</a><br /><br />' +
+  "Follow us on...<br />" +
+  '<b><a href="https://www.instagram.com/jestersprivilegepod/" target="_blank" rel="noreferrer noopener">Instagram</a></b><br />' +
+  '<b><a href="https://www.tiktok.com/@jestersprivilegepod" target="_blank" rel="noreferrer noopener">TikTok</a></b><br />' +
+  '<b><a href="https://youtube.com/channel/UC6oBtJOwPJferkFMSgjNDvw/" target="_blank" rel="noreferrer noopener">YouTube</a></b><br />';
+
+const BODY =
+  'Can a pastor be a theologian? Michael reads <a href="https://frame-poythress.org/">John Frame</a>.<br /><br />';
+
+describe("the Feed notes' footer", () => {
+  const parse = (description: string) => {
+    const warn = jest.fn<void, [string]>();
+    const [episode] = parseFeed(
+      feed(
+        item({ title: "Pastors", description: `<![CDATA[${description}]]>` })
+      ),
+      { warn }
+    );
+    return { episode, log: warn.mock.calls.map(([message]) => message) };
+  };
+
+  it("drops the footer from the Episode page and its excerpt, keeping the body's links", () => {
+    const { episode, log } = parse(BODY + FOOTER);
+    expect(episode.feedNotesHtml).toBe(
+      'Can a pastor be a theologian? Michael reads <a href="https://frame-poythress.org/" target="_blank" rel="noopener noreferrer">John Frame</a>.'
+    );
+    expect(episode.opening.text).toBe(
+      "Can a pastor be a theologian? Michael reads John Frame."
+    );
+    expect(log).toEqual([]);
+  });
+
+  it.each([
+    ["changed", FOOTER.replace("TikTok", "TikTok and Spotify")],
+    ["followed by more", `${FOOTER}Thanks for listening.`],
+    ["cut short", FOOTER.slice(FOOTER.indexOf("Follow us on"))],
+    ["missing", ""],
+  ])(
+    "shows the Feed notes whole when the footer is %s, naming the Episode",
+    (_, footer) => {
+      const { episode, log } = parse(BODY + footer);
+      expect(episode.feedNotesHtml).toContain("John Frame");
+      if (footer) {
+        expect(episode.feedNotesHtml).toContain(
+          footer.includes("Spotify") ? "TikTok and Spotify" : "Follow us on..."
+        );
+      }
+      expect(log).toEqual([
+        `Feed Episode "Pastors" doesn't end with the Feed notes' footer, so its page shows them whole; has the footer changed in Spreaker?`,
+      ]);
+    }
+  );
+
+  it("is gone from the fixture's Episodes, and kept where the fixture changed it", () => {
+    const episodes = parseFeed(fixture);
+    const withFooter = episodes.filter((e) =>
+      e.feedNotesHtml.includes("Follow us on...")
+    );
+    expect(withFooter.map((e) => e.title)).toEqual([
+      "Listener Confessions: Christmas Edition",
+    ]);
+    expect(
+      episodes.filter((e) => e.feedNotesHtml.includes("Have questions"))
+    ).toHaveLength(1);
+  });
+});
+
 describe("episodePath", () => {
   it("addresses a full Episode by number and the rest by slug (ADR 0002)", () => {
     expect(parseFeed(fixture).map(episodePath)).toEqual(

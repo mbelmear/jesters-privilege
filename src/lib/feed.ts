@@ -37,13 +37,18 @@ export type Opening = {
   byAi: boolean;
 };
 
-export function parseFeed(text: string): Episode[] {
+// `warn` names each Episode whose Feed notes don't end with the footer, so the
+// build that reads the feed (`lookUp`) can say so once.
+export function parseFeed(
+  text: string,
+  { warn = () => {} }: { warn?: (message: string) => void } = {}
+): Episode[] {
   const document = parseDocument(text, { xmlMode: true });
   const [channel] = getElementsByTagName("channel", document);
   if (!channel) throw new Error("Feed has no <channel>; is this an RSS feed?");
   const showArtworkUrl = childAttribute(channel, "itunes:image", "href");
   const episodes = children(channel, "item")
-    .map((item) => toEpisode(item, showArtworkUrl))
+    .map((item) => toEpisode(item, showArtworkUrl, warn))
     .sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
   assertUniqueAddresses(episodes);
   return episodes;
@@ -121,7 +126,11 @@ export function findEpisode(
   };
 }
 
-function toEpisode(item: Element, showArtworkUrl: string | undefined): Episode {
+function toEpisode(
+  item: Element,
+  showArtworkUrl: string | undefined,
+  warn: (message: string) => void
+): Episode {
   const guid = childText(item, "guid");
   const rawTitle = childText(item, "title");
   const episodeLabel = rawTitle ? `"${rawTitle}"` : `with guid "${guid ?? ""}"`;
@@ -132,9 +141,15 @@ function toEpisode(item: Element, showArtworkUrl: string | undefined): Episode {
   };
 
   const title = required("title", rawTitle);
-  const feedNotesHtml = sanitizeFeedNotes(
+  const sanitized = sanitizeFeedNotes(
     required("Feed notes", childText(item, "description"))
   );
+  const feedNotesHtml = withoutFooter(sanitized);
+  if (feedNotesHtml === undefined) {
+    warn(
+      `Feed Episode ${episodeLabel} doesn't end with the Feed notes' footer, so its page shows them whole; has the footer changed in Spreaker?`
+    );
+  }
   const details: EpisodeDetails = {
     guid: required("guid", guid),
     title,
@@ -147,8 +162,8 @@ function toEpisode(item: Element, showArtworkUrl: string | undefined): Episode {
       required("duration", childText(item, "itunes:duration"))
     ),
     audioUrl: required("audio URL", childAttribute(item, "enclosure", "url")),
-    feedNotesHtml,
-    opening: { text: excerpt(feedNotesHtml), byAi: false },
+    feedNotesHtml: feedNotesHtml ?? sanitized,
+    opening: { text: excerpt(feedNotesHtml ?? sanitized), byAi: false },
     artworkUrl: required(
       "artwork",
       childAttribute(item, "itunes:image", "href") ?? showArtworkUrl
@@ -199,6 +214,32 @@ function safeLink(href: string): sanitizeHtml.Attributes {
 }
 
 const LINK_SCHEMES = ["http", "https", "mailto"];
+
+// The footer the Jesters end every Episode's Feed notes with in Spreaker, for
+// the podcast apps: the site's address and the show's social accounts. On the
+// site it repeats the site footer, so the page drops it (#355), from the line
+// that points to "the website below". As the live feed had it on 2026-12-18.
+const FEED_NOTES_FOOTER = sanitizeFeedNotes(
+  "Have questions, comments, criticisms, or topic ideas? Head over to the website below and let us know your thoughts!\u00a0<br /><br />" +
+    '<a href="https://jestersprivilegepodcast.com">https://jestersprivilegepodcast.com</a><br /><br />' +
+    "Follow us on...<br />" +
+    '<b><a href="https://www.instagram.com/jestersprivilegepod/">Instagram</a></b><br />' +
+    '<b><a href="https://www.tiktok.com/@jestersprivilegepod">TikTok</a></b><br />' +
+    '<b><a href="https://youtube.com/channel/UC6oBtJOwPJferkFMSgjNDvw/">YouTube</a></b>'
+);
+
+const TRAILING_BREAKS = /(?:\s|<br \/>)+$/;
+
+// The sanitized Feed notes without their footer, or undefined when they don't
+// end with it exactly. Strict, so a changed footer stays whole on the page and
+// gets noticed rather than being half-dropped.
+function withoutFooter(feedNotesHtml: string): string | undefined {
+  const trimmed = feedNotesHtml.replace(TRAILING_BREAKS, "");
+  if (!trimmed.endsWith(FEED_NOTES_FOOTER)) return undefined;
+  return trimmed
+    .slice(0, -FEED_NOTES_FOOTER.length)
+    .replace(TRAILING_BREAKS, "");
+}
 
 // The Feed notes' words alone, on one line.
 export function feedNotesText(feedNotesHtml: string): string {

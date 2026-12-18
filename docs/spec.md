@@ -167,7 +167,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
   - two full Episodes share a number
   - a full Episode lacks a number
   - required fields are missing
-- The Feed notes are sanitized to a small allowlist (paragraphs, line breaks, links, emphasis, lists). Links open safely. Until #361 has AI write the Show notes from them, the Episode page shows them as its Show notes.
+- The Feed notes are sanitized to a small allowlist (paragraphs, line breaks, links, emphasis, lists). Links open safely. The footer the Jesters end them with for podcast apps (the site's address and the social links) is dropped only when it matches exactly; otherwise the Feed notes show whole and the build log names the Episode. Until #361 has AI write the Show notes from them, the Episode page shows them as its Show notes.
 - **Episode URLs** are `/episodes/<number>`, and unnumbered Episodes use `/episodes/bonus/<title-slug>` (ADR 0002).
 - Zero Episodes is a normal state. It hides the Episodes nav item and any Episode-dependent sections, and the home page says the Episodes have wandered off (written for a feed that comes back empty, now that Episode 1 is out).
 - **Episode Listen links** (GLOSSARY: Listen link): on an Episode, a Listen link opens that Episode in the app. The build looks them up:

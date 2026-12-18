@@ -324,6 +324,23 @@ describe("createEpisodeFeed", () => {
     );
   });
 
+  it("names each Episode whose Feed notes keep their footer while looking up, and only then", async () => {
+    const warn = jest.fn();
+    const feed = createEpisodeFeed(memorySource(), memoryFiles().store, {
+      listen: SHOW,
+      warn,
+    });
+    await feed.lookUp({ warn });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /^Feed Episode "Episode 3" doesn't end with the Feed notes' footer/
+      )
+    );
+    warn.mockClear();
+    await feed.freshEpisodes();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it("names the Episode whose Listen link opens the show", async () => {
     const warn = jest.fn();
     const { store } = memoryFiles();

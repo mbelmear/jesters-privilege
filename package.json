@@ -1,6 +1,6 @@
 {
   "name": "jesters-privilege",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "private": true,
   "scripts": {
     "dev": "npm run images && npm run snapshot && next dev",
