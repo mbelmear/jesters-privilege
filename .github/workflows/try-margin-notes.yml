@@ -1,0 +1,57 @@
+name: Try the Margin notes guard
+
+# Runs `npm run try-margin-notes` on a saved Transcript with the ESV key, so
+# the guard's check of quoted words can be tried on a live Episode without
+# anyone holding the key (retro of #364). Michael approved this standing use
+# of the key on 2026-12-20: an agent may start it without asking, on main's
+# code only. So start it with no --ref: the job skips any other ref, unless
+# that branch's copy of this file drops the check. Its log is public, and shows
+# only what the script prints: each reference, kept or left out and why,
+# beside the Transcript's own words at its cue. The ESV's text is compared in
+# code and never printed (ADR 0006).
+# Usage:
+#   gh workflow run try-margin-notes.yml -f episode=<Spreaker id> -f notes='[{"at":1204.58,"reference":"Matthew 28:18"}]'
+# See docs/deploy.md, Episode writer.
+
+on:
+  workflow_dispatch:
+    inputs:
+      episode:
+        description: The Episode's Spreaker id, as in its Transcript's name
+        required: true
+        type: string
+      notes:
+        description: 'A JSON list of notes, as the model answers: [{"at": <seconds>, "reference": "<reference>"}]'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    name: Try the Margin notes guard
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # The cleaned Transcript when there is one, as the writer reads.
+      - name: Fetch the Transcript and the notes
+        env:
+          EPISODE: ${{ inputs.episode }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          [[ "$EPISODE" =~ ^[0-9]+$ ]] || { echo "::error::The episode is a Spreaker id, all digits"; exit 1; }
+          git fetch --depth=1 origin transcripts:refs/remotes/origin/transcripts
+          name="https%3A%2F%2Fapi.spreaker.com%2Fepisode%2F$EPISODE"
+          git show "origin/transcripts:$name.cleaned.vtt" > "$RUNNER_TEMP/transcript.vtt" 2>/dev/null ||
+            git show "origin/transcripts:$name.vtt" > "$RUNNER_TEMP/transcript.vtt"
+          printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.txt"
+      - name: Try the guard
+        env:
+          ESV_API_KEY: ${{ secrets.ESV_API_KEY }}
+        run: npm run try-margin-notes -- "$RUNNER_TEMP/transcript.vtt" "$RUNNER_TEMP/notes.txt"
