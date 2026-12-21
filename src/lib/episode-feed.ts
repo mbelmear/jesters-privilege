@@ -30,6 +30,8 @@ import {
   type SavedPieces,
 } from "./episode-pieces";
 import { parseFeed, sanitizeNotes, type Episode } from "./feed";
+import { placeProblem, type ShownNote } from "./margin-notes";
+import { esvUrl } from "./passage";
 import { withoutDroppedLinks, type ShowNotes } from "./show-notes";
 import { lookUpSpotify, type SpotifyKey } from "./spotify-lookup";
 import {
@@ -92,7 +94,8 @@ export type EpisodeFeed = {
   episodes(): Promise<Episode[]>;
   // An Episode's Transcript, the cleaned one where it has one, or null when it
   // has none (the snapshot's log said why). With it come the Episode's
-  // Chapters, none when they don't fit it.
+  // Chapters, none when they don't fit it, and its Scripture Margin notes,
+  // less any that doesn't.
   transcript(episode: Pick<Episode, "guid">): Promise<ShownTranscript | null>;
   // An Episode's Show notes: the AI's, or, when it has none, its Feed notes
   // without the links the site already shows.
@@ -107,9 +110,9 @@ export type EpisodeFeed = {
   // Asks the source afresh for everything a build reads. Throws when the
   // feed can't be read or breaks a rule; a Transcript, saved piece or lookup
   // that fails never does, and `warn` names each Episode left without its
-  // Transcript, Recap, Show notes or Chapters, each whose cleaned Transcript
-  // failed, each whose Feed notes keep their footer, and each app whose lookup
-  // failed.
+  // Transcript, Recap, Show notes, Chapters or Margin notes, each note that
+  // doesn't fit its Transcript, each whose cleaned Transcript failed, each
+  // whose Feed notes keep their footer, and each app whose lookup failed.
   lookUp(options?: { warn?: (message: string) => void }): Promise<FeedSnapshot>;
   // The feed's Episodes read afresh, for a run with no snapshot that needs
   // nothing else (Transcribe).
@@ -169,11 +172,13 @@ export function createEpisodeFeed(
       const { transcripts, pieces } = await read();
       const text = transcripts.get(episode.guid);
       if (text === undefined) return null;
-      const { chapters } = fittingChapters(text, pieces.get(episode.guid));
+      const saved = pieces.get(episode.guid);
+      const { chapters } = fittingChapters(text, saved);
       return {
         paragraphs: parseTranscript(text.vtt, chapters),
         cleaned: text.cleaned,
         chapters,
+        notes: fittingNotes(text, saved).notes,
       };
     },
     async showNotes({ guid }) {
@@ -216,6 +221,9 @@ export function createEpisodeFeed(
             `Episode "${title}" left without its Chapters, which don't fit its Transcript: ${problem}`
           );
         }
+        for (const problem of fittingNotes(text, pieces.get(guid)).problems) {
+          lookUpWarn(`Episode "${title}" left without its ${problem}`);
+        }
         if (failure && text?.cleaned === false) {
           lookUpWarn(
             `Episode "${title}" shows its Transcript uncleaned, as the cleanup failed its guard: ${failure.reason}`
@@ -249,6 +257,35 @@ function fittingChapters(
   }
   const problem = chaptersProblem(saved.chapters, parseCues(text.vtt), []);
   return { chapters: problem === null ? saved.chapters : [], problem };
+}
+
+// The Episode's Scripture Margin notes that fit the Transcript it shows, in
+// order, and why each other one doesn't: a hand edit can move one off its cue
+// or write a reference the passage route refuses. The ESV isn't asked again.
+function fittingNotes(
+  text: TranscriptText | undefined,
+  pieces: EpisodePieces | undefined
+): { notes: ShownNote[]; problems: string[] } {
+  const saved = pieces?.marginNotes;
+  if (text === undefined || saved?.status !== "written") {
+    return { notes: [], problems: [] };
+  }
+  const cues = parseCues(text.vtt);
+  const notes = new Map<string, ShownNote>();
+  const problems: string[] = [];
+  for (const { startSeconds, reference } of saved.notes) {
+    const problem = placeProblem(reference, startSeconds, cues);
+    if (problem === null) {
+      const url = esvUrl(reference);
+      notes.set(`${startSeconds} ${url}`, { startSeconds, reference, url });
+    } else {
+      problems.push(`Margin note on ${reference}: ${problem}`);
+    }
+  }
+  return {
+    notes: [...notes.values()].sort((a, b) => a.startSeconds - b.startSeconds),
+    problems,
+  };
 }
 
 // The snapshot as a file: `.feed-snapshot.json` in a build (gitignored).

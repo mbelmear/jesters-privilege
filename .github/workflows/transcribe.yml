@@ -50,6 +50,9 @@ on:
       - src/lib/hard-names.ts
       - src/lib/episode-pieces.ts
       - src/lib/claude.ts
+      - src/lib/margin-notes.ts
+      - src/lib/passage.ts
+      - src/worker/adapters.ts
 
 permissions:
   contents: read
@@ -152,6 +155,8 @@ jobs:
         if: "!cancelled() && steps.branch.outcome == 'success'"
         env:
           ANTHROPIC_API_KEY: ${{ github.event_name != 'pull_request' && secrets.ANTHROPIC_API_KEY || '' }}
+          # Checks each Scripture Margin note's reference (#364).
+          ESV_API_KEY: ${{ github.event_name != 'pull_request' && secrets.ESV_API_KEY || '' }}
           PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
         run: npm run episode-writer
       # Pushes whatever was saved, even when another Episode failed.

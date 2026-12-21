@@ -7,8 +7,9 @@
 // Usage (run by .github/workflows/transcribe.yml, with FEED=live):
 //   npm run episode-writer
 // TRANSCRIPTS_DIR is the branch's checkout. ANTHROPIC_API_KEY turns the writer
-// on: with it, every Episode written costs money. A pull request's run
-// (PULL_REQUEST=true) never asks Claude.
+// on: with it, every Episode written costs money. ESV_API_KEY lets it check
+// each Scripture Margin note with the ESV API. A pull request's run
+// (PULL_REQUEST=true) never asks Claude, nor the ESV API.
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -20,6 +21,7 @@ import { fetchWithTimeout } from "@/lib/download";
 import { runEpisodeWriter } from "@/lib/episode-writer";
 import { SPELLINGS } from "@/lib/hard-names";
 import { loadTranscriptText } from "@/lib/transcript";
+import { esvLookup } from "@/worker/adapters";
 import { recapRules } from "./recap-rules";
 
 const dir = process.env.TRANSCRIPTS_DIR;
@@ -28,6 +30,7 @@ const inBranch = (fileName: string) => join(dir, fileName);
 const saved = async (fileName: string) =>
   existsSync(inBranch(fileName)) ? readFile(inBranch(fileName), "utf8") : null;
 const key = process.env.ANTHROPIC_API_KEY;
+const esvKey = process.env.ESV_API_KEY;
 const pullRequest = process.env.PULL_REQUEST === "true";
 
 async function main(): Promise<number> {
@@ -44,6 +47,8 @@ async function main(): Promise<number> {
       // runEpisodeWriter never asks on a pull request either; with no model to
       // ask, a bug there can't spend money.
       model: key && !pullRequest ? claudeModel(key) : null,
+      lookUpPassage:
+        esvKey && !pullRequest ? esvLookup(esvKey, fetchWithTimeout) : null,
       save: (fileName, text) => writeFile(inBranch(fileName), text),
       log: (line) => console.log(line),
     },

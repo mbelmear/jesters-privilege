@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { content } from "@/content";
 import {
   audioState,
   expectPlaying,
@@ -188,4 +189,103 @@ test.describe("Interactive Transcript", () => {
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations).toEqual([]);
   });
+});
+
+// Opens Episode 4's Transcript in full, pressing until the page has hydrated.
+async function openInFull(page: Page) {
+  await page.goto("/episodes/4");
+  const expand = page.getByRole("button", { name: "Read the full transcript" });
+  await expect(async () => {
+    if (await expand.count()) await expand.click();
+    await expect(expand).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10000 });
+}
+
+// Stubs the Worker's Passage endpoint, which out/ doesn't serve. The passage
+// is made up in its answer's shape (docs/deploy.md, Passage endpoint): no ESV
+// text is kept in the repo (ADR 0006).
+async function stubPassage(page: Page, status: number, body: unknown) {
+  await page.route("**/api/passage?*", (route) =>
+    route.fulfill({ status, json: body })
+  );
+}
+
+const PASSAGE = {
+  ok: true,
+  reference: "Ecclesiastes 3:4",
+  html: '<p><b>4</b>Made-up words standing in for the passage. (<a href="http://www.esv.org">ESV</a>)</p>',
+  url: "https://www.esv.org/Ecclesiastes+3:4/",
+};
+
+const { passage } = content.episodePage.transcript;
+
+const scriptureNote = (page: Page) =>
+  transcript(page).getByRole("button", { name: "Scripture Ecclesiastes 3:4" });
+
+test.describe("Scripture Margin notes", () => {
+  test("open the passage in a panel, with ESV on it and its link to esv.org", async ({
+    page,
+  }) => {
+    await stubPassage(page, 200, PASSAGE);
+    await openInFull(page);
+    const note = scriptureNote(page);
+    await expect(note).toBeVisible();
+    await note.click();
+    const panel = page.getByRole("dialog", { name: "Ecclesiastes 3:4" });
+    await expect(panel).toContainText("Made-up words standing in");
+    await expect(
+      panel.getByRole("link", { name: "ESV", exact: true })
+    ).toBeVisible();
+    await expect(
+      panel.getByRole("link", { name: passage.link.text })
+    ).toHaveAttribute("href", PASSAGE.url);
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations).toEqual([]);
+
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(note).toBeFocused();
+  });
+
+  test("offer only the esv.org link when the Worker has no key, as on a preview", async ({
+    page,
+  }) => {
+    await stubPassage(page, 503, { ok: false, error: "no-key" });
+    await openInFull(page);
+    await scriptureNote(page).click();
+    const panel = page.getByRole("dialog", { name: "Ecclesiastes 3:4" });
+    await expect(panel).toContainText(passage.failed.text);
+    await expect(
+      panel.getByRole("link", { name: passage.link.text })
+    ).toHaveAttribute("href", "https://www.esv.org/Ecclesiastes+3:4/");
+  });
+
+  // The panel fades in by CSS, which globals.css ends at once under reduced
+  // motion. Read from its computed style rather than timed, so a slow frame
+  // can't decide it; the sibling case finds the fade.
+  for (const [reducedMotion, still] of [
+    ["reduce", true],
+    ["no-preference", false],
+  ] as const) {
+    test(`open ${still ? "without" : "with"} the panel's fade under reducedMotion: ${reducedMotion}`, async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({
+        reducedMotion,
+        baseURL: test.info().project.use.baseURL,
+      });
+      const page = await context.newPage();
+      await stubPassage(page, 200, PASSAGE);
+      await openInFull(page);
+      await scriptureNote(page).click();
+      const panel = page.getByRole("dialog", { name: "Ecclesiastes 3:4" });
+      await expect(panel).toBeVisible();
+      const seconds = await panel.evaluate((element) =>
+        parseFloat(getComputedStyle(element).animationDuration)
+      );
+      if (still) expect(seconds).toBeLessThan(0.001);
+      else expect(seconds).toBeGreaterThan(0.1);
+      await context.close();
+    });
+  }
 });

@@ -25,6 +25,16 @@ export const episodePage = {
       text: "A machine wrote this down while we talked, then AI fixed the names and the punctuation. It has now heard of Stańczyk. Every foolish word is still ours. If it got something wrong, tell us on Speak Freely and we'll set it straight. Tap any timestamp to hear that moment.",
       draft: true,
     },
+    scripture: "Scripture",
+    passage: {
+      close: "Close",
+      loading: { text: "Fetching the passage from the ESV…", draft: true },
+      failed: {
+        text: "The passage wouldn't come to us just now. It's waiting for you on esv.org, chapter and verse.",
+        draft: true,
+      },
+      link: { text: "Read it in context on esv.org", draft: true },
+    },
   },
   sequence: {
     label: "More Episodes",

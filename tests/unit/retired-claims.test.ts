@@ -84,6 +84,10 @@ const RETIRED: [RegExp, string][] = [
     /\bClaude writes three pieces\b|\bcall writes both pieces\b|\bso far it writes three\b|\bNo Recap or Show notes written\b/i,
     "the writing call also returns the Chapters, the fourth piece (#362)",
   ],
+  [
+    /\bClaude writes four pieces\b|\bcall writes all three pieces\b|\bNo Recap, Show notes or Chapters written\b|\bnothing on the site shows yet\b|\bthe panel #364 builds\b|#364's passage panel/i,
+    "the writing call also returns the Scripture Margin notes, which open the passage panel (#364)",
+  ],
 ];
 
 const LEFT_AS_WRITTEN = [
@@ -144,6 +148,11 @@ describe("retired claims", () => {
     "The call writes both pieces even when one is already saved",
     "So far it writes three:\n// the cleaned Transcript",
     "- **No Recap or Show notes written** (`::warning::`): Claude declined",
+    "Claude writes four pieces of an Episode's page",
+    "The call writes all three pieces even when one is already saved",
+    "- **No Recap, Show notes or Chapters written** (`::warning::`)",
+    "for the Scripture Margin notes' panel (#364), which nothing on the site shows yet.",
+    "the endpoint answers 502, and the panel #364 builds offers only the esv.org link.",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });

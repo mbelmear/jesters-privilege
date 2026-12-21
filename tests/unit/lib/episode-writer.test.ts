@@ -6,6 +6,7 @@ import {
   type EpisodeWriterIO,
   type WritableEpisode,
 } from "@/lib/episode-writer";
+import type { FoundPassage } from "@/lib/passage";
 import { fakeModel, madeUp, type ModelAnswer } from "../../fake-model";
 
 const now = new Date("2026-11-20T12:00:00Z");
@@ -50,13 +51,14 @@ const CHAPTERS = [
 ];
 
 // The model's answer: a Recap, the names it says are in it, the Show notes'
-// paragraphs, and the Chapters.
+// paragraphs, the Chapters and the Scripture Margin notes.
 const answer = (
   recap: string,
   { jesters = [], others = [] }: { jesters?: string[]; others?: string[] } = {},
   showNotes: string[] = ["Elijah heckles.", "Nobody <em>ducks</em>."],
-  chapters: unknown[] = CHAPTERS
-) => madeUp({ recap, jesters, others, showNotes, chapters });
+  chapters: unknown[] = CHAPTERS,
+  marginNotes: unknown[] = []
+) => madeUp({ recap, jesters, others, showNotes, chapters, marginNotes });
 const SHOW_NOTES = {
   status: "written",
   text: "<p>Elijah heckles.</p><p>Nobody <em>ducks</em>.</p>",
@@ -82,16 +84,27 @@ function branch({
   cleanups = [],
   transcripts = everyEpisode,
   cleaned = everyEpisode,
+  passages = {},
 }: {
   files?: Record<string, string>;
   answers?: ModelAnswer[];
   cleanups?: ModelAnswer[];
   transcripts?: Record<string, string>;
   cleaned?: Record<string, string>;
+  // What the ESV lookup finds for each reference asked: a passage, null for
+  // none, or an Error, which is thrown. One not listed finds none.
+  passages?: Record<string, FoundPassage | null | Error>;
 } = {}) {
   const log: string[] = [];
   const { model, asked } = fakeModel({ writing: answers, cleanup: cleanups });
+  const looked: string[] = [];
   const io: EpisodeWriterIO = {
+    lookUpPassage: async (reference) => {
+      looked.push(reference);
+      const found = passages[reference] ?? null;
+      if (found instanceof Error) throw found;
+      return found;
+    },
     saved: async (fileName) =>
       files[fileName] ?? cleaned[fileName.replace(".cleaned.vtt", "")] ?? null,
     transcript: async ({ guid }) => transcripts[guid] ?? null,
@@ -113,7 +126,23 @@ function branch({
     const pieces = JSON.parse(files[`${guid}.json`]) as { chapters: unknown };
     return pieces.chapters;
   };
-  return { io, files, log, asked, recap, showNotes, chapters };
+  const marginNotes = (guid: string): unknown => {
+    const pieces = JSON.parse(files[`${guid}.json`]) as {
+      marginNotes: unknown;
+    };
+    return pieces.marginNotes;
+  };
+  return {
+    io,
+    files,
+    log,
+    asked,
+    looked,
+    recap,
+    showNotes,
+    chapters,
+    marginNotes,
+  };
 }
 
 const copy = {
@@ -126,7 +155,7 @@ const copy = {
 const scheduled = { now, anyAge: false, pullRequest: false };
 
 describe("runEpisodeWriter", () => {
-  it("saves a Recap, Show notes and Chapters that pass their guards, in the Episode's own file", async () => {
+  it("saves a Recap, Show notes, Chapters and Margin notes that pass their guards, in the Episode's own file", async () => {
     const { io, recap, showNotes, chapters, asked, log } = branch();
     expect(await runEpisodeWriter([prophets], io, copy, scheduled)).toBe(0);
     expect(recap("ep-3")).toEqual({ status: "written", text: PASSING });
@@ -145,6 +174,7 @@ describe("runEpisodeWriter", () => {
       '::notice::Saved the Recap of "Mockery and the Prophets" in ep-3.json',
       '::notice::Saved the Show notes of "Mockery and the Prophets" in ep-3.json',
       '::notice::Saved the Chapters of "Mockery and the Prophets" in ep-3.json',
+      '::notice::Saved the Margin notes of "Mockery and the Prophets" in ep-3.json',
     ]);
   });
 
@@ -154,6 +184,7 @@ describe("runEpisodeWriter", () => {
       recap: { status: "written", text: "Edited by hand. Still here." },
       showNotes: { status: "written", text: "<p>By hand.</p>" },
       chapters: { status: "failed", reason: "there are 3, not 4 to 8" },
+      marginNotes: { status: "written", notes: [] },
     });
     const files = { "ep-3.json": edited };
     const { io, asked, log } = branch({ files });
@@ -170,11 +201,16 @@ describe("runEpisodeWriter", () => {
       status: "written",
       chapters: [{ startSeconds: 4, title: "By hand" }],
     },
+    marginNotes: {
+      status: "written",
+      notes: [{ kind: "scripture", startSeconds: 4, reference: "Jude 3" }],
+    },
   };
   it.each([
     ["recap", "Recap"],
     ["showNotes", "Show notes"],
     ["chapters", "Chapters"],
+    ["marginNotes", "Margin notes"],
   ] as const)(
     "writes only a missing %s, keeping what's saved",
     async (missing, named) => {
@@ -237,6 +273,7 @@ describe("runEpisodeWriter", () => {
         '::notice::Saved the Recap of "Mockery and the Prophets" in ep-3.json',
         '::notice::Saved the Show notes of "Mockery and the Prophets" in ep-3.json',
         '::notice::Saved the Chapters of "Mockery and the Prophets" in ep-3.json',
+        '::notice::Saved the Margin notes of "Mockery and the Prophets" in ep-3.json',
       ]);
     });
 
@@ -298,7 +335,7 @@ describe("runEpisodeWriter", () => {
     ).toBe(0);
     expect(Object.keys(files)).toEqual(["ep-2.json"]);
     expect(log[0]).toBe(
-      '::warning::No Recap, Show notes or Chapters written for "Mockery and the Prophets": 529 overloaded'
+      '::warning::No Recap, Show notes, Chapters or Margin notes written for "Mockery and the Prophets": 529 overloaded'
     );
   });
 
@@ -316,14 +353,22 @@ describe("runEpisodeWriter", () => {
       showNotes: ["One."],
       chapters: [{ at: "0", title: "Luther" }],
     },
+    {
+      recap: PASSING,
+      jesters: [],
+      others: [],
+      showNotes: ["One."],
+      chapters: CHAPTERS,
+      marginNotes: [{ at: 0 }],
+    },
   ])(
-    "saves nothing when the answer isn't a Recap, its names, Show notes and Chapters: %j",
+    "saves nothing when the answer isn't a Recap, its names, Show notes, Chapters and Margin notes: %j",
     async (wrong) => {
       const { io, files, log } = branch({ answers: [madeUp(wrong)] });
       expect(await runEpisodeWriter([prophets], io, copy, scheduled)).toBe(0);
       expect(files).toEqual({});
       expect(log).toEqual([
-        "::warning::No Recap, Show notes or Chapters written for \"Mockery and the Prophets\": the model's answer isn't a Recap, the names in it, Show notes and Chapters",
+        "::warning::No Recap, Show notes, Chapters or Margin notes written for \"Mockery and the Prophets\": the model's answer isn't a Recap, the names in it, Show notes, Chapters and Margin notes",
       ]);
     }
   );
@@ -373,7 +418,14 @@ describe("runEpisodeWriter", () => {
     expect(prompt).not.toMatch(/WEBVTT|-->|<p>/);
     expect(schema).toMatchObject({
       type: "object",
-      required: ["recap", "jesters", "others", "showNotes", "chapters"],
+      required: [
+        "recap",
+        "jesters",
+        "others",
+        "showNotes",
+        "chapters",
+        "marginNotes",
+      ],
       additionalProperties: false,
     });
   });
@@ -435,6 +487,7 @@ describe("runEpisodeWriter", () => {
         reason:
           'no cue starts at 4 seconds, where "A Christian church has it coming" does',
       },
+      marginNotes: { status: "written", notes: [] },
     });
 
     it("is saved as a file of its own with the raw one's cue times, before the Recap", async () => {
@@ -446,6 +499,7 @@ describe("runEpisodeWriter", () => {
         recap: expect.objectContaining({ status: "failed" }) as unknown,
         showNotes: SHOW_NOTES,
         chapters: failed("").chapters,
+        marginNotes: failed("").marginNotes,
       });
       expect(log[0]).toBe(
         '::notice::Saved the cleaned Transcript of "Mockery and the Prophets" in ep-3.cleaned.vtt'
@@ -558,6 +612,7 @@ describe("runEpisodeWriter", () => {
         recap: { status: "written", text: "Edited by hand. Still here." },
         showNotes: SHOW_NOTES,
         chapters: failed("").chapters,
+        marginNotes: failed("").marginNotes,
       });
       const files: Record<string, string> = { "ep-3.json": json };
       const { io, asked } = uncleaned(GOOD, { files });
@@ -1080,7 +1135,7 @@ describe("runEpisodeWriter", () => {
       expect(piece).toEqual({ status: "failed", reason });
       expect(recap("ep-3")).toMatchObject({ status: "written" });
       expect(showNotes("ep-3")).toMatchObject({ status: "written" });
-      expect(log.at(-1)).toBe(
+      expect(log).toContain(
         `::warning::The Chapters of "Mockery and the Prophets" failed their guard, so its page has none: ${reason}`
       );
     });
@@ -1130,6 +1185,342 @@ describe("runEpisodeWriter", () => {
         status: "failed",
         reason,
       });
+    });
+  });
+
+  describe("the Scripture Margin notes' guard", () => {
+    // Cues of a few seconds each, about Ephesians, the first saying where.
+    const SPOKEN = [
+      "WEBVTT",
+      "",
+      "00:00:00.000 --> 00:00:04.000",
+      "Turn with me to Ephesians 2:8, because Dan",
+      "",
+      "00:00:04.000 --> 00:00:08.000",
+      "thinks the grave robbers fable proves the lamp was lit",
+      "",
+      "00:00:08.000 --> 00:00:12.500",
+      "and so they laugh",
+      "",
+      "00:00:12.500 --> 00:00:16.000",
+      "and they laugh again",
+      "",
+    ].join("\n");
+    // Made up in the shape esvLookup (src/worker/adapters.ts) returns: the
+    // words are invented, so no ESV text is in the repo (ADR 0006).
+    const found = (
+      reference: string,
+      words: string,
+      [from, to]: [[number, number], [number, number]]
+    ): FoundPassage => ({
+      reference,
+      html: `<p><b>${from[1]}</b>${words} (<a href="http://www.esv.org">ESV</a>)</p>`,
+      first: { chapter: from[0], verse: from[1] },
+      last: { chapter: to[0], verse: to[1] },
+    });
+    const EPHESIANS = found(
+      "Ephesians 2:8",
+      "Never seen these passage words outside the fake lookup.",
+      [
+        [2, 8],
+        [2, 8],
+      ]
+    );
+
+    async function notesFor(
+      marginNotes: unknown[],
+      passages: Record<string, FoundPassage | null | Error>,
+      transcript = SPOKEN
+    ) {
+      const written = branch({
+        answers: [
+          answer(
+            PASSING,
+            { jesters: ["Dan"] },
+            undefined,
+            undefined,
+            marginNotes
+          ),
+        ],
+        transcripts: { "ep-3": transcript },
+        cleaned: { "ep-3": transcript },
+        passages,
+      });
+      expect(
+        await runEpisodeWriter([prophets], written.io, copy, scheduled)
+      ).toBe(0);
+      return { ...written, piece: written.marginNotes("ep-3") };
+    }
+
+    it("saves a note whose reference was said aloud at its cue", async () => {
+      const { piece, log } = await notesFor(
+        [{ at: 0, reference: "Ephesians 2:8" }],
+        { "Ephesians 2:8": EPHESIANS }
+      );
+      expect(piece).toEqual({
+        status: "written",
+        notes: [
+          { kind: "scripture", startSeconds: 0, reference: "Ephesians 2:8" },
+        ],
+      });
+      expect(log).toContain(
+        '::notice::Saved the Margin notes of "Mockery and the Prophets" in ep-3.json'
+      );
+    });
+
+    it.each([
+      [
+        "one the ESV has no passage for",
+        "Hezekiah 2:8",
+        {},
+        "the ESV has no such passage",
+      ],
+      [
+        "one the ESV API moves to another verse",
+        "Ephesians 2:80",
+        {
+          "Ephesians 2:80": found("Ephesians 2:10", "Other words.", [
+            [2, 10],
+            [2, 10],
+          ]),
+        },
+        "the ESV API gave Ephesians 2:10 for it",
+      ],
+      [
+        "one in a form the passage route refuses",
+        "Ephesians 2:8a",
+        { "Ephesians 2:8a": EPHESIANS },
+        "the passage route can't take it",
+      ],
+    ])("drops %s, and says so", async (_, reference, passages, reason) => {
+      const { piece, log, looked } = await notesFor(
+        [{ at: 0, reference }],
+        passages
+      );
+      expect(piece).toEqual({ status: "written", notes: [] });
+      expect(log).toContain(
+        `::notice::Left out the Margin note on ${reference} at 0 seconds in "Mockery and the Prophets": ${reason}`
+      );
+      if (reason === "the passage route can't take it") {
+        expect(looked).toEqual([]);
+      }
+    });
+
+    // A Transcript of a cue every 5 seconds, each line given.
+    const spoken = (...lines: string[]) =>
+      `WEBVTT\n\n${lines
+        .map((line, i) => {
+          const at = (n: number) =>
+            `00:${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}.000`;
+          return `${at(i * 5)} --> ${at(i * 5 + 5)}\n${line}\n`;
+        })
+        .join("\n")}`;
+    const GENESIS = found("Genesis 1:26–28", "Made up words.", [
+      [1, 26],
+      [1, 28],
+    ]);
+    const CORINTHIANS = found("1 Corinthians 13:4", "Made up words.", [
+      [13, 4],
+      [13, 4],
+    ]);
+    // Words of a passage, made up, that a cue of SPOKEN quotes.
+    const QUOTED = found(
+      "Ephesians 2:9",
+      "And then the grave robbers fable proves the lamp was lit, said the fake.",
+      [
+        [2, 9],
+        [2, 9],
+      ]
+    );
+
+    it.each([
+      [
+        "said with its verse",
+        "Ephesians 2:8",
+        SPOKEN,
+        { "Ephesians 2:8": EPHESIANS },
+      ],
+      [
+        "said as a number and a word",
+        "1 Corinthians 13:4",
+        spoken("as First Corinthians 13 verse 4 has it"),
+        { "1 Corinthians 13:4": CORINTHIANS },
+      ],
+      [
+        "said a line before its cue, with its range",
+        "Genesis 1:26-28",
+        spoken(
+          "I see Genesis 1, 26 through 28 as",
+          "God's creative purpose, right?"
+        ),
+        { "Genesis 1:26-28": GENESIS },
+      ],
+      [
+        "said as the Psalms",
+        "Psalm 23",
+        spoken("over in Psalms 23 David says"),
+        {
+          "Psalm 23": found("Psalm 23", "Made up words.", [
+            [23, 1],
+            [23, 6],
+          ]),
+        },
+      ],
+      [
+        "said by the Song's other name",
+        "Song of Solomon 2:1",
+        spoken("the Song of Songs 2 verse 1 is"),
+        {
+          "Song of Solomon 2:1": found(
+            "Song of Solomon 2:1",
+            "Made up words.",
+            [
+              [2, 1],
+              [2, 1],
+            ]
+          ),
+        },
+      ],
+    ])(
+      "keeps one %s, saved as the ESV writes it",
+      async (_, reference, transcript, passages) => {
+        // Each is said in the first cue; the range's note is on the second.
+        const at = reference.startsWith("Genesis") ? 5 : 0;
+        const { piece } = await notesFor(
+          [{ at, reference }],
+          passages,
+          transcript
+        );
+        expect(piece).toEqual({
+          status: "written",
+          notes: [
+            {
+              kind: "scripture",
+              startSeconds: at,
+              reference: Object.values(passages)[0].reference,
+            },
+          ],
+        });
+      }
+    );
+
+    it("keeps one whose words are quoted near its cue, though it isn't named", async () => {
+      const { piece } = await notesFor(
+        [{ at: 8, reference: "Ephesians 2:9" }],
+        {
+          "Ephesians 2:9": QUOTED,
+        }
+      );
+      expect(piece).toMatchObject({
+        notes: [{ startSeconds: 8, reference: "Ephesians 2:9" }],
+      });
+    });
+
+    it.each([
+      ["another verse", spoken("Turn with me to Ephesians 2:8, because")],
+      ["another chapter", spoken("Turn with me to Ephesians 3:9, because")],
+      ["only its book", spoken("Turn with me to Ephesians, because")],
+      [
+        "it far from its cue",
+        spoken(
+          "Ephesians 2:9 is where we start",
+          ...Array.from({ length: 12 }, () => "and so they laugh")
+        ),
+      ],
+      ["five words of it", spoken("the grave robbers fable proves and so")],
+    ])(
+      "drops one neither said aloud nor quoted near its cue, as with %s",
+      async (_, transcript) => {
+        // The far one is said at 0 seconds.
+        const last = transcript.includes("is where we start") ? 60 : 0;
+        const { piece, log } = await notesFor(
+          [{ at: last, reference: "Ephesians 2:9" }],
+          { "Ephesians 2:9": QUOTED },
+          transcript
+        );
+        expect(piece).toEqual({ status: "written", notes: [] });
+        expect(log).toContain(
+          `::notice::Left out the Margin note on Ephesians 2:9 at ${last} seconds in "Mockery and the Prophets": it isn't said aloud there, nor are its words quoted`
+        );
+      }
+    );
+
+    it("never sends the ESV's text to the model, nor saves it", async () => {
+      const { asked, files, piece } = await notesFor(
+        [
+          { at: 0, reference: "Ephesians 2:8" },
+          { at: 8, reference: "Ephesians 2:9" },
+        ],
+        { "Ephesians 2:8": EPHESIANS, "Ephesians 2:9": QUOTED }
+      );
+      expect(piece).toMatchObject({ notes: [{}, {}] });
+      const sent = JSON.stringify(asked);
+      const saved = JSON.stringify(files);
+      const unsaid = "Never seen these passage words";
+      expect(EPHESIANS.html).toContain(unsaid);
+      expect(sent).not.toContain(unsaid);
+      expect(saved).not.toContain(unsaid);
+      // Each search finds what is there.
+      expect(sent).toContain("Turn with me to Ephesians 2:8");
+      expect(saved).toContain("Ephesians 2:9");
+    });
+
+    it("fails the piece when the ESV API can't answer, keeping the rest, and says so", async () => {
+      const { piece, showNotes, log } = await notesFor(
+        [{ at: 0, reference: "Ephesians 2:8" }],
+        // Made up.
+        { "Ephesians 2:8": new Error("The ESV API answered 503") }
+      );
+      const reason =
+        "the ESV API couldn't check them: The ESV API answered 503";
+      expect(piece).toEqual({ status: "failed", reason });
+      expect(showNotes("ep-3")).toMatchObject({ status: "written" });
+      expect(log).toContain(
+        `::warning::The Margin notes of "Mockery and the Prophets" failed to be checked, so its page has none: ${reason}`
+      );
+    });
+
+    it("fails the piece without ESV_API_KEY, when there are notes to check", async () => {
+      const written = branch({
+        answers: [
+          answer(PASSING, { jesters: ["Dan"] }, undefined, undefined, [
+            { at: 0, reference: "Ephesians 2:8" },
+          ]),
+        ],
+        transcripts: { "ep-3": SPOKEN },
+        cleaned: { "ep-3": SPOKEN },
+      });
+      const io = { ...written.io, lookUpPassage: null };
+      await runEpisodeWriter([prophets], io, copy, scheduled);
+      expect(written.marginNotes("ep-3")).toEqual({
+        status: "failed",
+        reason: "ESV_API_KEY isn't set, so no reference could be checked",
+      });
+    });
+
+    it("asks for each passage quoted or named, in the forms the passage route takes", async () => {
+      const { asked } = await notesFor([], {});
+      const { prompt } = asked[0];
+      expect(prompt).toContain("Scripture Margin notes");
+      for (const form of [
+        "Ephesians 2:8-9",
+        "1 Corinthians 13:4",
+        "Psalm 23",
+        "Jude 3",
+      ]) {
+        expect(prompt).toContain(form);
+      }
+    });
+
+    it("drops one not at the start of a cue", async () => {
+      const { piece, log } = await notesFor(
+        [{ at: 2, reference: "Ephesians 2:8" }],
+        { "Ephesians 2:8": EPHESIANS }
+      );
+      expect(piece).toEqual({ status: "written", notes: [] });
+      expect(log).toContain(
+        '::notice::Left out the Margin note on Ephesians 2:8 at 2 seconds in "Mockery and the Prophets": no cue starts at 2 seconds'
+      );
     });
   });
 

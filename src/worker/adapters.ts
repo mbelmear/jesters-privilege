@@ -3,6 +3,7 @@
 // API for src/lib/passage.ts.
 
 import { site } from "@/content/site";
+import type { Fetch as TextFetch } from "@/lib/download";
 import type { LookUpPassage, Verse } from "@/lib/passage";
 import type { Email, SubmitDeps } from "@/lib/submit";
 
@@ -93,7 +94,10 @@ const ESV_OPTIONS = {
   "include-audio-link": "false",
 };
 
-export function esvLookup(key: string, fetch: Fetch): LookUpPassage {
+// The Worker passes its own fetch; the Episode writer, a step of Transcribe,
+// passes fetchWithTimeout (src/lib/download.ts), so a hung ESV API fails its
+// notes rather than the run.
+export function esvLookup(key: string, fetch: TextFetch): LookUpPassage {
   return async (reference) => {
     const query = new URLSearchParams({ q: reference, ...ESV_OPTIONS });
     const response = await fetch(`${ESV_URL}?${query}`, {
@@ -103,7 +107,13 @@ export function esvLookup(key: string, fetch: Fetch): LookUpPassage {
     if (!response.ok) {
       throw new Error(`The ESV API answered ${response.status}`);
     }
-    return readEsvAnswer(await response.json());
+    let answer: unknown;
+    try {
+      answer = JSON.parse(await response.text());
+    } catch {
+      throw new Error("The ESV API answered with something other than JSON");
+    }
+    return readEsvAnswer(answer);
   };
 }
 

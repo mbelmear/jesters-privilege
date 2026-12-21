@@ -585,6 +585,18 @@ ${script}`,
     );
   });
 
+  // The writer checks each Scripture Margin note with the ESV API (#364), which
+  // a pull request's run, asking Claude nothing, has no notes for.
+  it("gives the ESV key to the Episode writer's step alone, and never on a pull request", () => {
+    const writer = stepWith("npm run episode-writer");
+    expect(steps.filter((step) => step.includes("secrets.ESV"))).toEqual([
+      writer,
+    ]);
+    expect(writer).toContain(
+      "ESV_API_KEY: ${{ github.event_name != 'pull_request' && secrets.ESV_API_KEY || '' }}\n"
+    );
+  });
+
   // With nothing to transcribe, the plan ends the Whisper steps but not these;
   // without the branch's checkout there is nowhere to write.
   it("writes and pushes whether or not there was anything to transcribe, if the branch was checked out", () => {

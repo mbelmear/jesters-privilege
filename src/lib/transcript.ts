@@ -1,6 +1,7 @@
 import { textContent } from "domutils";
 import { parseDocument } from "htmlparser2";
 import type { Chapter } from "./chapters";
+import type { ShownNote } from "./margin-notes";
 import { downloadText, errorMessage, type Fetch } from "./download";
 import type { Episode } from "./feed";
 import { oneLine } from "./one-line";
@@ -12,11 +13,13 @@ export type Transcript = TranscriptParagraph[];
 
 // The Transcript an Episode's page shows, and whether it's the one AI cleaned
 // (ADR 0006) or the raw one. Each of its Chapters opens one of its paragraphs;
-// an Episode without Chapters has an empty list.
+// an Episode without Chapters has an empty list. Its Scripture Margin notes
+// each sit beside a cue, in order.
 export type ShownTranscript = {
   paragraphs: Transcript;
   cleaned: boolean;
   chapters: Chapter[];
+  notes: ShownNote[];
 };
 
 // A stretch of a Transcript's WebVTT: its words, and when they're said.

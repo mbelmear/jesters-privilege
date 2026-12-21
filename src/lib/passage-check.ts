@@ -1,7 +1,8 @@
 // Nightly's check that the live Passage endpoint still gives a passage (retro
-// of #363). A refused key or a changed ESV API would leave #364's passage panel
-// with only its link, and nothing would show it but the Worker's logs, which no
-// agent can read. scripts/passage-check.ts wires in the network.
+// of #363). A refused key or a changed ESV API would leave the passage panel
+// (src/components/passage-panel.tsx) with only its link, and nothing would
+// show it but the Worker's logs, which no agent can read.
+// scripts/passage-check.ts wires in the network.
 import { errorMessage, type Fetch, type TextResponse } from "./download";
 
 export type PassageCheckEnv = {
