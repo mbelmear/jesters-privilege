@@ -219,6 +219,20 @@ const PASSAGE = {
 
 const { passage } = content.episodePage.transcript;
 
+// Axe samples colors as rendered, so let the panel and its scrim finish
+// fading in first, as tests/e2e/shell.spec.ts does for the menu: WebKit's
+// first try caught them halfway (PR #385's CI).
+const settled = (page: Page) =>
+  page
+    .locator('[data-slot="dialog-overlay"], [data-slot="dialog-content"]')
+    .evaluateAll((els) =>
+      Promise.all(
+        els.flatMap((el) =>
+          el.getAnimations({ subtree: true }).map((a) => a.finished)
+        )
+      )
+    );
+
 const scriptureNote = (page: Page) =>
   transcript(page).getByRole("button", { name: "Scripture Ecclesiastes 3:4" });
 
@@ -239,6 +253,7 @@ test.describe("Scripture Margin notes", () => {
     await expect(
       panel.getByRole("link", { name: passage.link.text })
     ).toHaveAttribute("href", PASSAGE.url);
+    await settled(page);
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations).toEqual([]);
 
