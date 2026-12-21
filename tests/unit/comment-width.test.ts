@@ -4,19 +4,15 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isExempt, WIDTH } from "@/lib/rewrap-comments";
 import { repoRoot } from "../paths";
 
 // Comments wrap at 80 columns, indent included, which Prettier leaves to the
 // writer (#338's retro): #345 spent a review round on two rewraps that ran
-// long. A line that can't wrap is exempt: one holding a URL or an
-// eslint-disable directive, a `Usage:` line, and a command indented three
-// spaces past the comment marker, as under a `Usage:`. A command or a code
-// span too long to share a line goes on one of its own.
-const WIDTH = 80;
-
-const UNWRAPPABLE = /https?:\/\/|eslint-disable/;
-const USAGE = /^\s*(?:\/\/|\*) Usage:/;
-const COMMAND = /^\s*(?:\/\/|\*) {3}(?:npm|npx|tsx|node|gh|git|scripts\/)\b/;
+// long. The pre-commit hook refills a long `//` paragraph itself
+// (src/lib/rewrap-comments.ts, which also says which lines are exempt); this
+// holds the rest, block and JSX comments too. A command or a code span too
+// long to share a line goes on one of its own.
 
 /** Each comment line of `source` past WIDTH, as "<line>: <columns>". */
 function longComments(source: string): string[] {
@@ -27,9 +23,8 @@ function longComments(source: string): string[] {
     const comment = inBlock || opens || /^\s*\/\//.test(line);
     if (opens || inBlock) inBlock = !line.includes("*/");
     if (!comment) return;
-    const exempt =
-      UNWRAPPABLE.test(line) || USAGE.test(line) || COMMAND.test(line);
-    if (line.length > WIDTH && !exempt) long.push(`${i + 1}: ${line.length}`);
+    if (line.length > WIDTH && !isExempt(line))
+      long.push(`${i + 1}: ${line.length}`);
   });
   return long;
 }

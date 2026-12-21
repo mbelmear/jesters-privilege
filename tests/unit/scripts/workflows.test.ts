@@ -623,6 +623,43 @@ ${script}`,
   });
 });
 
+// The guard's trial asks the ESV API with the repository's key (retro of
+// #364): only someone with write access can start it, and only its one step
+// that runs the script gets the key, which prints no passage's text
+// (tests/unit/lib/try-margin-notes.test.ts).
+describe("Try the Margin notes guard", () => {
+  const text = readFileSync(".github/workflows/try-margin-notes.yml", "utf8");
+  // Each step, the header's comments left out.
+  const steps = text.slice(text.indexOf("\njobs:")).split(/^(?= {6}- )/m);
+
+  it("starts only from Run workflow", () => {
+    expect(
+      /^on:\n {2}workflow_dispatch:\n(?: {4}.*\n)+\n/m.exec(text)
+    ).not.toBeNull();
+    expect(text).not.toMatch(
+      /^ {2}(?:push|pull_request|pull_request_target|schedule|workflow_run):/m
+    );
+  });
+
+  it("gives the ESV key to the step that runs the script alone", () => {
+    const tried = steps.filter((step) =>
+      step.includes("npm run try-margin-notes")
+    );
+    expect(tried).toHaveLength(1);
+    expect(steps.filter((step) => step.includes("secrets."))).toEqual(tried);
+    expect(tried[0]).toContain("ESV_API_KEY: ${{ secrets.ESV_API_KEY }}\n");
+  });
+
+  it("reads its inputs through the environment, never in a script", () => {
+    const scripts = steps.flatMap(
+      (step) =>
+        /^ {8}run: [|]?\n?((?: {10}.*\n|\n)+|.*\n)/m.exec(step)?.[1] ?? []
+    );
+    expect(scripts.length).toBeGreaterThan(1);
+    expect(scripts.filter((script) => script.includes("${{"))).toEqual([]);
+  });
+});
+
 // Nightly's report opens an issue only for a job it needs; one left out fails
 // in the Actions tab, where nobody looks (#178).
 describe("Nightly's failure report", () => {

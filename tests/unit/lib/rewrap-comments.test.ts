@@ -1,0 +1,120 @@
+/**
+ * @jest-environment node
+ */
+import { rewrapComments } from "@/lib/rewrap-comments";
+
+const lines = (...each: string[]) => each.join("\n");
+
+describe("rewrapComments", () => {
+  it("refills a paragraph with a line past 80 columns", () => {
+    expect(
+      rewrapComments(
+        lines(
+          "// The Episode writer asks Claude for the pieces of an Episode's page that AI writes, and",
+          "// saves them.",
+          "const x = 1;"
+        )
+      )
+    ).toBe(
+      lines(
+        "// The Episode writer asks Claude for the pieces of an Episode's page that AI",
+        "// writes, and saves them.",
+        "const x = 1;"
+      )
+    );
+  });
+
+  it("keeps the comment's indent", () => {
+    expect(
+      rewrapComments(
+        lines(
+          "  // Transcript, Recap, Show notes, Chapters or Margin notes, each note that doesn't fit",
+          "  // its Transcript."
+        )
+      )
+    ).toBe(
+      lines(
+        "  // Transcript, Recap, Show notes, Chapters or Margin notes, each note that",
+        "  // doesn't fit its Transcript."
+      )
+    );
+  });
+
+  it("leaves a paragraph with no long line as written", () => {
+    const short = lines("// A short line,", "// and a deliberate break.");
+    expect(rewrapComments(short)).toBe(short);
+  });
+
+  it("refills only the paragraph with the long line", () => {
+    expect(
+      rewrapComments(
+        lines(
+          "// First paragraph,",
+          "// broken short.",
+          "//",
+          "// Second paragraph, which runs on past the end of the line by a good few more words.",
+          "const y = 2;",
+          "// Third,",
+          "// also short."
+        )
+      )
+    ).toBe(
+      lines(
+        "// First paragraph,",
+        "// broken short.",
+        "//",
+        "// Second paragraph, which runs on past the end of the line by a good few more",
+        "// words.",
+        "const y = 2;",
+        "// Third,",
+        "// also short."
+      )
+    );
+  });
+
+  it("refills a list item under its marker", () => {
+    expect(
+      rewrapComments(
+        lines(
+          "// Easy to miss:",
+          "// - The guard refuses the Jesters' church and gets a try- script of its own, listed",
+          "//   in docs/merging.md.",
+          "// - A hand edit skips the guard."
+        )
+      )
+    ).toBe(
+      lines(
+        "// Easy to miss:",
+        "// - The guard refuses the Jesters' church and gets a try- script of its own,",
+        "//   listed in docs/merging.md.",
+        "// - A hand edit skips the guard."
+      )
+    );
+  });
+
+  it("leaves lines that can't wrap, and those beside them, as written", () => {
+    const unwrappable = lines(
+      "// Read on 2026-12-07: https://docs.github.com/en/actions/reference/security/securely-using",
+      "// Usage: npm run try-margin-notes -- <transcript.vtt> <file with a JSON list on each line>",
+      "//   npm run try-margin-notes -- a-very-long-transcript-name.vtt a-very-long-list-of-notes.txt",
+      "// eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- the answer is narrowed"
+    );
+    expect(rewrapComments(unwrappable)).toBe(unwrappable);
+  });
+
+  it("puts a word longer than a line on a line of its own", () => {
+    const word = "x".repeat(90);
+    expect(rewrapComments(lines(`// See ${word} for why.`))).toBe(
+      lines("// See", `// ${word}`, "// for why.")
+    );
+  });
+
+  it("leaves code, a comment after code, and block comments alone", () => {
+    const rest = lines(
+      `const long = "${"y".repeat(80)}";`,
+      `call(); // a trailing comment that runs on past the end of the line by a few words`,
+      `/* a block comment that runs on past the end of the line by a good few words */`
+    );
+    expect(rewrapComments(rest)).toBe(rest);
+  });
+});
