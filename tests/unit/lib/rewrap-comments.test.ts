@@ -134,6 +134,22 @@ describe("rewrapComments", () => {
     );
   });
 
+  it("joins a word that only starts like a directive", () => {
+    expect(
+      rewrapComments(
+        lines(
+          "// Files Prettier leaves alone, which run on past the end of the line, are the few",
+          "// prettier-ignored ones."
+        )
+      )
+    ).toBe(
+      lines(
+        "// Files Prettier leaves alone, which run on past the end of the line, are the",
+        "// few prettier-ignored ones."
+      )
+    );
+  });
+
   it("joins a line that only starts with an @, like a package's name", () => {
     expect(
       rewrapComments(
