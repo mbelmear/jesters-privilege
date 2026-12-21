@@ -24,8 +24,9 @@ const COMMENT = /^(\s*)\/\/ (\S.*)$/;
 // indent is the writer's, and comment-width.test.ts holds a long one.
 const LIST_ITEM = /^(?:[-*]|\d+\.) /;
 // A directive applies to the line below it, so it never joins a paragraph.
+// Each is one word, as the refill checks one word at a time.
 const DIRECTIVE =
-  /^(?:prettier-ignore|@ts-(?:expect-error|ignore|nocheck|check)|eslint-(?:disable|enable)|@jsx|istanbul ignore|c8 ignore)/;
+  /^(?:prettier-ignore|@ts-(?:expect-error|ignore|nocheck|check)|eslint-(?:disable|enable)|@jsx\w*)\b/;
 // A code span in backticks, spaces and all, with what's glued to it, is one
 // word: it goes on a line of its own rather than split.
 const WORD = /(?:[^\s`]*`[^`]*`)+[^\s`]*|\S+/g;
@@ -76,8 +77,8 @@ const opens = (word: string) =>
   LIST_ITEM.test(`${word} `) || DIRECTIVE.test(word);
 
 // Fills greedily. A line never opens on an opener: words before it go down
-// with it, and where none can, the line runs long for comment-width.test.ts
-// to refuse.
+// with it, and where that still leaves a line past the width, it runs long
+// for comment-width.test.ts to refuse.
 function refill(indent: string, texts: string[]): string[] {
   const prefix = `${indent}// `;
   const room = WIDTH - prefix.length;

@@ -104,6 +104,36 @@ describe("rewrapComments", () => {
     );
   });
 
+  it("keeps each directive apart, and joins prose that only looks like one", () => {
+    for (const directive of [
+      "// prettier-ignore",
+      "// @ts-check",
+      "// @ts-nocheck",
+      "// @ts-ignore",
+      "// eslint-enable no-console",
+      "// @jsxImportSource preact",
+    ]) {
+      const source = lines(
+        "// The line above the directive, which runs on past the end of the line by words.",
+        directive
+      );
+      expect(rewrapComments(source).split("\n").at(-1)).toBe(directive);
+    }
+    expect(
+      rewrapComments(
+        lines(
+          "// The site's lint rules, which run on past the end of the line by some words, start",
+          "// eslint-config-next and add the repo's own."
+        )
+      )
+    ).toBe(
+      lines(
+        "// The site's lint rules, which run on past the end of the line by some words,",
+        "// start eslint-config-next and add the repo's own."
+      )
+    );
+  });
+
   it("joins a line that only starts with an @, like a package's name", () => {
     expect(
       rewrapComments(
