@@ -121,18 +121,23 @@ describe("rewrapComments", () => {
     );
   });
 
+  // Each padding moves the break, so across them it falls before every opener,
+  // and before each of two in a row.
   it("opens no line on what would read as a list item or a directive", () => {
-    const filled = rewrapComments(
-      lines(
-        "// Each of these falls where a line would break: a list of steps, each one - and a",
-        "// directive's name, which here is just a word in a sentence: @ts-expect-error, then 1. more"
-      )
-    ).split("\n");
-    expect(filled.length).toBeGreaterThan(2);
-    expect(filled.map((line) => line.slice(3))).not.toContainEqual(
-      expect.stringMatching(/^(?:- |\d+\. |@ts-)/)
+    const opener = /^\/\/ (?:[-*]|\d+\.|@ts-ignore)(?: |$)/;
+    for (let pad = 0; pad < 40; pad += 1) {
+      const source = `// ${"w ".repeat(pad)}one two three four five six seven eight nine ten - - 1. @ts-ignore * eleven twelve thirteen fourteen fifteen sixteen seventeen`;
+      const filled = rewrapComments(source).split("\n");
+      expect(filled.length).toBeGreaterThan(1);
+      expect(filled.filter((line) => opener.test(line))).toEqual([]);
+      expect(filled.filter((line) => line.length > 80)).toEqual([]);
+    }
+  });
+
+  it("runs a line long where no word can go down with an opener", () => {
+    expect(rewrapComments(`// ${"a".repeat(76)} - tail`)).toBe(
+      lines(`// ${"a".repeat(76)} -`, "// tail")
     );
-    expect(rewrapComments(filled.join("\n"))).toBe(filled.join("\n"));
   });
 
   it("keeps a code span whole", () => {

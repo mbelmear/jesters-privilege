@@ -25,7 +25,7 @@ const COMMENT = /^(\s*)\/\/ (\S.*)$/;
 const LIST_ITEM = /^(?:[-*]|\d+\.) /;
 // A directive applies to the line below it, so it never joins a paragraph.
 const DIRECTIVE =
-  /^(?:prettier-ignore|@ts-(?:expect-error|ignore|nocheck)|eslint-|@jsx)/;
+  /^(?:prettier-ignore|@ts-(?:expect-error|ignore|nocheck|check)|eslint-(?:disable|enable)|@jsx|istanbul ignore|c8 ignore)/;
 // A code span in backticks, spaces and all, with what's glued to it, is one
 // word: it goes on a line of its own rather than split.
 const WORD = /(?:[^\s`]*`[^`]*`)+[^\s`]*|\S+/g;
@@ -70,29 +70,37 @@ function prose(line: string): { indent: string; text: string } | null {
   return { indent: comment[1] ?? "", text };
 }
 
+// Whether a line opening on `word` would read as a list item or a directive,
+// which the next run would leave be.
+const opens = (word: string) =>
+  LIST_ITEM.test(`${word} `) || DIRECTIVE.test(word);
+
+// Fills greedily. A line never opens on an opener: words before it go down
+// with it, and where none can, the line runs long for comment-width.test.ts
+// to refuse.
 function refill(indent: string, texts: string[]): string[] {
   const prefix = `${indent}// `;
+  const room = WIDTH - prefix.length;
   const words = texts.join(" ").match(WORD) ?? [];
-  const filled: string[] = [];
-  let current = "";
+  const filled: string[][] = [];
+  let line: string[] = [];
   for (const word of words) {
-    if (current && prefix.length + current.length + 1 + word.length > WIDTH) {
-      // A line can't open on what would read as a list item or a directive,
-      // or the next run would leave it be: the word before goes down with it.
-      const last = current.lastIndexOf(" ");
-      const opener = LIST_ITEM.test(`${word} `) || DIRECTIVE.test(word);
-      if (opener && last > 0) {
-        filled.push(prefix + current.slice(0, last));
-        current = current.slice(last + 1);
-      } else {
-        filled.push(prefix + current);
-        current = "";
+    if (line.length > 0 && [...line, word].join(" ").length > room) {
+      const moved = [word];
+      while (opens(moved[0] ?? "") && line.length > 1) {
+        moved.unshift(line.pop() ?? "");
       }
+      if (!opens(moved[0] ?? "")) {
+        filled.push(line);
+        line = moved;
+        continue;
+      }
+      line.push(...moved.slice(1));
     }
-    current = current ? `${current} ${word}` : word;
+    line.push(word);
   }
-  filled.push(prefix + current);
-  return filled;
+  filled.push(line);
+  return filled.map((each) => prefix + each.join(" "));
 }
 
 /**
