@@ -2,11 +2,11 @@
 // page that AI writes, from the Episode's Feed notes and Transcript, and saves
 // them on the `transcripts` branch, which builds read: the cleaned Transcript,
 // then the Recap, the Show notes, the Chapters and the Scripture Margin notes
-// from it. A piece publishes
-// with no one reading it first, so a guard checks it against its sources before
-// it's saved; one that fails is saved as failed, with why, and
-// the page uses that piece's fallback. A saved piece is never written again, so
-// a hand edit sticks, and the raw Transcript is only ever read.
+// from it. A piece publishes with no one reading it first, so a guard checks it
+// against its sources before it's saved; one that fails is saved as failed,
+// with why, and the page uses that piece's fallback. A saved piece is never
+// written again, so a hand edit sticks, and the raw Transcript is only ever
+// read.
 // Run by scripts/episode-writer.ts in .github/workflows/transcribe.yml.
 import {
   chaptersAnswered,
@@ -29,6 +29,7 @@ import {
 import { feedNotesText, sanitizeNotes, type Episode } from "./feed";
 import {
   checkScriptureNotes,
+  type CheckedNotes,
   scriptureNotesAnswered,
   type ScriptureAnswer,
 } from "./margin-notes";
@@ -400,7 +401,7 @@ async function scriptureNotes(
       reason: "ESV_API_KEY isn't set, so no reference could be checked",
     };
   }
-  let checked: Awaited<ReturnType<typeof checkScriptureNotes>>;
+  let checked: CheckedNotes;
   try {
     checked = await checkScriptureNotes(answers, cues, lookUpPassage);
   } catch (error: unknown) {

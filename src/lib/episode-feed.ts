@@ -274,10 +274,13 @@ function fittingNotes(
   const notes = new Map<string, ShownNote>();
   const problems: string[] = [];
   for (const { startSeconds, reference } of saved.notes) {
-    const problem = placeProblem(reference, startSeconds, cues);
+    const url = esvUrl(reference);
+    const key = `${startSeconds} ${url}`;
+    const problem =
+      placeProblem(reference, startSeconds, cues) ??
+      (notes.has(key) ? "it repeats a note on the same cue" : null);
     if (problem === null) {
-      const url = esvUrl(reference);
-      notes.set(`${startSeconds} ${url}`, { startSeconds, reference, url });
+      notes.set(key, { startSeconds, reference, url });
     } else {
       problems.push(`Margin note on ${reference}: ${problem}`);
     }

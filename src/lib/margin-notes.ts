@@ -34,6 +34,10 @@ export type ShownNote = Pick<MarginNote, "startSeconds" | "reference"> & {
   url: string;
 };
 
+// What the guard made of the model's notes: those it keeps, as they're saved,
+// and those it leaves out.
+export type CheckedNotes = { kept: MarginNote[]; dropped: DroppedNote[] };
+
 // A note the guard left out, and why.
 export type DroppedNote = ScriptureAnswer & { reason: string };
 
@@ -89,7 +93,7 @@ export async function checkScriptureNotes(
   answers: readonly ScriptureAnswer[],
   cues: readonly Pick<Cue, "startSeconds" | "text">[],
   lookUp: LookUpPassage
-): Promise<{ kept: MarginNote[]; dropped: DroppedNote[] }> {
+): Promise<CheckedNotes> {
   const kept: MarginNote[] = [];
   const dropped: DroppedNote[] = [];
   for (const answer of answers) {
@@ -149,7 +153,7 @@ export function placeProblem(
 }
 
 // Whether the reference, as written, is said aloud near the cue starting at
-// `at`, without asking the ESV: \`npm run try-margin-notes\` asks this when it
+// `at`, without asking the ESV: `npm run try-margin-notes` asks this when it
 // has no key.
 export function isSaidNear(
   reference: string,
@@ -244,15 +248,16 @@ function spokenBook(book: string): string[][] {
 
 // Whether the reference is said in `near`: its book, then its chapter, then
 // its first verse when it names one ("Genesis 1, 26 through 28"), with up to
-// one word between ("Ephesians chapter 2 verse 8"). `canonical` is the
-// reference as the ESV writes it, whose book this takes, and `numbers` its
-// chapter and verse.
+// one word between ("Ephesians chapter 2 verse 8"). `written` is the reference
+// as written, whose book this takes: the ESV's spelling when the writer checks
+// a note, the note's own when `isSaidNear` does. The numbers are the parsed
+// reference's.
 function isSaidAloud(
-  canonical: string,
+  written: string,
   { from, fromVerse }: Reference,
   near: readonly string[]
 ): boolean {
-  const book = canonical.replace(/\s+\d.*$/, "");
+  const book = written.replace(/\s+\d.*$/, "");
   const numbers = fromVerse === undefined ? [from] : [from, fromVerse];
   return spokenBook(book).some((name) =>
     near.some((_, i) => {

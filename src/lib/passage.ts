@@ -8,9 +8,10 @@
 // "not-found", for an hour.
 //
 // The passage panel (src/components/passage-panel.tsx) reads the answer with
-// `passageIn`, and the Episode writer holds each Scripture Margin note to the
-// same reference rules (`parseReference`, `isWhatWasAsked`, in
-// src/lib/margin-notes.ts), so every note it saves opens a passage here.
+// `passageIn`. The Episode writer's guard on Scripture Margin notes
+// (src/lib/margin-notes.ts) holds each to the same reference rules,
+// `parseReference` and `isWhatWasAsked` below, so every note it saves opens a
+// passage here.
 
 export type Passage = {
   // As the ESV API writes it: "Ephesians 2:8–9".

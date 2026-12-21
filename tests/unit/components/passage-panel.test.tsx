@@ -52,7 +52,11 @@ const PASSAGE = {
 
 type Answer = { status: number; body: unknown } | "unreachable" | "pending";
 
-// Stubs the Worker's /api/passage, recording each address asked.
+// Stubs the Worker's /api/passage, recording each address asked. By hand, as
+// tests/unit/components/submit-form.test.tsx stubs /api/submit: fakeFetch
+// needs Node's fetch, which jsdom lacks. Each answer below is one the endpoint
+// gives (docs/deploy.md, Passage endpoint), or one it never would, to show the
+// panel falls back.
 function stubEndpoint(answer: Answer) {
   const asked: string[] = [];
   global.fetch = jest.fn(async (url: RequestInfo | URL) => {

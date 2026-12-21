@@ -761,12 +761,15 @@ describe("createEpisodeFeed", () => {
       }
     );
 
-    it("show one note once, where an edit doubled it", async () => {
-      const { notes } = await shown({
+    it("show one note once, where an edit doubled it, and the log says so", async () => {
+      const { notes, log } = await shown({
         status: "written",
         notes: [note(0.5, "Jude 3"), note(0.5, "Jude 3")],
       });
       expect(notes).toHaveLength(1);
+      expect(log).toEqual([
+        'Episode "Episode 2" left without its Margin note on Jude 3: it repeats a note on the same cue',
+      ]);
     });
   });
 

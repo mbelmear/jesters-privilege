@@ -7,6 +7,7 @@ import { errorMessage } from "./download";
 import { formatDuration } from "./format-duration";
 import {
   checkScriptureNotes,
+  type CheckedNotes,
   isSaidNear,
   marginNotesSaved,
   scriptureNotesAnswered,
@@ -57,7 +58,7 @@ export async function tryMarginNotes(
       }
       continue;
     }
-    let checked: Awaited<ReturnType<typeof checkScriptureNotes>>;
+    let checked: CheckedNotes;
     try {
       checked = await checkScriptureNotes(notes, cues, lookUp);
     } catch (error: unknown) {
