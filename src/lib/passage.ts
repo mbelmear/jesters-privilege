@@ -6,6 +6,12 @@
 // The text only passes through: it is never sent to an AI system, nor stored
 // in a page or the repo (ADR 0006). The edge keeps a passage, or a
 // "not-found", for an hour.
+//
+// The passage panel (src/components/passage-panel.tsx) reads the answer with
+// `passageIn`. The Episode writer's guard on Scripture Margin notes
+// (src/lib/margin-notes.ts) holds each to the same reference rules,
+// `parseReference` and `isWhatWasAsked` below, so every note it saves opens a
+// passage here.
 
 export type Passage = {
   // As the ESV API writes it: "Ephesians 2:8–9".
@@ -59,13 +65,33 @@ const DASHES = /[\u2010-\u2015\u2212]/g;
 
 // A request's reference, with the numbers it names: "John 3:16-4:2" is from 3,
 // fromVerse 16, to 4, toVerse 2. In "John 3:16-18", `to` is a verse.
-type Reference = {
+export type Reference = {
   text: string;
   from: number;
   fromVerse?: number;
   to?: number;
   toVerse?: number;
 };
+
+// The endpoint's answer as the panel reads it: the passage, or null for any
+// answer without one, which leaves the panel only its link to esv.org.
+export function passageIn(answer: unknown): Passage | null {
+  if (
+    typeof answer === "object" &&
+    answer !== null &&
+    "ok" in answer &&
+    answer.ok === true &&
+    "reference" in answer &&
+    typeof answer.reference === "string" &&
+    "html" in answer &&
+    typeof answer.html === "string" &&
+    "url" in answer &&
+    typeof answer.url === "string"
+  ) {
+    return { reference: answer.reference, html: answer.html, url: answer.url };
+  }
+  return null;
+}
 
 export async function handlePassage(
   request: Request,
@@ -104,12 +130,12 @@ export async function handlePassage(
 }
 
 /** The passage's page on esv.org: "https://www.esv.org/Ephesians+2:8-9/". */
-function esvUrl(reference: string): string {
+export function esvUrl(reference: string): string {
   const path = reference.replace(DASHES, "-").replace(/\s+/g, "+");
   return `https://www.esv.org/${path}/`;
 }
 
-function parseReference(given: string | null): Reference | null {
+export function parseReference(given: string | null): Reference | null {
   const text = (given ?? "").trim().replace(/\s+/g, " ").replace(DASHES, "-");
   const match = REFERENCE.exec(text);
   if (match === null) return null;
@@ -131,7 +157,7 @@ function parseReference(given: string | null): Reference | null {
  * and cuts a passage too long for it ("Psalm 1-36" ended at 36:1), each time as
  * a plain success.
  */
-function isWhatWasAsked(
+export function isWhatWasAsked(
   { from, fromVerse, to, toVerse }: Reference,
   { reference, first, last }: FoundPassage
 ): boolean {

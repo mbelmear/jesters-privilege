@@ -1,0 +1,48 @@
+/* The passage panel's ESV text (src/components/passage-panel.tsx), in
+   Crossway's own markup and classes, so no utility can reach it. Plain CSS on
+   :root's tokens (tests/unit/css-modules.test.ts). Loaded with the panel's
+   chunk, on a visitor's first tap of a Scripture Margin note. */
+
+/* A long passage scrolls inside the panel, which stays on the screen. */
+.panel {
+  max-height: 85dvh;
+}
+
+.passage p + p {
+  margin-top: 0.75rem;
+}
+
+/* Verse and chapter numbers, small in the margin's ink, as in a printed
+   Bible, so they never read as words of the passage. */
+.passage :global(.verse-num),
+.passage :global(.chapter-num) {
+  margin-right: 0.2em;
+  color: var(--brand-ink);
+  font-size: 0.7em;
+  font-weight: 600;
+  vertical-align: super;
+  line-height: 0;
+}
+
+/* Poetry keeps its lines, each further line of a verse indented. */
+.passage :global(.line) {
+  display: block;
+  padding-left: 1.5em;
+  text-indent: -1.5em;
+}
+
+.passage :global(.indent) {
+  padding-left: 2.5em;
+}
+
+/* LORD, as the ESV sets the divine name. */
+.passage :global(.divine-name) {
+  font-variant-caps: small-caps;
+}
+
+/* Crossway's "(ESV)" notice, which links to esv.org. */
+.passage a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}

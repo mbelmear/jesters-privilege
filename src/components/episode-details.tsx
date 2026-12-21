@@ -137,6 +137,7 @@ export function EpisodeDetails({
           transcript={transcript.paragraphs}
           cleaned={transcript.cleaned}
           chapters={transcript.chapters}
+          notes={transcript.notes}
           copy={copy.transcript}
         />
       )}

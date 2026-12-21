@@ -27,5 +27,15 @@
         "title": "Where wit ends and mockery begins"
       }
     ]
+  },
+  "marginNotes": {
+    "status": "written",
+    "notes": [
+      {
+        "kind": "scripture",
+        "startSeconds": 37.963,
+        "reference": "Ecclesiastes 3:4"
+      }
+    ]
   }
 }

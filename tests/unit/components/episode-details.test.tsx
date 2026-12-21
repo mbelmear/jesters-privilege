@@ -195,6 +195,7 @@ describe("EpisodeDetails", () => {
       transcript: {
         cleaned: false,
         chapters: [],
+        notes: [],
         paragraphs: [
           { startSeconds: 8.457, text: "Welcome to Jester's Privilege." },
         ],
@@ -237,6 +238,7 @@ describe("EpisodeDetails", () => {
       transcript: {
         cleaned: false,
         chapters: [],
+        notes: [],
         paragraphs: [{ startSeconds: 0, text: "Welcome." }],
       },
     });

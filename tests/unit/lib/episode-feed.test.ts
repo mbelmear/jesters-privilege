@@ -149,11 +149,13 @@ describe("createEpisodeFeed", () => {
       paragraphs: [{ startSeconds: 0, text: "From the host" }],
       cleaned: false,
       chapters: [],
+      notes: [],
     });
     expect(await feed.transcript(saved)).toEqual({
       paragraphs: [{ startSeconds: 0, text: "Saved by the site" }],
       cleaned: false,
       chapters: [],
+      notes: [],
     });
     expect(await feed.transcript(untranscribed)).toBeNull();
   });
@@ -185,6 +187,7 @@ describe("createEpisodeFeed", () => {
       paragraphs: [{ startSeconds: 0, text: "Saved by the site" }],
       cleaned: false,
       chapters: [],
+      notes: [],
     };
 
     it("is shown in place of the raw one, the host's included", async () => {
@@ -196,11 +199,13 @@ describe("createEpisodeFeed", () => {
         paragraphs: [{ startSeconds: 0, text: "From the host, cleaned." }],
         cleaned: true,
         chapters: [],
+        notes: [],
       });
       expect(second).toEqual({
         paragraphs: [{ startSeconds: 0, text: "Saved by the site, cleaned." }],
         cleaned: true,
         chapters: [],
+        notes: [],
       });
       expect(log).toEqual([]);
     });
@@ -245,16 +250,19 @@ describe("createEpisodeFeed", () => {
     });
     const showNotes = { status: "written", text: "<p>Notes.</p>" };
     const chapters = { status: "failed", reason: "there are 3, not 4 to 8" };
+    const marginNotes = { status: "written", notes: [] };
     const written = (text: string) =>
       JSON.stringify({
         recap: { status: "written", text },
         showNotes,
         chapters,
+        marginNotes,
       });
     const failed = JSON.stringify({
       recap: { status: "failed", reason: "it has 1 sentence, not 2 or 3" },
       showNotes,
       chapters,
+      marginNotes,
     });
     const openings = async (saved: Record<string, string>) => {
       const feed = await snapshotted(memorySource({ saved }));
@@ -273,7 +281,7 @@ describe("createEpisodeFeed", () => {
       return {
         snapshot,
         log: log.filter((m) =>
-          /Recap|Show notes|Chapters saved|AI-written/.test(m)
+          /Recap|Show notes|(?:Chapters|Margin notes) saved|AI-written/.test(m)
         ),
       };
     };
@@ -318,6 +326,7 @@ describe("createEpisodeFeed", () => {
             },
             showNotes,
             chapters,
+            marginNotes,
           },
         ],
         [
@@ -326,6 +335,7 @@ describe("createEpisodeFeed", () => {
             recap: { status: "written", text: "One. Two." },
             showNotes,
             chapters,
+            marginNotes,
           },
         ],
       ]);
@@ -337,6 +347,7 @@ describe("createEpisodeFeed", () => {
         'No Recap saved yet, so these open with their Feed notes: "Episode 3", "Episode 2", "Episode 1"',
         'No Show notes saved yet, so these show their Feed notes: "Episode 3", "Episode 2", "Episode 1"',
         'No Chapters saved yet, so these have none: "Episode 3", "Episode 2", "Episode 1"',
+        'No Margin notes saved yet, so these have none: "Episode 3", "Episode 2", "Episode 1"',
       ]);
       expect((await logOf({ ...all, ...pieces(SAVED, failed) })).log).toEqual([
         'Episode "Episode 2" left without its Recap, which failed its guard: it has 1 sentence, not 2 or 3',
@@ -369,6 +380,19 @@ describe("createEpisodeFeed", () => {
         JSON.stringify({
           chapters: { status: "written", chapters: [{ title: "One" }] },
         }),
+      ],
+      [
+        'must hold a "recap" or "showNotes"',
+        JSON.stringify({
+          marginNotes: {
+            status: "written",
+            notes: [{ kind: "book", startSeconds: 1, reference: "Jude 3" }],
+          },
+        }),
+      ],
+      [
+        'must hold a "recap" or "showNotes"',
+        JSON.stringify({ marginNotes: { status: "written" } }),
       ],
     ])(
       "falls back, naming the Episode and file, when the saved file %s: %s",
@@ -410,6 +434,7 @@ describe("createEpisodeFeed", () => {
         'No Recap saved yet, so these open with their Feed notes: "Episode 2"',
         'No Show notes saved yet, so these show their Feed notes: "Episode 2"',
         'No Chapters saved yet, so these have none: "Episode 2"',
+        'No Margin notes saved yet, so these have none: "Episode 2"',
       ]);
     });
 
@@ -590,6 +615,7 @@ describe("createEpisodeFeed", () => {
       paragraphs: [{ startSeconds: 0.5, text: "One. Two. Three. Four. Five." }],
       cleaned: false,
       chapters: [],
+      notes: [],
     };
 
     it("come with its Transcript, which starts a paragraph at each", async () => {
@@ -606,6 +632,7 @@ describe("createEpisodeFeed", () => {
         ],
         cleaned: false,
         chapters: CHAPTERS,
+        notes: [],
       });
       expect(log).toEqual([]);
     });
@@ -644,6 +671,104 @@ describe("createEpisodeFeed", () => {
       expect(transcript).toEqual(whole);
       expect(log).toEqual([
         'Episode "Episode 2" left without its Chapters, which don\'t fit its Transcript: no cue starts at 1 seconds, where "The start" does',
+      ]);
+    });
+  });
+
+  describe("each Episode's Scripture Margin notes", () => {
+    const TWO =
+      "WEBVTT\n\n00:00.500 --> 00:01.500\nOne.\n\n00:01.500 --> 00:02.500\nTwo.";
+    const note = (startSeconds: number, reference: string) => ({
+      kind: "scripture",
+      startSeconds,
+      reference,
+    });
+    const shown = async (marginNotes: unknown) => {
+      const file = encodeURIComponent(SAVED);
+      const warn = jest.fn<void, [string]>();
+      const { store } = memoryFiles();
+      const source = memorySource({
+        saved: {
+          [`${file}.vtt`]: TWO,
+          [`${file}.json`]: JSON.stringify({ marginNotes }),
+        },
+      });
+      const feed = createEpisodeFeed(source, store, {
+        listen: SHOW,
+        droppedLinks,
+        warn,
+      });
+      await store.write(await feed.lookUp());
+      return {
+        notes: (await feed.transcript({ guid: SAVED }))?.notes,
+        log: warn.mock.calls
+          .map(([message]) => message)
+          .filter((message) => /"Episode 2".*Margin note/.test(message)),
+      };
+    };
+
+    it("come with its Transcript, each with its passage's page on esv.org", async () => {
+      const { notes, log } = await shown({
+        status: "written",
+        notes: [note(1.5, "Ephesians 2:8–9"), note(0.5, "Jude 3")],
+      });
+      expect(notes).toEqual([
+        {
+          startSeconds: 0.5,
+          reference: "Jude 3",
+          url: "https://www.esv.org/Jude+3/",
+        },
+        {
+          startSeconds: 1.5,
+          reference: "Ephesians 2:8–9",
+          url: "https://www.esv.org/Ephesians+2:8-9/",
+        },
+      ]);
+      expect(log).toEqual([]);
+    });
+
+    it("are none when they failed, and the log says why", async () => {
+      const { notes, log } = await shown({
+        status: "failed",
+        reason: "the ESV API couldn't check them: 503",
+      });
+      expect(notes).toEqual([]);
+      expect(log).toEqual([
+        'Episode "Episode 2" left without its Margin notes, which failed: the ESV API couldn\'t check them: 503',
+      ]);
+    });
+
+    it.each([
+      [note(1, "Jude 3"), "no cue starts at 1 seconds"],
+      [note(0.5, "John 3:16a"), "the passage route can't take it"],
+    ])(
+      "leave out one an edit broke, and the log says why: %j",
+      async (broken, reason) => {
+        const { notes, log } = await shown({
+          status: "written",
+          notes: [broken, note(1.5, "Jude 3")],
+        });
+        expect(notes).toEqual([
+          {
+            startSeconds: 1.5,
+            reference: "Jude 3",
+            url: "https://www.esv.org/Jude+3/",
+          },
+        ]);
+        expect(log).toEqual([
+          `Episode "Episode 2" left without its Margin note on ${broken.reference}: ${reason}`,
+        ]);
+      }
+    );
+
+    it("show one note once, where an edit doubled it, and the log says so", async () => {
+      const { notes, log } = await shown({
+        status: "written",
+        notes: [note(0.5, "Jude 3"), note(0.5, "Jude 3")],
+      });
+      expect(notes).toHaveLength(1);
+      expect(log).toEqual([
+        'Episode "Episode 2" left without its Margin note on Jude 3: it repeats a note on the same cue',
       ]);
     });
   });

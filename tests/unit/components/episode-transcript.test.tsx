@@ -54,6 +54,7 @@ function setup({
         transcript={transcript}
         cleaned={cleaned}
         chapters={chapters}
+        notes={[]}
         copy={content.episodePage.transcript}
       />
     </PlayerContext>
@@ -146,6 +147,7 @@ describe("EpisodeTranscript", () => {
           transcript={transcript.slice(0, 2)}
           cleaned={false}
           chapters={[]}
+          notes={[]}
           copy={content.episodePage.transcript}
         />
       </PlayerContext>
