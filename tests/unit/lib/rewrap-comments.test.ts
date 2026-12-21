@@ -72,24 +72,68 @@ describe("rewrapComments", () => {
     );
   });
 
-  it("refills a list item under its marker", () => {
+  it("leaves a list as written, and ends the paragraph above it", () => {
+    const list = lines(
+      "// Easy to miss, beyond the writer, the feed and the page, and a few more of these:",
+      "// - The guard refuses the Jesters' church and gets a try- script of its own, listed",
+      "//   in docs/merging.md.",
+      "// - A hand edit skips the guard."
+    );
+    expect(rewrapComments(list)).toBe(
+      lines(
+        "// Easy to miss, beyond the writer, the feed and the page, and a few more of",
+        "// these:",
+        ...list.split("\n").slice(1)
+      )
+    );
+  });
+
+  it("keeps a directive on its own line", () => {
+    const directive = lines(
+      "// @ts-expect-error",
+      "// prettier-ignore",
+      "// The ESV API's answer is narrowed below, once its fields are read one by one, here."
+    );
+    expect(rewrapComments(directive)).toBe(
+      lines(
+        "// @ts-expect-error",
+        "// prettier-ignore",
+        "// The ESV API's answer is narrowed below, once its fields are read one by one,",
+        "// here."
+      )
+    );
+  });
+
+  it("keeps a code span whole", () => {
     expect(
       rewrapComments(
-        lines(
-          "// Easy to miss:",
-          "// - The guard refuses the Jesters' church and gets a try- script of its own, listed",
-          "//   in docs/merging.md.",
-          "// - A hand edit skips the guard."
-        )
+        "// Try it on a live Episode with `npm run try-margin-notes -- <transcript.vtt> <file>`."
       )
     ).toBe(
       lines(
-        "// Easy to miss:",
-        "// - The guard refuses the Jesters' church and gets a try- script of its own,",
-        "//   listed in docs/merging.md.",
-        "// - A hand edit skips the guard."
+        "// Try it on a live Episode with",
+        "// `npm run try-margin-notes -- <transcript.vtt> <file>`."
       )
     );
+  });
+
+  it("leaves a `//` line inside a string as it is", () => {
+    const fixtures = [
+      "const sample = `",
+      "// a line of the sample that runs on past the end of the line by a good few words",
+      "// and another",
+      "`;",
+      "const regex = /\\/\\/ x/;",
+    ].join("\n");
+    expect(rewrapComments(fixtures)).toBe(fixtures);
+    const jsx = [
+      "const page = (",
+      "  <p>",
+      "    // text a visitor reads, which runs on past the end of the line by a few words",
+      "  </p>",
+      ");",
+    ].join("\n");
+    expect(rewrapComments(jsx, "tsx")).toBe(jsx);
   });
 
   it("leaves lines that can't wrap, and those beside them, as written", () => {

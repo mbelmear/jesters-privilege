@@ -4,6 +4,8 @@
 // width, so a scripted edit's long line never fails a commit (retro of #364:
 // three rounds of #364 each failed on one). tests/unit/comment-width.test.ts
 // still holds every comment, block and JSX ones too, which this leaves alone.
+import ts from "typescript";
+
 export const WIDTH = 80;
 
 // Lines that can't wrap: one holding a URL or an eslint-disable directive, a
@@ -18,67 +20,101 @@ export function isExempt(line: string): boolean {
 }
 
 const COMMENT = /^(\s*)\/\/ (\S.*)$/;
-const LIST_ITEM = /^((?:[-*]|\d+\.) )(.*)$/;
+// A list item stays as written, and ends the paragraph above it: its hanging
+// indent is the writer's, and comment-width.test.ts holds a long one.
+const LIST_ITEM = /^(?:[-*]|\d+\.) /;
+// A directive applies to the line below it, so it never joins a paragraph.
+const DIRECTIVE = /^(?:prettier-ignore|@ts-|eslint-|istanbul |c8 |@)/;
+// A code span in backticks, spaces and all, with what's glued to it, is one
+// word: it goes on a line of its own rather than split.
+const WORD = /(?:[^\s`]*`[^`]*`)+[^\s`]*|\S+/g;
 
-type Paragraph = { first: string; rest: string; lines: string[] };
+export type SourceKind = "ts" | "tsx" | "js";
 
-// The paragraph starting at `lines[start]`, or null when that line isn't one
-// that starts a paragraph: a blank `//`, an exempt or indented line, code.
-function paragraphAt(lines: string[], start: number): Paragraph | null {
-  const line = lines[start] ?? "";
-  const opened = COMMENT.exec(line);
-  if (!opened || isExempt(line)) return null;
-  const indent = opened[1] ?? "";
-  const item = LIST_ITEM.exec(opened[2] ?? "");
-  const first = `${indent}// ${item?.[1] ?? ""}`;
-  const rest = `${indent}// ${" ".repeat(item?.[1]?.length ?? 0)}`;
-  const taken = [line];
-  for (const next of lines.slice(start + 1)) {
-    const body = next.startsWith(rest) ? next.slice(rest.length) : "";
-    if (!/^\S/.test(body) || isExempt(next)) break;
-    if (!item && LIST_ITEM.test(body)) break;
-    taken.push(next);
-  }
-  return { first, rest, lines: taken };
+// Lines that are part of a string, a template, a regex or JSX text, where a
+// `//` is the text's own and not a comment.
+function literalLines(source: string, kind: SourceKind): Set<number> {
+  const file = ts.createSourceFile(
+    `source.${kind}`,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    { ts: ts.ScriptKind.TS, tsx: ts.ScriptKind.TSX, js: ts.ScriptKind.JS }[kind]
+  );
+  const lines = new Set<number>();
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isStringLiteral(node) ||
+      ts.isNoSubstitutionTemplateLiteral(node) ||
+      ts.isTemplateLiteralToken(node) ||
+      ts.isRegularExpressionLiteral(node) ||
+      ts.isJsxText(node)
+    ) {
+      const from = file.getLineAndCharacterOfPosition(node.getStart()).line;
+      const to = file.getLineAndCharacterOfPosition(node.getEnd()).line;
+      for (let line = from; line <= to; line += 1) lines.add(line);
+    }
+    node.forEachChild(visit);
+  };
+  visit(file);
+  return lines;
 }
 
-function refill({ first, rest, lines }: Paragraph): string[] {
-  const words = lines
-    .map((line, i) => line.slice((i === 0 ? first : rest).length))
-    .join(" ")
-    .split(/\s+/)
-    .filter(Boolean);
+// The comment's text when `line` can start or continue a paragraph.
+function prose(line: string): { indent: string; text: string } | null {
+  const comment = COMMENT.exec(line);
+  const text = comment?.[2] ?? "";
+  if (!comment || isExempt(line) || LIST_ITEM.test(text)) return null;
+  if (DIRECTIVE.test(text)) return null;
+  return { indent: comment[1] ?? "", text };
+}
+
+function refill(indent: string, texts: string[]): string[] {
+  const prefix = `${indent}// `;
+  const words = texts.join(" ").match(WORD) ?? [];
   const filled: string[] = [];
-  let current = first;
-  let empty = true;
+  let current = "";
   for (const word of words) {
-    if (!empty && current.length + 1 + word.length > WIDTH) {
-      filled.push(current);
-      current = rest;
-      empty = true;
+    if (current && prefix.length + current.length + 1 + word.length > WIDTH) {
+      filled.push(prefix + current);
+      current = "";
     }
-    current += empty ? word : ` ${word}`;
-    empty = false;
+    current = current ? `${current} ${word}` : word;
   }
-  filled.push(current);
+  filled.push(prefix + current);
   return filled;
 }
 
-/** `source` with each `//` paragraph that has a line past WIDTH refilled. */
-export function rewrapComments(source: string): string {
+/**
+ * `source` with each `//` paragraph that has a line past WIDTH refilled.
+ * `kind` says how to read it, so a `//` inside a string is left alone.
+ */
+export function rewrapComments(
+  source: string,
+  kind: SourceKind = "ts"
+): string {
   const lines = source.split("\n");
+  const literal = literalLines(source, kind);
   const out: string[] = [];
   let i = 0;
   while (i < lines.length) {
-    const paragraph = paragraphAt(lines, i);
-    if (paragraph === null) {
+    const start = literal.has(i) ? null : prose(lines[i] ?? "");
+    if (start === null) {
       out.push(lines[i] ?? "");
       i += 1;
       continue;
     }
-    const long = paragraph.lines.some((line) => line.length > WIDTH);
-    out.push(...(long ? refill(paragraph) : paragraph.lines));
-    i += paragraph.lines.length;
+    const paragraph = [lines[i] ?? ""];
+    const texts = [start.text];
+    for (let j = i + 1; j < lines.length && !literal.has(j); j += 1) {
+      const next = prose(lines[j] ?? "");
+      if (next === null || next.indent !== start.indent) break;
+      paragraph.push(lines[j] ?? "");
+      texts.push(next.text);
+    }
+    const long = paragraph.some((line) => line.length > WIDTH);
+    out.push(...(long ? refill(start.indent, texts) : paragraph));
+    i += paragraph.length;
   }
   return out.join("\n");
 }

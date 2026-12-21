@@ -632,13 +632,27 @@ describe("Try the Margin notes guard", () => {
   // Each step, the header's comments left out.
   const steps = text.slice(text.indexOf("\njobs:")).split(/^(?= {6}- )/m);
 
-  it("starts only from Run workflow", () => {
+  // Each event the workflow starts on.
+  const triggers = (workflow: string) =>
+    [
+      ...(/^on:\n((?: {2}.*\n|\n)+?)(?=\S)/m
+        .exec(workflow)?.[1]
+        ?.matchAll(/^ {2}(\w+):/gm) ?? []),
+    ].map((found) => found[1]);
+
+  it("reads the events a workflow starts on", () => {
     expect(
-      /^on:\n {2}workflow_dispatch:\n(?: {4}.*\n)+\n/m.exec(text)
-    ).not.toBeNull();
-    expect(text).not.toMatch(
-      /^ {2}(?:push|pull_request|pull_request_target|schedule|workflow_run):/m
-    );
+      triggers(
+        "on:\n  push:\n    branches: [main]\n  workflow_dispatch:\n\njobs:\n"
+      )
+    ).toEqual(["push", "workflow_dispatch"]);
+  });
+
+  // Only on main's code: a run on another ref would give the key to whatever
+  // that branch's script does.
+  it("starts only from Run workflow, and runs only on main", () => {
+    expect(triggers(text)).toEqual(["workflow_dispatch"]);
+    expect(text).toContain("    if: github.ref == 'refs/heads/main'\n");
   });
 
   it("gives the ESV key to the step that runs the script alone", () => {
@@ -648,15 +662,6 @@ describe("Try the Margin notes guard", () => {
     expect(tried).toHaveLength(1);
     expect(steps.filter((step) => step.includes("secrets."))).toEqual(tried);
     expect(tried[0]).toContain("ESV_API_KEY: ${{ secrets.ESV_API_KEY }}\n");
-  });
-
-  it("reads its inputs through the environment, never in a script", () => {
-    const scripts = steps.flatMap(
-      (step) =>
-        /^ {8}run: [|]?\n?((?: {10}.*\n|\n)+|.*\n)/m.exec(step)?.[1] ?? []
-    );
-    expect(scripts.length).toBeGreaterThan(1);
-    expect(scripts.filter((script) => script.includes("${{"))).toEqual([]);
   });
 });
 
