@@ -104,6 +104,37 @@ describe("rewrapComments", () => {
     );
   });
 
+  it("joins a line that only starts with an @, like a package's name", () => {
+    expect(
+      rewrapComments(
+        lines(
+          "// The CSS compiles through the same Tailwind plugin as Next's own, which is",
+          "// @tailwindcss/turbopack, the build's own, so both compile with one version of it."
+        )
+      )
+    ).toBe(
+      lines(
+        "// The CSS compiles through the same Tailwind plugin as Next's own, which is",
+        "// @tailwindcss/turbopack, the build's own, so both compile with one version of",
+        "// it."
+      )
+    );
+  });
+
+  it("opens no line on what would read as a list item or a directive", () => {
+    const filled = rewrapComments(
+      lines(
+        "// Each of these falls where a line would break: a list of steps, each one - and a",
+        "// directive's name, which here is just a word in a sentence: @ts-expect-error, then 1. more"
+      )
+    ).split("\n");
+    expect(filled.length).toBeGreaterThan(2);
+    expect(filled.map((line) => line.slice(3))).not.toContainEqual(
+      expect.stringMatching(/^(?:- |\d+\. |@ts-)/)
+    );
+    expect(rewrapComments(filled.join("\n"))).toBe(filled.join("\n"));
+  });
+
   it("keeps a code span whole", () => {
     expect(
       rewrapComments(
