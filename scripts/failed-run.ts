@@ -1,6 +1,6 @@
 // The `gh` wiring a failed run's report shares: which runs failed, how a run's
 // jobs ended, their logs, and the one open issue that tracks the failure. Used
-// by report-nightly and report-deploy; the PR gate's GitHub
+// by report-nightly, report-deploy and episode-writer; the PR gate's GitHub
 // (pr-gate-github.ts) runs gh through gh, ghQuiet and ghLoud.
 import { execFileSync } from "node:child_process";
 
@@ -104,7 +104,8 @@ function openIssue(title: string): string {
     "--state=open",
     `--search=${title} in:title`,
     "--json=number,title",
-    `--jq=map(select(.title == "${title}"))[0].number // empty`
+    // Quoted as JSON, which jq reads: an Episode's title may hold quotes.
+    `--jq=map(select(.title == ${JSON.stringify(title)}))[0].number // empty`
   ).trim();
 }
 

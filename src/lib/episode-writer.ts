@@ -26,12 +26,9 @@ import {
   parsePieces,
   piecesFileName,
   serializePieces,
-  type BookCardsPiece,
-  type ChaptersPiece,
   type EpisodePieces,
   type FailedPiece,
   type MarginNotesPiece,
-  type Piece,
 } from "./episode-pieces";
 import { feedNotesText, sanitizeShowNotes, type Episode } from "./feed";
 import {
@@ -105,6 +102,8 @@ export type EpisodeWriterIO = {
   lookUpPassage: LookUpPassage | null;
   // Writes the file to the transcripts branch's checkout.
   save: (fileName: string, text: string) => Promise<void>;
+  // Opens a GitHub issue. Throws when it can't.
+  openIssue: (title: string, body: string) => Promise<void>;
   // Workflow-command log lines (::notice::, ::warning::, ::error::).
   log: (line: string) => void;
 };
@@ -130,9 +129,11 @@ export type WriterRun = TranscribeRun & { pullRequest: boolean };
 // Writes the pieces each Episode with a Transcript still lacks, one Episode at
 // a time, and returns the exit code. A scheduled run takes only
 // Episodes in their first week, as Transcribe's does; unlike there, an older
-// one lacking a piece is only named, since its page has its fallbacks. A model
-// that fails leaves nothing saved, so the next run asks again. Only a file
-// that can't be saved fails the run (1), since what it held was paid for.
+// one lacking a piece is only named, since its page has its fallbacks. A piece
+// that fails is saved as failed, with its count of tries, and the next runs try
+// it again until it has had MAX_TRIES; then an issue is opened. Only that, or
+// a file that can't be saved, fails the run (1): what the file held was paid
+// for.
 export async function runEpisodeWriter(
   episodes: readonly WritableEpisode[],
   io: EpisodeWriterIO,
@@ -158,7 +159,7 @@ export async function runEpisodeWriter(
   const needed = works.map(({ episode }) => episode);
   if (needed.length === 0) {
     if (found.every(({ saved }) => saved !== null)) {
-      io.log("::notice::Every Episode has its AI-written pieces");
+      io.log("::notice::No Episode has an AI-written piece left to write");
     }
     return 0;
   }
@@ -180,13 +181,23 @@ export async function runEpisodeWriter(
   let failed = false;
   for (const { episode, saved } of works) {
     if (!taken.includes(episode)) continue;
-    try {
-      await writePieces(episode, saved, io, model, copy);
-    } catch (error: unknown) {
-      if (!(error instanceof SaveError)) throw error;
-      failed = true;
-      io.log(`::error::${error.message}`);
+    const gaveUp: PieceName[] = [];
+    const steps = [
+      () => writePieces(episode, saved, gaveUp, io, model, copy),
+      () => reportGivenUp(episode, gaveUp, io),
+    ];
+    // The report comes even when the rest couldn't be saved: a piece given up
+    // is never tried again, so nothing else would say so.
+    for (const step of steps) {
+      try {
+        await step();
+      } catch (error: unknown) {
+        if (!(error instanceof SaveError)) throw error;
+        failed = true;
+        io.log(`::error::${error.message}`);
+      }
     }
+    if (gaveUp.length > 0) failed = true;
   }
   return failed ? 1 : 0;
 }
@@ -214,15 +225,66 @@ async function savedWork(
   }
 }
 
+// How many runs try a piece that fails, by an error, a refusal or its guard,
+// before the writer gives it up.
+const MAX_TRIES = 3;
+
+// Whether a piece is still to be written: never tried, or failed with a try
+// left.
+const isLacking = (piece: { status: "written" } | FailedPiece | undefined) =>
+  piece === undefined || (piece.status === "failed" && piece.tries < MAX_TRIES);
+
 const lacksCleanup = ({ cleaned, pieces }: SavedWork) =>
-  cleaned === null && pieces.transcript === undefined;
+  cleaned === null && isLacking(pieces.transcript);
+
+// The pieces the writing call makes, and what each one's failure means.
+const WRITING_PIECES = [
+  "recap",
+  "showNotes",
+  "chapters",
+  "marginNotes",
+  "bookCards",
+] as const;
+type WritingPiece = (typeof WRITING_PIECES)[number];
+type PieceName = keyof EpisodePieces;
+const PIECES: { [P in PieceName]: { name: string; failed: string } } = {
+  transcript: {
+    name: "cleaned Transcript",
+    failed: "failed its guard, so its page shows the raw one",
+  },
+  recap: {
+    name: "Recap",
+    failed: "failed its guard, so its page goes without one",
+  },
+  showNotes: {
+    name: "Show notes",
+    failed: "failed their guard, so its page shows its Feed notes",
+  },
+  chapters: {
+    name: "Chapters",
+    failed: "failed their guard, so its page has none",
+  },
+  marginNotes: {
+    name: "Margin notes",
+    failed: "failed to be checked, so its page has none",
+  },
+  bookCards: { name: "Book cards", failed: "failed, so its page has none" },
+};
 
 const lacksWriting = ({ pieces }: SavedWork) =>
-  pieces.recap === undefined ||
-  pieces.showNotes === undefined ||
-  pieces.chapters === undefined ||
-  pieces.marginNotes === undefined ||
-  pieces.bookCards === undefined;
+  WRITING_PIECES.some((piece) => isLacking(pieces[piece]));
+
+// This run's failure of a piece, counted on top of the ones saved.
+const failedAgain = (
+  before: { status: "written" } | FailedPiece | undefined,
+  reason: string
+): FailedPiece => ({
+  status: "failed",
+  reason,
+  tries: (before?.status === "failed" ? before.tries : 0) + 1,
+});
+
+const triesOf = ({ tries }: FailedPiece) => `(try ${tries} of ${MAX_TRIES})`;
 
 const isDone = (saved: SavedWork) =>
   !lacksCleanup(saved) && !lacksWriting(saved);
@@ -230,14 +292,31 @@ const isDone = (saved: SavedWork) =>
 // What was paid for couldn't be saved, which fails the run.
 class SaveError extends Error {}
 
-// Writes the pieces the Episode lacks. The cleaned Transcript is saved first,
-// and the rest (the Recap to the Book cards) come from it, or
-// from the raw one when the cleanup failed its guard. A cleanup that gave no
-// answer ends this Episode's turn: the rest would keep the raw one's misheard
+async function saveFile(
+  io: EpisodeWriterIO,
+  { title }: WritableEpisode,
+  fileName: string,
+  text: string
+): Promise<void> {
+  try {
+    await io.save(fileName, text);
+  } catch (error: unknown) {
+    throw new SaveError(
+      `Couldn't save ${fileName} for "${title}": ${errorMessage(error)}`
+    );
+  }
+}
+
+// Writes the pieces the Episode lacks, and adds to `gaveUp` each whose last
+// try failed, once that's saved. The cleaned Transcript is saved first, and the
+// rest (the Recap to the Book cards) come from it, or from the raw one when the
+// cleanup failed its guard. A cleanup that gave no answer ends this Episode's
+// turn while it has a try left: the rest would keep the raw one's misheard
 // names for good.
 async function writePieces(
   episode: WritableEpisode,
   saved: SavedWork,
+  gaveUp: PieceName[],
   io: EpisodeWriterIO,
   model: EpisodeModel,
   copy: WriterCopy
@@ -248,107 +327,174 @@ async function writePieces(
     io.log(`::notice::"${title}" has no Transcript to write from yet`);
     return;
   }
-  const save = async (fileName: string, text: string) => {
-    try {
-      await io.save(fileName, text);
-    } catch (error: unknown) {
-      throw new SaveError(
-        `Couldn't save ${fileName} for "${title}": ${errorMessage(error)}`
-      );
-    }
-  };
   const piecesFile = piecesFileName(episode.guid);
   let { cleaned, pieces } = saved;
+  const savePieces = async (next: EpisodePieces, tried: PieceName[]) => {
+    await saveFile(io, episode, piecesFile, serializePieces(next));
+    pieces = next;
+    gaveUp.push(
+      ...tried.filter(
+        (name) => next[name]?.status === "failed" && !isLacking(next[name])
+      )
+    );
+  };
 
   if (lacksCleanup(saved)) {
-    let cleanup: Cleanup;
-    try {
-      cleanup = await cleanedTranscript(raw, model, copy);
-    } catch (error: unknown) {
-      const waiting = lacksWriting(saved)
-        ? ", and the rest of its page's text waits for the next run with it"
-        : "";
-      io.log(
-        `::warning::No cleaned Transcript written for "${title}"${waiting}: ${oneLine(errorMessage(error))}`
-      );
-      return;
-    }
+    const cleanup = await cleanedTranscript(raw, model, copy);
     if (cleanup.status === "written") {
       const fileName = cleanedFileName(episode.guid);
       cleaned = cleanup.text;
-      await save(fileName, cleaned);
+      await saveFile(io, episode, fileName, cleaned);
       io.log(
         `::notice::Saved the cleaned Transcript of "${title}" in ${fileName}`
       );
+      if (pieces.transcript !== undefined) {
+        const rest = { ...pieces };
+        delete rest.transcript;
+        await savePieces(rest, []);
+      }
     } else {
-      pieces = { transcript: cleanup, ...pieces };
-      await save(piecesFile, serializePieces(pieces));
-      io.log(
-        `::warning::The cleaned Transcript of "${title}" failed its guard, so its page shows the raw one: ${cleanup.reason}`
-      );
+      const transcript = failedAgain(pieces.transcript, cleanup.reason);
+      await savePieces({ ...pieces, transcript }, ["transcript"]);
+      const why = `${cleanup.reason} ${triesOf(transcript)}`;
+      if (cleanup.status === "refused") {
+        io.log(
+          `::notice::The cleaned Transcript of "${title}" ${PIECES.transcript.failed}: ${why}`
+        );
+      } else {
+        const waits = isLacking(transcript);
+        const rest = waits
+          ? ", so the rest of its page's text waits for the next run with it"
+          : ", so the rest of its page's text is written from the raw one";
+        io.log(
+          `::notice::No cleaned Transcript written for "${title}"${lacksWriting(saved) ? rest : ""}: ${why}`
+        );
+        if (waits) return;
+      }
     }
   }
 
-  if (!lacksWriting(saved)) return;
+  const lacking = WRITING_PIECES.filter((piece) => isLacking(pieces[piece]));
+  if (lacking.length === 0) return;
   const source =
     cleaned === null
       ? { vtt: raw, cleaned: false }
       : { vtt: cleaned, cleaned: true };
-  const written = await writingFor(episode, source, io, model, copy);
-  if (written === null) return;
+  const before = pieces;
+  const failed = (piece: WritingPiece, reason: string) =>
+    failedAgain(before[piece], reason);
+  let written: WrittenPieces;
+  let unanswered: string | null = null;
+  try {
+    written = await writingFor(episode, source, failed, io, model, copy);
+  } catch (error: unknown) {
+    unanswered = oneLine(errorMessage(error));
+    written = {
+      recap: failed("recap", unanswered),
+      showNotes: failed("showNotes", unanswered),
+      chapters: failed("chapters", unanswered),
+      marginNotes: failed("marginNotes", unanswered),
+      bookCards: failed("bookCards", unanswered),
+    };
+  }
   // One call writes them all, so one already saved is kept over the new one.
-  await save(piecesFile, serializePieces({ ...written, ...pieces }));
-  const report = (
-    name: string,
-    piece: Piece | ChaptersPiece | MarginNotesPiece | BookCardsPiece,
-    failure: string
-  ) =>
+  const kept = { ...pieces };
+  for (const piece of lacking) delete kept[piece];
+  await savePieces({ ...written, ...kept }, lacking);
+  if (unanswered !== null) {
     io.log(
-      piece.status === "written"
+      `::notice::No ${listed(lacking, "or")} written for "${title}": ${unanswered}`
+    );
+    return;
+  }
+  for (const piece of lacking) {
+    const { name, failed } = PIECES[piece];
+    const result = written[piece];
+    io.log(
+      result.status === "written"
         ? `::notice::Saved the ${name} of "${title}" in ${piecesFile}`
-        : `::warning::The ${name} of "${title}" failed ${failure}: ${piece.reason}`
-    );
-  if (pieces.recap === undefined) {
-    report("Recap", written.recap, "its guard, so its page goes without one");
-  }
-  if (pieces.showNotes === undefined) {
-    report(
-      "Show notes",
-      written.showNotes,
-      "their guard, so its page shows its Feed notes"
+        : `::notice::The ${name} of "${title}" ${failed}: ${result.reason} ${triesOf(result)}`
     );
   }
-  if (pieces.chapters === undefined) {
-    report("Chapters", written.chapters, "their guard, so its page has none");
-  }
-  if (pieces.marginNotes === undefined) {
-    report(
-      "Margin notes",
-      written.marginNotes,
-      "to be checked, so its page has none"
+}
+
+// "Recap, Show notes and Chapters".
+function listed(pieces: readonly PieceName[], joiner: "and" | "or"): string {
+  const names = pieces.map((piece) => PIECES[piece].name);
+  const last = names.pop() ?? "";
+  return names.length === 0 ? last : `${names.join(", ")} ${joiner} ${last}`;
+}
+
+// Opens one issue for the pieces of an Episode this run gave up, with each
+// one's last reason. When it can't, each gets its last try back, so the next
+// run opens it: an issue lost here would never be opened again.
+async function reportGivenUp(
+  episode: WritableEpisode,
+  gaveUp: readonly PieceName[],
+  io: EpisodeWriterIO
+): Promise<void> {
+  if (gaveUp.length === 0) return;
+  const { guid, title } = episode;
+  const pieces = { ...(await savedWork(episode, io))?.pieces };
+  const fileName = piecesFileName(guid);
+  const failures = gaveUp.flatMap((name) => {
+    const piece = pieces[name];
+    return piece?.status === "failed" ? [{ name, piece }] : [];
+  });
+  const lines = failures.map(
+    // As code, so nothing in it reads as Markdown or a mention.
+    ({ name, piece }) =>
+      `- ${PIECES[name].name}: \`${piece.reason.replaceAll("`", "'")}\``
+  );
+  const body = `The Episode writer gave up on these AI-written pieces of "${title}" after ${MAX_TRIES} tries, so its page goes without them. Each with its last failure:
+
+${lines.join("\n")}
+
+To have one tried again once its cause is fixed, take it out of \`${fileName}\` on the \`transcripts\` branch and press **Run workflow** on Transcribe. docs/deploy.md, Episode writer, has each piece's name there, and how to write one by hand.`;
+  try {
+    await io.openIssue(`AI-written pieces failed for "${title}"`, body);
+  } catch (error: unknown) {
+    for (const { name, piece } of failures) {
+      pieces[name] = { ...piece, tries: MAX_TRIES - 1 };
+    }
+    io.log(
+      `::error::Couldn't open an issue for the ${listed(gaveUp, "and")} of "${title}", which failed ${MAX_TRIES} times, so the next run tries again: ${oneLine(errorMessage(error))}`
     );
+    await saveFile(io, episode, fileName, serializePieces(pieces));
+    return;
   }
-  if (pieces.bookCards === undefined) {
-    report("Book cards", written.bookCards, "so its page has none");
-  }
+  io.log(
+    `::error::Gave up on the ${listed(gaveUp, "and")} of "${title}" after ${MAX_TRIES} tries, and opened an issue`
+  );
 }
 
 const titles = (episodes: readonly WritableEpisode[]) =>
   episodes.map(({ title }) => `"${title}"`).join(", ");
 
-type Cleanup = { status: "written"; text: string } | FailedPiece;
+// Refused by the guard, or unanswered when the model gave none.
+type Cleanup =
+  | { status: "written"; text: string }
+  | { status: "refused" | "unanswered"; reason: string };
+
+type WrittenPieces = Required<Pick<EpisodePieces, WritingPiece>>;
 
 // The raw Transcript cleaned, as WebVTT with the raw one's cue times, and
-// guarded. Throws when the model gave none.
+// guarded.
 async function cleanedTranscript(
   raw: string,
   model: EpisodeModel,
   copy: WriterCopy
 ): Promise<Cleanup> {
-  const cues = parseCues(raw);
-  const answer = parseCleanupAnswer(await model(cleanupRequest(cues, copy)));
+  let cues: Cue[];
+  let answer: CleanedCue[];
+  try {
+    cues = parseCues(raw);
+    answer = parseCleanupAnswer(await model(cleanupRequest(cues, copy)));
+  } catch (error: unknown) {
+    return { status: "unanswered", reason: oneLine(errorMessage(error)) };
+  }
   const reason = cleanupProblem(cues, answer);
-  if (reason !== null) return { status: "failed", reason };
+  if (reason !== null) return { status: "refused", reason };
   const text = writeCues(
     cues.map((cue, i) => ({ ...cue, text: answer[i]?.text ?? cue.text }))
   );
@@ -356,72 +502,75 @@ async function cleanedTranscript(
 }
 
 // The Episode's Recap, Show notes, Chapters, Margin notes and Book cards, each
-// guarded, or null, with the log saying why, when there is nothing to save.
+// guarded; `failed` makes the failure of one its guard refuses. Throws when the
+// model gave none.
 async function writingFor(
   episode: WritableEpisode,
   { vtt, cleaned }: TranscriptText,
+  failed: (piece: WritingPiece, reason: string) => FailedPiece,
   io: EpisodeWriterIO,
   model: EpisodeModel,
   copy: WriterCopy
-): Promise<Required<Omit<EpisodePieces, "transcript">> | null> {
-  try {
-    const sources = sourcesOf(episode, vtt);
-    const links = keptLinks(episode.feedNotesHtml, copy.droppedLinks);
-    const answer = parseWritingAnswer(
-      await model(writingRequest(sources, links, cleaned, copy))
-    );
-    const recap = oneLine(answer.recap);
-    const { chapters } = answer;
-    const named = checkNamedNotes(answer.namedNotes, sources.cues, {
-      feedNotes: sources.feedNotes,
-      links: links.map(({ address }) => address),
-      neverNamed: copy.neverNamed,
-    });
-    const marginNotes = await checkedMarginNotes(
-      answer.marginNotes,
-      named,
-      sources.cues,
-      io,
-      episode.title
-    );
-    // The model's notes in the Show notes give way to the kept ones, after
-    // the guard has seen whatever link the model put in them.
-    const written = showNotesHtml(answer.showNotes);
-    const showNotes = withConfirmedNotes(
-      written,
-      marginNotes.status === "written" ? marginNotes.notes : []
-    );
-    const showNotesFailure =
-      showNotesProblem(written, episode, copy) ??
-      showNotesProblem(showNotes, episode, copy);
-    const books = checkBooks(answer.books, {
-      feedNotes: sources.feedNotes,
-      links,
-      transcript: sources.transcript,
-      neverNamed: copy.neverNamed,
-    });
-    logBooks(books, io, episode.title);
-    const chaptersFailure = chaptersProblem(
-      chapters,
-      sources.cues,
-      copy.neverNamed
-    );
-    return {
-      recap: guarded(recap, checkRecap({ ...answer, recap }, sources, copy)),
-      showNotes: guarded(showNotes, showNotesFailure),
-      chapters:
-        chaptersFailure === null
-          ? { status: "written", chapters }
-          : { status: "failed", reason: chaptersFailure },
-      marginNotes,
-      bookCards: { status: "written", books: books.kept },
-    };
-  } catch (error: unknown) {
-    io.log(
-      `::warning::No Recap, Show notes, Chapters, Margin notes or Book cards written for "${episode.title}": ${oneLine(errorMessage(error))}`
-    );
-    return null;
-  }
+): Promise<WrittenPieces> {
+  const sources = sourcesOf(episode, vtt);
+  const links = keptLinks(episode.feedNotesHtml, copy.droppedLinks);
+  const answer = parseWritingAnswer(
+    await model(writingRequest(sources, links, cleaned, copy))
+  );
+  const recap = oneLine(answer.recap);
+  const recapFailure = checkRecap({ ...answer, recap }, sources, copy);
+  const { chapters } = answer;
+  const named = checkNamedNotes(answer.namedNotes, sources.cues, {
+    feedNotes: sources.feedNotes,
+    links: links.map(({ address }) => address),
+    neverNamed: copy.neverNamed,
+  });
+  const marginNotes = await checkedMarginNotes(
+    answer.marginNotes,
+    named,
+    sources.cues,
+    (reason) => failed("marginNotes", reason),
+    io,
+    episode.title
+  );
+  // The model's notes in the Show notes give way to the kept ones, after
+  // the guard has seen whatever link the model put in them.
+  const written = showNotesHtml(answer.showNotes);
+  const showNotes = withConfirmedNotes(
+    written,
+    marginNotes.status === "written" ? marginNotes.notes : []
+  );
+  const showNotesFailure =
+    showNotesProblem(written, episode, copy) ??
+    showNotesProblem(showNotes, episode, copy);
+  const books = checkBooks(answer.books, {
+    feedNotes: sources.feedNotes,
+    links,
+    transcript: sources.transcript,
+    neverNamed: copy.neverNamed,
+  });
+  logBooks(books, io, episode.title);
+  const chaptersFailure = chaptersProblem(
+    chapters,
+    sources.cues,
+    copy.neverNamed
+  );
+  return {
+    recap:
+      recapFailure === null
+        ? { status: "written", text: recap }
+        : failed("recap", recapFailure),
+    showNotes:
+      showNotesFailure === null
+        ? { status: "written", text: showNotes }
+        : failed("showNotes", showNotesFailure),
+    chapters:
+      chaptersFailure === null
+        ? { status: "written", chapters }
+        : failed("chapters", chaptersFailure),
+    marginNotes,
+    bookCards: { status: "written", books: books.kept },
+  };
 }
 
 // The book and person Margin notes their guard kept, with the Scripture ones
@@ -432,6 +581,7 @@ async function checkedMarginNotes(
   answers: readonly ScriptureAnswer[],
   named: CheckedNames,
   cues: readonly Cue[],
+  failed: (reason: string) => FailedPiece,
   { lookUpPassage, log }: EpisodeWriterIO,
   title: string
 ): Promise<MarginNotesPiece> {
@@ -442,19 +592,15 @@ async function checkedMarginNotes(
   }
   if (answers.length === 0) return { status: "written", notes: named.kept };
   if (lookUpPassage === null) {
-    return {
-      status: "failed",
-      reason: "ESV_API_KEY isn't set, so no reference could be checked",
-    };
+    return failed("ESV_API_KEY isn't set, so no reference could be checked");
   }
   let checked: CheckedNotes;
   try {
     checked = await checkScriptureNotes(answers, cues, lookUpPassage);
   } catch (error: unknown) {
-    return {
-      status: "failed",
-      reason: `the ESV API couldn't check them: ${oneLine(errorMessage(error))}`,
-    };
+    return failed(
+      `the ESV API couldn't check them: ${oneLine(errorMessage(error))}`
+    );
   }
   for (const { at, reference, reason } of checked.dropped) {
     log(
@@ -484,9 +630,6 @@ function logBooks(
     );
   }
 }
-
-const guarded = (text: string, reason: string | null): Piece =>
-  reason === null ? { status: "written", text } : { status: "failed", reason };
 
 // The model's paragraphs as the Show notes, with only what the page allows.
 // One that comes with blocks of its own isn't wrapped in another.

@@ -271,7 +271,7 @@ export function createEpisodeFeed(
         }
         if (failure && text?.cleaned === false) {
           lookUpWarn(
-            `Episode "${title}" shows its Transcript uncleaned, as the cleanup failed its guard: ${failure.reason}`
+            `Episode "${title}" shows its Transcript uncleaned, as the cleanup failed: ${failure.reason}`
           );
         }
       }

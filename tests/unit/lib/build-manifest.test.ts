@@ -12,6 +12,10 @@ describe("parseBuildManifest", () => {
           "apple-podcasts": ["https://www.spreaker.com/episode/61234567"],
         },
         transcripts: ["https://www.spreaker.com/episode/61234567"],
+        pieces: { "https://www.spreaker.com/episode/61234567": "a1" },
+        cleanedTranscripts: {
+          "https://www.spreaker.com/episode/61234567": "b2",
+        },
       })
     ).toEqual({
       newestEpisodeGuid: "https://www.spreaker.com/episode/61234567",
@@ -21,6 +25,10 @@ describe("parseBuildManifest", () => {
         "apple-podcasts": ["https://www.spreaker.com/episode/61234567"],
       },
       transcripts: ["https://www.spreaker.com/episode/61234567"],
+      pieces: { "https://www.spreaker.com/episode/61234567": "a1" },
+      cleanedTranscripts: {
+        "https://www.spreaker.com/episode/61234567": "b2",
+      },
     });
   });
 
@@ -32,6 +40,8 @@ describe("parseBuildManifest", () => {
         version: "1.1.0",
         episodeListenLinks: {},
         transcripts: [],
+        pieces: {},
+        cleanedTranscripts: {},
       })
     ).toEqual({
       newestEpisodeGuid: null,
@@ -39,6 +49,8 @@ describe("parseBuildManifest", () => {
       version: "1.1.0",
       episodeListenLinks: {},
       transcripts: [],
+      pieces: {},
+      cleanedTranscripts: {},
     });
   });
 
@@ -81,6 +93,14 @@ describe("parseBuildManifest", () => {
         episodeListenLinks: {},
       })
     ).toThrow("Build manifest is missing transcripts");
+    // A live site built before the pieces were recorded (#367) has neither.
+    const older = { newestEpisodeGuid: null, commit: null, ...links };
+    expect(() => parseBuildManifest(older)).toThrow(
+      "Build manifest is missing pieces"
+    );
+    expect(() => parseBuildManifest({ ...older, pieces: {} })).toThrow(
+      "Build manifest is missing cleanedTranscripts"
+    );
   });
 
   it("names the field with the wrong type", () => {
@@ -90,6 +110,8 @@ describe("parseBuildManifest", () => {
       version: "1.1.0",
       episodeListenLinks: {},
       transcripts: [],
+      pieces: {},
+      cleanedTranscripts: {},
     };
     expect(() =>
       parseBuildManifest({ ...valid, newestEpisodeGuid: 61234567 })
@@ -120,6 +142,13 @@ describe("parseBuildManifest", () => {
     expect(() =>
       parseBuildManifest({ ...valid, transcripts: [76161078] })
     ).toThrow("Build manifest transcripts must be a list of Episode GUIDs");
+    for (const field of ["pieces", "cleanedTranscripts"]) {
+      for (const wrong of [null, [], { "ep-1": 76161078 }]) {
+        expect(() => parseBuildManifest({ ...valid, [field]: wrong })).toThrow(
+          `Build manifest ${field} must map Episode GUIDs to digests`
+        );
+      }
+    }
   });
 
   it("names an app it doesn't know", () => {
@@ -130,6 +159,8 @@ describe("parseBuildManifest", () => {
         version: "1.1.0",
         episodeListenLinks: { rss: [] },
         transcripts: [],
+        pieces: {},
+        cleanedTranscripts: {},
       })
     ).toThrow(
       'Build manifest episodeListenLinks has "rss", which isn\'t an app with Episode Listen links'
@@ -141,7 +172,7 @@ describe("compareRecords", () => {
   it("leaves the site alone when its newest Episode is the feed's", () => {
     expect(compareRecords(record(EPISODE_1), record(EPISODE_1))).toEqual({
       rebuild: false,
-      reason: `The live site already has the newest Episode (${EPISODE_1}) and every Episode Listen link and Transcript`,
+      reason: `The live site already has the newest Episode (${EPISODE_1}) and every Episode Listen link, Transcript and AI-written piece`,
     });
   });
 
@@ -187,6 +218,41 @@ describe("compareRecords", () => {
   it("leaves the site alone when an Episode has lost its Transcript, as when a download failed", () => {
     const live = record(EPISODE_2, { transcripts: [EPISODE_2, EPISODE_1] });
     const fresh = record(EPISODE_2, { transcripts: [EPISODE_1] });
+    expect(compareRecords(live, fresh).rebuild).toBe(false);
+  });
+
+  it.each(["pieces", "cleanedTranscripts"] as const)(
+    "rebuilds when an Episode's %s have changed or arrived since the deploy",
+    (which) => {
+      const live = record(EPISODE_2, { [which]: { [EPISODE_1]: "a1" } });
+      const fresh = record(EPISODE_2, {
+        [which]: { [EPISODE_2]: "c3", [EPISODE_1]: "b2" },
+      });
+      expect(compareRecords(live, fresh)).toEqual({
+        rebuild: true,
+        cause: "pieces",
+        reason: `Episodes' AI-written pieces have changed since the live site was built: ${EPISODE_2}, ${EPISODE_1}`,
+      });
+    }
+  );
+
+  it("names an Episode once when both its files have changed", () => {
+    const fresh = record(EPISODE_2, {
+      pieces: { [EPISODE_1]: "b2" },
+      cleanedTranscripts: { [EPISODE_1]: "c3" },
+    });
+    expect(compareRecords(record(EPISODE_2), fresh).reason).toMatch(
+      new RegExp(`built: ${EPISODE_1}$`)
+    );
+  });
+
+  it("leaves the site alone when an Episode's pieces are unchanged, or couldn't be read", () => {
+    const live = record(EPISODE_2, {
+      pieces: { [EPISODE_2]: "a1", [EPISODE_1]: "b2" },
+      cleanedTranscripts: { [EPISODE_1]: "c3" },
+    });
+    const fresh = record(EPISODE_2, { pieces: { [EPISODE_2]: "a1" } });
+    expect(compareRecords(live, live).rebuild).toBe(false);
     expect(compareRecords(live, fresh).rebuild).toBe(false);
   });
 });

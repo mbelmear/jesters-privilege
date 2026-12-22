@@ -141,7 +141,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
 
 - One GitHub Actions workflow builds and deploys with `wrangler`. It has three triggers:
   - every push to `main`
-  - a feed check **every hour**, started by the Worker's Cron Trigger with GitHub's schedule as a backstop (ADR 0004), which rebuilds when the newest Episode differs from what's deployed, or when an Episode has gained a Transcript or an Episode Listen link since (ADR 0003)
+  - a feed check **every hour**, started by the Worker's Cron Trigger with GitHub's schedule as a backstop (ADR 0004), which rebuilds when the newest Episode differs from what's deployed, or when an Episode has gained a Transcript or an Episode Listen link since (ADR 0003) or its AI-written pieces have changed (#367)
   - a manual **Run workflow** button
 - The site publishes a small build manifest (the identity of the newest Episode it was built with, and which Episodes it had Transcripts and Episode Listen links for), which the feed check compares against.
 - If the feed can't be reached or fails validation, the build fails and the last good deploy stays live. A failed workflow emails whoever GitHub notifies for that run (`docs/deploy.md`, Triggers).
@@ -187,7 +187,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
 - **Making one**: when an Episode has neither, a workflow transcribes its audio once with Whisper (whisper.cpp) on GitHub's runners, free for this public repo, with a prompt of the show's hard names (Stańczyk, Triboulet, Redeemer, Bozeman, the Jesters' names). It writes WebVTT.
 - **Keeping them**: each one is saved as `<episode-guid>.vtt` on a `transcripts` branch that only the workflow writes to, outside `main`'s protection. Builds read from it. An Episode with a saved Transcript is never transcribed again, so a hand fix to its file sticks (ADR 0003).
 - **Cleaning them**: the Episode writer asks Claude to fix misheard words, names and punctuation, keeping every spoken word and every cue's time (ADR 0006). One that keeps the raw one's cues and times, and at least 90% of its words, is saved once as `<episode-guid>.cleaned.vtt` beside it, and the page shows that one. Without one the page shows the raw Transcript, which is kept forever.
-- **Timing**: a new Episode deploys first; its Transcript follows. The feed check also rebuilds when an Episode has gained a Transcript or an Episode Listen link since the last deploy.
+- **Timing**: a new Episode deploys first; its Transcript follows. The feed check also rebuilds when an Episode has gained a Transcript or an Episode Listen link, or its AI-written pieces have changed, since the last deploy.
 - A **Transcript module** turns the caption cues into readable paragraphs, each with a start timestamp. It groups cues on pauses and sentence ends, within a target paragraph length.
 - A missing, unreachable, or unreadable Transcript leaves that Episode without one and doesn't fail the build. The build log names the Episode and why.
 - On the page, the Transcript is a secondary section below the Show notes:

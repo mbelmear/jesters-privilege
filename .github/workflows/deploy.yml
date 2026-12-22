@@ -6,12 +6,13 @@ name: Deploy
 # its build of the live feed, and of the fixture (Dependabot's and forks' run
 # without secrets, so they skip it, and a docs-only one has no page to
 # preview). The feed check deploys only when the feed has an Episode the live
-# site lacks, or an Episode has gained an Episode Listen link or a Transcript.
+# site lacks, an Episode has gained an Episode Listen link or a Transcript, or
+# its AI-written pieces have changed.
 # The site Worker's hourly Cron Trigger starts it (ADR 0004), and GitHub's
 # schedule runs it too, as a backstop that also fails when the Worker has
 # stopped. Transcribe (transcribe.yml) starts this workflow itself once it
 # pushes a Transcript, so the feed check only catches the Transcripts it
-# missed. See docs/deploy.md.
+# missed, and hand edits to the pieces. See docs/deploy.md.
 
 # The runs the Worker started carry this name, which is how the backstop and
 # the Deploy report find them (src/lib/feed-check-start.ts); every other run
@@ -186,9 +187,10 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       # Sets rebuild=true only when the feed's newest Episode isn't on the live
-      # site, or an Episode has gained an Episode Listen link or a Transcript
-      # since, and new-episode=true in the first case. A feed or live manifest
-      # that can't be read fails this job, so nothing deploys.
+      # site, an Episode has gained an Episode Listen link or a Transcript
+      # since, or its AI-written pieces have changed, and new-episode=true in
+      # the first case. A feed or live manifest that can't be read fails this
+      # job, so nothing deploys.
       - id: check
         run: npm run feed-check
         env:

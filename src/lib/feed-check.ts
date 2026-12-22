@@ -1,9 +1,10 @@
-// The feed check (ADR 0001): every hour (ADR 0004), compare the record a
-// fresh build would make with the one the live site was built with, and
-// rebuild only when the feed's newest Episode differs or an Episode has gained
-// an Episode Listen link or a Transcript since (ADR 0003). The comparison is
-// `compareRecords` (src/lib/build-manifest.ts); this is the run around it.
-// Run by scripts/feed-check.ts in .github/workflows/deploy.yml.
+// The feed check (ADR 0001): every hour (ADR 0004), compare the record a fresh
+// build would make with the one the live site was built with, and rebuild only
+// when the feed's newest Episode differs, an Episode has gained an Episode
+// Listen link or a Transcript since (ADR 0003), or its AI-written pieces have
+// changed (#367). The comparison is `compareRecords`
+// (src/lib/build-manifest.ts); this is the run around it. Run by
+// scripts/feed-check.ts in .github/workflows/deploy.yml.
 import {
   BUILD_MANIFEST_PATH,
   compareRecords,
@@ -20,8 +21,8 @@ export type FeedCheckEnv = {
   // Reads the live site's build manifest.
   fetch: Fetch;
   // The record a build would make now. Throws when the feed can't be read or
-  // breaks a rule; a Transcript or lookup that fails never does, it only
-  // leaves that Episode unlisted, which never triggers a rebuild.
+  // breaks a rule; a Transcript, saved piece or lookup that fails never does,
+  // it only leaves that Episode unlisted, which never triggers a rebuild.
   freshRecord: () => Promise<BuildRecord>;
   setOutput: (name: string, value: string) => void;
   log: (line: string) => void;

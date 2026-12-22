@@ -13,8 +13,8 @@ import { oneLine } from "./one-line";
 // it again if it takes the Episode: in its first week, or on a run started by
 // hand.
 
-// A piece that failed its guard is kept as failed, with why, and the page
-// uses that piece's fallback.
+// A piece that failed (an error, a refusal or its guard) is kept as failed,
+// with why, and the page uses that piece's fallback.
 export type Piece = { status: "written"; text: string } | FailedPiece;
 export type ChaptersPiece =
   { status: "written"; chapters: Chapter[] } | FailedPiece;
@@ -22,7 +22,9 @@ export type MarginNotesPiece =
   { status: "written"; notes: MarginNote[] } | FailedPiece;
 export type BookCardsPiece =
   { status: "written"; books: SavedBook[] } | FailedPiece;
-export type FailedPiece = { status: "failed"; reason: string };
+// `tries` counts the runs that failed it, which the writer stops at
+// (MAX_TRIES, src/lib/episode-writer.ts).
+export type FailedPiece = { status: "failed"; reason: string; tries: number };
 
 // A piece left out hasn't been written yet. A cleaned Transcript that passed is
 // a file of its own (`cleanedFileName`, src/lib/transcript.ts), so only a
@@ -65,15 +67,15 @@ type ShownPiece = (typeof SHOWN_PIECES)[number];
 
 const PIECES: { [P in ShownPiece]: { failed: string; missing: string } } = {
   recap: {
-    failed: "Recap, which failed its guard",
+    failed: "Recap, which failed",
     missing: "No Recap saved yet, so these open with their Feed notes",
   },
   showNotes: {
-    failed: "Show notes, which failed their guard",
+    failed: "Show notes, which failed",
     missing: "No Show notes saved yet, so these show their Feed notes",
   },
   chapters: {
-    failed: "Chapters, which failed their guard",
+    failed: "Chapters, which failed",
     missing: "No Chapters saved yet, so these have none",
   },
   marginNotes: {
@@ -81,7 +83,7 @@ const PIECES: { [P in ShownPiece]: { failed: string; missing: string } } = {
     missing: "No Margin notes saved yet, so these have none",
   },
   bookCards: {
-    failed: "Book cards, marked failed",
+    failed: "Book cards, which failed",
     missing: "No Book cards saved yet, so these have none",
   },
 };
@@ -269,11 +271,16 @@ function toBookCardsPiece(value: unknown): BookCardsPiece | null {
   return toFailedPiece(value);
 }
 
+// A failure with no count, as a hand edit may leave it, has had one try.
 function toFailedPiece(value: object): FailedPiece | null {
+  const tries = "tries" in value ? value.tries : 1;
   return "status" in value &&
     value.status === "failed" &&
     "reason" in value &&
-    typeof value.reason === "string"
-    ? { status: "failed", reason: value.reason }
+    typeof value.reason === "string" &&
+    typeof tries === "number" &&
+    Number.isInteger(tries) &&
+    tries >= 1
+    ? { status: "failed", reason: value.reason, tries }
     : null;
 }

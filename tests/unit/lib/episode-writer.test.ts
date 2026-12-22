@@ -111,7 +111,11 @@ function branch({
   const log: string[] = [];
   const { model, asked } = fakeModel({ writing: answers, cleanup: cleanups });
   const looked: string[] = [];
+  const issues: { title: string; body: string }[] = [];
   const io: EpisodeWriterIO = {
+    openIssue: async (title, body) => {
+      issues.push({ title, body });
+    },
     lookUpPassage: async (reference) => {
       looked.push(reference);
       const found = passages[reference] ?? null;
@@ -155,6 +159,7 @@ function branch({
     log,
     asked,
     looked,
+    issues,
     recap,
     showNotes,
     chapters,
@@ -202,7 +207,7 @@ describe("runEpisodeWriter", () => {
     const edited = JSON.stringify({
       recap: { status: "written", text: "Edited by hand. Still here." },
       showNotes: { status: "written", text: "<p>By hand.</p>" },
-      chapters: { status: "failed", reason: "there are 3, not 4 to 8" },
+      chapters: { status: "failed", reason: "it has 3", tries: 3 },
       marginNotes: { status: "written", notes: [] },
       bookCards: { status: "written", books: [] },
     });
@@ -211,7 +216,9 @@ describe("runEpisodeWriter", () => {
     expect(await runEpisodeWriter([prophets], io, copy, byHand)).toBe(0);
     expect(files).toEqual({ "ep-3.json": edited });
     expect(asked).toEqual([]);
-    expect(log).toEqual(["::notice::Every Episode has its AI-written pieces"]);
+    expect(log).toEqual([
+      "::notice::No Episode has an AI-written piece left to write",
+    ]);
   });
 
   const byHand = {
@@ -351,17 +358,22 @@ describe("runEpisodeWriter", () => {
     ]);
   });
 
-  it("saves nothing when the model fails, so the next run asks again, and goes on to the next Episode", async () => {
-    const { io, files, log } = branch({
+  it("saves only the failure when the model fails, and goes on to the next Episode", async () => {
+    const { io, recap, log } = branch({
       answers: [madeUp(new Error("529 overloaded")), passing],
     });
     const second = { ...prophets, guid: "ep-2", title: "The Holy Fool" };
     expect(
       await runEpisodeWriter([prophets, second], io, copy, scheduled)
     ).toBe(0);
-    expect(Object.keys(files)).toEqual(["ep-2.json"]);
+    expect(recap("ep-3")).toEqual({
+      status: "failed",
+      reason: "529 overloaded",
+      tries: 1,
+    });
+    expect(recap("ep-2")).toEqual({ status: "written", text: PASSING });
     expect(log[0]).toBe(
-      '::warning::No Recap, Show notes, Chapters, Margin notes or Book cards written for "Mockery and the Prophets": 529 overloaded'
+      '::notice::No Recap, Show notes, Chapters, Margin notes or Book cards written for "Mockery and the Prophets": 529 overloaded'
     );
   });
 
@@ -398,13 +410,13 @@ describe("runEpisodeWriter", () => {
       books: [{ title: "Orthodoxy", author: null }],
     },
   ])(
-    "saves nothing when the answer isn't a Recap, its names, Show notes, Chapters, Margin notes and books: %j",
+    "saves only the failure when the answer isn't a Recap, its names, Show notes, Chapters, Margin notes and books: %j",
     async (wrong) => {
-      const { io, files, log } = branch({ answers: [madeUp(wrong)] });
+      const { io, recap, log } = branch({ answers: [madeUp(wrong)] });
       expect(await runEpisodeWriter([prophets], io, copy, scheduled)).toBe(0);
-      expect(files).toEqual({});
+      expect(recap("ep-3")).toMatchObject({ status: "failed", tries: 1 });
       expect(log).toEqual([
-        "::warning::No Recap, Show notes, Chapters, Margin notes or Book cards written for \"Mockery and the Prophets\": the model's answer isn't a Recap, the names in it, Show notes, Chapters, Margin notes and books",
+        "::notice::No Recap, Show notes, Chapters, Margin notes or Book cards written for \"Mockery and the Prophets\": the model's answer isn't a Recap, the names in it, Show notes, Chapters, Margin notes and books",
       ]);
     }
   );
@@ -515,8 +527,8 @@ describe("runEpisodeWriter", () => {
         cleanups: [madeUp({ cues })],
         ...more,
       });
-    const failed = (reason: string) => ({
-      transcript: { status: "failed", reason },
+    const failed = (reason: string, tries = 1) => ({
+      transcript: { status: "failed", reason, tries },
       recap: { status: "written", text: PASSING },
       showNotes: SHOW_NOTES,
       // The raw Transcript here has no cue where the answer's second starts.
@@ -524,6 +536,7 @@ describe("runEpisodeWriter", () => {
         status: "failed",
         reason:
           'no cue starts at 4 seconds, where "A Christian church has it coming" does',
+        tries,
       },
       marginNotes: { status: "written", notes: [] },
       bookCards: { status: "written", books: [] },
@@ -613,7 +626,7 @@ describe("runEpisodeWriter", () => {
           recap: { status: "written", text: "Elijah heckles. Nobody ducks." },
         });
         expect(log[0]).toBe(
-          `::warning::The cleaned Transcript of "Mockery and the Prophets" failed its guard, so its page shows the raw one: ${reason}`
+          `::notice::The cleaned Transcript of "Mockery and the Prophets" failed its guard, so its page shows the raw one: ${reason} (try 1 of 3)`
         );
         // The Recap is written from the raw one instead,
         // without the names to spell, which its guard wouldn't find there.
@@ -651,7 +664,7 @@ describe("runEpisodeWriter", () => {
       const json = JSON.stringify({
         recap: { status: "written", text: "Edited by hand. Still here." },
         showNotes: SHOW_NOTES,
-        chapters: failed("").chapters,
+        chapters: failed("", 3).chapters,
         marginNotes: failed("").marginNotes,
         bookCards: failed("").bookCards,
       });
@@ -662,27 +675,28 @@ describe("runEpisodeWriter", () => {
       expect(asked.map(({ job }) => job)).toEqual(["cleanup"]);
     });
 
-    it("isn't asked for again once it failed its guard", async () => {
-      const files = { "ep-3.json": JSON.stringify(failed("it has 2 cues")) };
+    it("isn't asked for again once it failed three times", async () => {
+      const files = { "ep-3.json": JSON.stringify(failed("it has 2 cues", 3)) };
       const { io, asked, log } = uncleaned(GOOD, { files });
       await runEpisodeWriter([prophets], io, copy, scheduled);
       expect(asked).toEqual([]);
       expect(log).toEqual([
-        "::notice::Every Episode has its AI-written pieces",
+        "::notice::No Episode has an AI-written piece left to write",
       ]);
     });
 
-    it("keeps its recorded failure when the Recap can't be written, so only the Recap is asked for again", async () => {
+    it("keeps its recorded failure when the Recap can't be written, and both are asked for again", async () => {
       const first = uncleaned(GOOD.slice(1), {
         answers: [madeUp(new Error("529 overloaded"))],
       });
       await runEpisodeWriter([prophets], first.io, copy, scheduled);
-      expect(JSON.parse(first.files["ep-3.json"])).toEqual({
-        transcript: { status: "failed", reason: "it has 2 cues, not 3" },
+      expect(JSON.parse(first.files["ep-3.json"])).toMatchObject({
+        transcript: { reason: "it has 2 cues, not 3", tries: 1 },
+        recap: { reason: "529 overloaded", tries: 1 },
       });
       const next = uncleaned(GOOD, { files: first.files });
       await runEpisodeWriter([prophets], next.io, copy, scheduled);
-      expect(next.asked.map(({ job }) => job)).toEqual(["writing"]);
+      expect(next.asked.map(({ job }) => job)).toEqual(["cleanup", "writing"]);
     });
 
     it.each([
@@ -699,23 +713,98 @@ describe("runEpisodeWriter", () => {
           cleanups: [cleanup],
         });
         expect(await runEpisodeWriter([prophets], io, copy, scheduled)).toBe(0);
-        expect(files).toEqual({});
+        expect(JSON.parse(files["ep-3.json"])).toEqual({
+          transcript: { status: "failed", reason: problem, tries: 1 },
+        });
         expect(asked).toHaveLength(1);
         expect(log).toEqual([
-          `::warning::No cleaned Transcript written for "Mockery and the Prophets", and the rest of its page's text waits for the next run with it: ${problem}`,
+          `::notice::No cleaned Transcript written for "Mockery and the Prophets", so the rest of its page's text waits for the next run with it: ${problem} (try 1 of 3)`,
         ]);
       }
     );
 
+    it("takes back its recorded failure once a later try passes", async () => {
+      const saved = failed("it has 2 cues", 2);
+      const chapters = {
+        status: "written",
+        chapters: [{ startSeconds: 0, title: "By hand" }],
+      };
+      const { io, files, asked } = uncleaned(GOOD, {
+        files: { "ep-3.json": JSON.stringify({ ...saved, chapters }) },
+      });
+      await runEpisodeWriter([prophets], io, copy, scheduled);
+      expect(files["ep-3.cleaned.vtt"]).toBe(CLEANED);
+      expect(JSON.parse(files["ep-3.json"])).toEqual({
+        recap: saved.recap,
+        showNotes: saved.showNotes,
+        chapters,
+        marginNotes: saved.marginNotes,
+        bookCards: saved.bookCards,
+      });
+      expect(asked.map(({ job }) => job)).toEqual(["cleanup"]);
+    });
+
+    it("stops holding the rest back once the model has given none three times, and opens an issue", async () => {
+      const { io, files, asked, issues, log } = uncleaned([], {
+        cleanups: [madeUp(new Error("529 overloaded"))],
+        answers: [answer("Elijah heckles. Nobody ducks.")],
+      });
+      expect(await runEpisodeWriter([prophets], io, copy, scheduled)).toBe(0);
+      expect(await runEpisodeWriter([prophets], io, copy, scheduled)).toBe(0);
+      expect(asked.map(({ job }) => job)).toEqual(["cleanup", "cleanup"]);
+      expect(await runEpisodeWriter([prophets], io, copy, scheduled)).toBe(1);
+      expect(asked.map(({ job }) => job).slice(2)).toEqual([
+        "cleanup",
+        "writing",
+      ]);
+      expect(asked[3].prompt).toContain("so stanchik walks");
+      expect(JSON.parse(files["ep-3.json"])).toMatchObject({
+        transcript: { status: "failed", reason: "529 overloaded", tries: 3 },
+        recap: { status: "written" },
+      });
+      expect(issues).toHaveLength(1);
+      expect(issues[0].body).toContain(
+        "- cleaned Transcript: `529 overloaded`"
+      );
+      expect(log).toContain(
+        '::notice::No cleaned Transcript written for "Mockery and the Prophets", so the rest of its page\'s text is written from the raw one: 529 overloaded (try 3 of 3)'
+      );
+    });
+
+    it("still opens its issue when the rest can't be saved", async () => {
+      const files: Record<string, string> = {
+        "ep-3.json": JSON.stringify({
+          transcript: { status: "failed", reason: "529 overloaded", tries: 2 },
+        }),
+      };
+      const { io, issues, log } = uncleaned([], { files });
+      let saves = 0;
+      const filling = {
+        ...io,
+        save: async (fileName: string, text: string) => {
+          // Made up.
+          if (++saves > 1) throw new Error("ENOSPC: no space left");
+          await io.save(fileName, text);
+        },
+      };
+      expect(await runEpisodeWriter([prophets], filling, copy, scheduled)).toBe(
+        1
+      );
+      expect(issues).toHaveLength(1);
+      expect(log).toContain(
+        '::error::Couldn\'t save ep-3.json for "Mockery and the Prophets": ENOSPC: no space left'
+      );
+    });
+
     it("says nothing of the rest when it's already saved when the model fails", async () => {
-      const json = JSON.stringify({ ...failed(""), transcript: undefined });
+      const json = JSON.stringify({ ...failed("", 3), transcript: undefined });
       const { io, log } = uncleaned([], {
         files: { "ep-3.json": json },
         cleanups: [madeUp(new Error("529 overloaded"))],
       });
       await runEpisodeWriter([prophets], io, copy, scheduled);
       expect(log).toEqual([
-        '::warning::No cleaned Transcript written for "Mockery and the Prophets": 529 overloaded',
+        '::notice::No cleaned Transcript written for "Mockery and the Prophets": 529 overloaded (try 1 of 3)',
       ]);
     });
 
@@ -741,6 +830,123 @@ describe("runEpisodeWriter", () => {
     });
   });
 
+  describe("a piece that fails", () => {
+    const TOO_SHORT = "Elijah heckles the prophets.";
+    const REASON = "it has 1 sentence, not 2 or 3";
+    const failing = answer(TOO_SHORT);
+
+    it("is tried again on the next run, its count of tries rising each time", async () => {
+      const { io, files, recap, asked } = branch({ answers: [failing] });
+      expect(await runEpisodeWriter([prophets], io, copy, scheduled)).toBe(0);
+      expect(recap("ep-3")).toEqual({
+        status: "failed",
+        reason: REASON,
+        tries: 1,
+      });
+      const { showNotes } = JSON.parse(files["ep-3.json"]) as {
+        showNotes: unknown;
+      };
+      expect(await runEpisodeWriter([prophets], io, copy, scheduled)).toBe(0);
+      expect(recap("ep-3")).toEqual({
+        status: "failed",
+        reason: REASON,
+        tries: 2,
+      });
+      expect(JSON.parse(files["ep-3.json"])).toMatchObject({ showNotes });
+      expect(asked).toHaveLength(2);
+    });
+
+    it("is saved when the second try passes", async () => {
+      const { io, recap, issues } = branch({ answers: [failing, passing] });
+      await runEpisodeWriter([prophets], io, copy, scheduled);
+      expect(await runEpisodeWriter([prophets], io, copy, scheduled)).toBe(0);
+      expect(recap("ep-3")).toEqual({ status: "written", text: PASSING });
+      expect(issues).toEqual([]);
+    });
+
+    it("counts a failure saved with no count as one try", async () => {
+      const recap = { status: "failed", reason: "by hand" };
+      const files = { "ep-3.json": JSON.stringify({ recap }) };
+      const { io, recap: saved } = branch({ files, answers: [failing] });
+      await runEpisodeWriter([prophets], io, copy, scheduled);
+      expect(saved("ep-3")).toMatchObject({ tries: 2 });
+    });
+
+    it("counts a try only for the pieces still lacking when the model fails", async () => {
+      const { io, files } = branch({
+        answers: [failing, madeUp(new Error("529 overloaded"))],
+      });
+      await runEpisodeWriter([prophets], io, copy, scheduled);
+      const before = JSON.parse(files["ep-3.json"]) as object;
+      await runEpisodeWriter([prophets], io, copy, scheduled);
+      expect(JSON.parse(files["ep-3.json"])).toEqual({
+        ...before,
+        recap: { status: "failed", reason: "529 overloaded", tries: 2 },
+      });
+    });
+
+    it("opens one issue on the third failure, naming the Episode, the piece and the last reason, and is never tried again", async () => {
+      const { io, recap, asked, issues, log } = branch({
+        answers: [answer("One. Two. Three. Four."), failing],
+      });
+      const codes = [];
+      for (let run = 1; run <= 5; run++) {
+        codes.push(await runEpisodeWriter([prophets], io, copy, scheduled));
+      }
+      expect(codes).toEqual([0, 0, 1, 0, 0]);
+      expect(asked).toHaveLength(3);
+      expect(recap("ep-3")).toEqual({
+        status: "failed",
+        reason: REASON,
+        tries: 3,
+      });
+      expect(issues).toHaveLength(1);
+      expect(issues[0].title).toBe(
+        'AI-written pieces failed for "Mockery and the Prophets"'
+      );
+      expect(issues[0].body).toContain(`- Recap: \`${REASON}\``);
+      expect(issues[0].body).toContain("`ep-3.json`");
+      expect(issues[0].body).not.toContain("Show notes:");
+      expect(log).toContain(
+        '::error::Gave up on the Recap of "Mockery and the Prophets" after 3 tries, and opened an issue'
+      );
+    });
+
+    it("shares its issue with the others that failed for the last time beside it", async () => {
+      const { io, issues } = branch({
+        answers: [madeUp(new Error("529 overloaded"))],
+      });
+      for (let run = 1; run <= 4; run++) {
+        await runEpisodeWriter([prophets], io, copy, scheduled);
+      }
+      expect(issues).toHaveLength(1);
+      expect(issues[0].body.match(/^- .*529 overloaded.*$/gm)).toHaveLength(5);
+    });
+
+    it("keeps its last try when its issue can't be opened, so the next run opens it", async () => {
+      const { io, recap, issues, log } = branch({ answers: [failing] });
+      const offline = {
+        ...io,
+        openIssue: async () => {
+          // Made up.
+          throw new Error("gh: HTTP 502");
+        },
+      };
+      await runEpisodeWriter([prophets], io, copy, scheduled);
+      await runEpisodeWriter([prophets], io, copy, scheduled);
+      expect(await runEpisodeWriter([prophets], offline, copy, scheduled)).toBe(
+        1
+      );
+      expect(recap("ep-3")).toMatchObject({ status: "failed", tries: 2 });
+      expect(log.at(-1)).toBe(
+        '::error::Couldn\'t open an issue for the Recap of "Mockery and the Prophets", which failed 3 times, so the next run tries again: gh: HTTP 502'
+      );
+      expect(await runEpisodeWriter([prophets], io, copy, scheduled)).toBe(1);
+      expect(issues).toHaveLength(1);
+      expect(recap("ep-3")).toMatchObject({ tries: 3 });
+    });
+  });
+
   // Each Recap is checked against the Feed notes and Transcript above. `names`
   // is what the model says it named.
   describe("the Recap's guard", () => {
@@ -758,14 +964,18 @@ describe("runEpisodeWriter", () => {
       expect(await runEpisodeWriter([prophets], io, copy, scheduled)).toBe(0);
       return { piece: saved("ep-3"), log };
     }
-    const failed = (reason: string) => ({ status: "failed", reason });
+    const failed = (reason: string) => ({
+      status: "failed",
+      reason,
+      tries: 1,
+    });
 
     it("saves a Recap that fails as failed, with its reason, and says so", async () => {
       const { piece, log } = await pieceFor("Elijah heckles the prophets.");
       const reason = "it has 1 sentence, not 2 or 3";
       expect(piece).toEqual(failed(reason));
       expect(log[0]).toBe(
-        `::warning::The Recap of "Mockery and the Prophets" failed its guard, so its page goes without one: ${reason}`
+        `::notice::The Recap of "Mockery and the Prophets" failed its guard, so its page goes without one: ${reason} (try 1 of 3)`
       );
     });
 
@@ -1019,10 +1229,10 @@ describe("runEpisodeWriter", () => {
     it("saves a failure with its reason, keeping the Recap, and says so", async () => {
       const { piece, recap, log } = await pieceFor("No link.");
       const reason = `they lack the link ${BOOK}`;
-      expect(piece).toEqual({ status: "failed", reason });
+      expect(piece).toEqual({ status: "failed", reason, tries: 1 });
       expect(recap("ep-3")).toMatchObject({ status: "written" });
       expect(log).toContain(
-        `::warning::The Show notes of "Mockery and the Prophets" failed their guard, so its page shows its Feed notes: ${reason}`
+        `::notice::The Show notes of "Mockery and the Prophets" failed their guard, so its page shows its Feed notes: ${reason} (try 1 of 3)`
       );
     });
 
@@ -1108,6 +1318,7 @@ describe("runEpisodeWriter", () => {
       expect((await pieceFor(...showNotes)).piece).toEqual({
         status: "failed",
         reason,
+        tries: 1,
       });
     });
   });
@@ -1173,11 +1384,11 @@ describe("runEpisodeWriter", () => {
     it("saves a failure with its reason, keeping the rest, and says so", async () => {
       const { piece, recap, showNotes, log } = await pieceFor(first(3));
       const reason = "there are 3, not 4 to 8";
-      expect(piece).toEqual({ status: "failed", reason });
+      expect(piece).toEqual({ status: "failed", reason, tries: 1 });
       expect(recap("ep-3")).toMatchObject({ status: "written" });
       expect(showNotes("ep-3")).toMatchObject({ status: "written" });
       expect(log).toContain(
-        `::warning::The Chapters of "Mockery and the Prophets" failed their guard, so its page has none: ${reason}`
+        `::notice::The Chapters of "Mockery and the Prophets" failed their guard, so its page has none: ${reason} (try 1 of 3)`
       );
     });
 
@@ -1225,6 +1436,7 @@ describe("runEpisodeWriter", () => {
       expect((await pieceFor(chapters)).piece).toEqual({
         status: "failed",
         reason,
+        tries: 1,
       });
     });
   });
@@ -1514,10 +1726,10 @@ describe("runEpisodeWriter", () => {
       );
       const reason =
         "the ESV API couldn't check them: The ESV API answered 503";
-      expect(piece).toEqual({ status: "failed", reason });
+      expect(piece).toEqual({ status: "failed", reason, tries: 1 });
       expect(showNotes("ep-3")).toMatchObject({ status: "written" });
       expect(log).toContain(
-        `::warning::The Margin notes of "Mockery and the Prophets" failed to be checked, so its page has none: ${reason}`
+        `::notice::The Margin notes of "Mockery and the Prophets" failed to be checked, so its page has none: ${reason} (try 1 of 3)`
       );
     });
 
@@ -1536,6 +1748,7 @@ describe("runEpisodeWriter", () => {
       expect(written.marginNotes("ep-3")).toEqual({
         status: "failed",
         reason: "ESV_API_KEY isn't set, so no reference could be checked",
+        tries: 1,
       });
     });
 
@@ -1762,6 +1975,7 @@ describe("runEpisodeWriter", () => {
       expect(showNotes("ep-3")).toEqual({
         status: "failed",
         reason: "they add the link https://example.com/lewis",
+        tries: 1,
       });
       expect(piece).toMatchObject({ notes: [{ name: "C.S. Lewis" }] });
     });

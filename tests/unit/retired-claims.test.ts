@@ -45,6 +45,10 @@ const RETIRED: [RegExp, string][] = [
     "Deploy starts Transcribe once it deploys a new Episode (ADR 0004)",
   ],
   [
+    /\bfeed check notices none of these\b|\bisn't paid for again every run\b|\bnothing is saved(?: and|,? so) the (?:next run asks again|Episode's Recap)|\bleaves nothing saved, so the next run asks again\b/i,
+    "a failed piece is tried 3 times, and the feed check publishes a change to an Episode's pieces (#367)",
+  ],
+  [
     /\bClaude Code (?:SessionStart|PreToolUse) hook\b/,
     "Codex runs the same hooks, from .codex/hooks.json (#308)",
   ],
@@ -174,6 +178,11 @@ describe("retired claims", () => {
     "- **No Recap, Show notes, Chapters or Margin notes written** (`::warning::`)",
     "the Recap, the Show notes, the Chapters and the Margin notes, from one call, saved",
     "or delete the file for all four, and press **Run workflow**",
+    "The feed check notices none of these, so publish an edit with",
+    "so it isn't paid for again every run, and the page shows",
+    "Nothing is saved, so the next run asks again while the Episode is",
+    "// that fails leaves nothing saved, so the next run asks again. Only a file",
+    "nothing is saved and the Episode's Recap, Show notes, Chapters",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });
