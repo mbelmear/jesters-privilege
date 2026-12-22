@@ -5,6 +5,7 @@ import {
   type Fetch,
   type TextResponse,
 } from "./download";
+import type { CoverFetch } from "./book-covers";
 import type { FeedSourceAdapter, SpotifyAccess } from "./episode-feed";
 
 // The feeds a build can read, named by FEED: the live Spreaker feed, and
@@ -64,10 +65,13 @@ export function liveSource(
     url,
     savedFiles,
     spotifyKey,
+    openLibrary,
   }: {
     url: string;
     savedFiles: string;
     spotifyKey: SpotifyAccess["key"];
+    // As `fetch`, for images too.
+    openLibrary: CoverFetch;
   },
   fetch: Fetch
 ): FeedSourceAdapter {
@@ -94,27 +98,31 @@ export function liveSource(
       return response.text();
     },
     appleLookup: fetch,
+    openLibrary,
     spotify: { fetch, key: spotifyKey },
   };
 }
 
 // A fixture shaped like the live feed: its Transcripts in a folder beside it,
 // named like the ones Spreaker serves; its saved files in another, standing in
-// for the branch; and Apple's lookup of its Episodes in a file. It never asks
-// Spotify. Its Episodes are draft copy, and `standsInFor` is the feed address
-// it pretends to be.
+// for the branch; Apple's lookup of its Episodes in a file; and what Open
+// Library answers in a third folder: every search with `search.json`, and every
+// cover with `cover.svg`. It never asks Spotify. Its Episodes are draft copy,
+// and `standsInFor` is the feed address it pretends to be.
 export function fixtureSource(
   {
     path,
     transcripts,
     savedFiles,
     appleLookup,
+    openLibrary,
     standsInFor,
   }: {
     path: string;
     transcripts: string;
     savedFiles: string;
     appleLookup: string;
+    openLibrary: string;
     standsInFor: string;
   },
   readFile: (path: string) => Promise<string>
@@ -138,6 +146,18 @@ export function fixtureSource(
       }
     },
     appleLookup: () => answer(readFile(appleLookup)),
+    async openLibrary(url) {
+      const isSearch = new URL(url).pathname === "/search.json";
+      const file = isSearch ? "search.json" : "cover.svg";
+      const text = await readFile(join(openLibrary, file));
+      return {
+        ok: true,
+        status: 200,
+        statusText: "OK",
+        text: async () => text,
+        arrayBuffer: async () => Uint8Array.from(Buffer.from(text)).buffer,
+      };
+    },
   };
 }
 

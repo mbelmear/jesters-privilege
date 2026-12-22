@@ -18,7 +18,10 @@ export type Fetch = (url: string, init?: FetchInit) => Promise<TextResponse>;
 // The network's fetch, for the build and the feed check. A hung download
 // fails (or, for a Transcript, skips) rather than stalling either; `init`
 // passes on whole, the manifest read's cache: "no-store" too (#346).
-export const fetchWithTimeout: Fetch = (url, init) =>
+export const fetchWithTimeout = (
+  url: string,
+  init?: FetchInit
+): Promise<Response> =>
   fetch(url, { ...init, signal: AbortSignal.timeout(30_000) });
 
 // What the build and the feed check download, named in their errors.

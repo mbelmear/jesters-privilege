@@ -1,3 +1,4 @@
+import { booksSaved, type SavedBook } from "./book-cards";
 import { chaptersSaved, type Chapter } from "./chapters";
 import { errorMessage } from "./download";
 import type { Episode } from "./feed";
@@ -19,6 +20,8 @@ export type ChaptersPiece =
   { status: "written"; chapters: Chapter[] } | FailedPiece;
 export type MarginNotesPiece =
   { status: "written"; notes: MarginNote[] } | FailedPiece;
+export type BookCardsPiece =
+  { status: "written"; books: SavedBook[] } | FailedPiece;
 export type FailedPiece = { status: "failed"; reason: string };
 
 // A piece left out hasn't been written yet. A cleaned Transcript that passed is
@@ -32,6 +35,8 @@ export type EpisodePieces = {
   chapters?: ChaptersPiece;
   // Written with no notes when the Episode has none to keep.
   marginNotes?: MarginNotesPiece;
+  // Written with no books when the Feed notes link none.
+  bookCards?: BookCardsPiece;
 };
 
 // The file an Episode's pieces are saved as, named as its Transcript's is
@@ -49,7 +54,13 @@ export type SavedPieces = ReadonlyMap<string, EpisodePieces>;
 
 // The pieces whose absence the build log names. A failed Transcript is named by
 // the Episode feed, which knows whether a hand-made one took its place.
-const SHOWN_PIECES = ["recap", "showNotes", "chapters", "marginNotes"] as const;
+const SHOWN_PIECES = [
+  "recap",
+  "showNotes",
+  "chapters",
+  "marginNotes",
+  "bookCards",
+] as const;
 type ShownPiece = (typeof SHOWN_PIECES)[number];
 
 const PIECES: { [P in ShownPiece]: { failed: string; missing: string } } = {
@@ -68,6 +79,10 @@ const PIECES: { [P in ShownPiece]: { failed: string; missing: string } } = {
   marginNotes: {
     failed: "Margin notes, which failed",
     missing: "No Margin notes saved yet, so these have none",
+  },
+  bookCards: {
+    failed: "Book cards, marked failed",
+    missing: "No Book cards saved yet, so these have none",
   },
 };
 
@@ -89,6 +104,7 @@ export async function loadPieces(
     showNotes: [],
     chapters: [],
     marginNotes: [],
+    bookCards: [],
   };
   const files = await Promise.all(
     episodes.map(async ({ guid, title }) => {
@@ -162,6 +178,8 @@ function toPieces(named: string, value: unknown): EpisodePieces {
     "chapters" in held ? toChaptersPiece(held.chapters) : undefined;
   const marginNotes =
     "marginNotes" in held ? toMarginNotesPiece(held.marginNotes) : undefined;
+  const bookCards =
+    "bookCards" in held ? toBookCardsPiece(held.bookCards) : undefined;
   // `{}` is a file emptied by hand, to have its pieces written again. Anything
   // else without a piece is a slip, which mustn't be written over.
   const emptied =
@@ -174,15 +192,17 @@ function toPieces(named: string, value: unknown): EpisodePieces {
     showNotes === null ||
     chapters === null ||
     marginNotes === null ||
+    bookCards === null ||
     (recap === undefined &&
       showNotes === undefined &&
       chapters === undefined &&
       marginNotes === undefined &&
+      bookCards === undefined &&
       transcript === undefined &&
       !emptied)
   ) {
     throw new Error(
-      `${named} must hold a "recap" or "showNotes", each {"status": "written", "text": "..."}, "chapters", {"status": "written", "chapters": [{"startSeconds": 83.46, "title": "..."}]}, or "marginNotes", {"status": "written", "notes": [{"kind": "scripture", "startSeconds": 83.46, "reference": "Ephesians 2:8-9"}]}, or any of them "failed" with a "reason"`
+      `${named} must hold a "recap" or "showNotes", each {"status": "written", "text": "..."}, "chapters", {"status": "written", "chapters": [{"startSeconds": 83.46, "title": "..."}]}, "marginNotes", {"status": "written", "notes": [{"kind": "scripture", "startSeconds": 83.46, "reference": "Ephesians 2:8-9"}]}, or "bookCards", {"status": "written", "books": [{"title": "...", "author": "...", "url": "https://..."}]}, or any of them "failed" with a "reason"`
     );
   }
   if (transcript === null || transcript?.status === "written") {
@@ -196,6 +216,7 @@ function toPieces(named: string, value: unknown): EpisodePieces {
     ...(showNotes && { showNotes }),
     ...(chapters && { chapters }),
     ...(marginNotes && { marginNotes }),
+    ...(bookCards && { bookCards }),
   };
 }
 
@@ -233,6 +254,17 @@ function toMarginNotesPiece(value: unknown): MarginNotesPiece | null {
   if (value.status === "written" && "notes" in value) {
     const notes = marginNotesSaved(value.notes);
     return notes && { status: "written", notes };
+  }
+  return toFailedPiece(value);
+}
+
+function toBookCardsPiece(value: unknown): BookCardsPiece | null {
+  if (typeof value !== "object" || value === null || !("status" in value)) {
+    return null;
+  }
+  if (value.status === "written" && "books" in value) {
+    const books = booksSaved(value.books);
+    return books && { status: "written", books };
   }
   return toFailedPiece(value);
 }

@@ -26,6 +26,9 @@
 # images made by scripts/images.ts
 /public/images/
 
+# Book covers saved by scripts/snapshot.ts
+/public/covers/
+
 # The feed snapshot made by scripts/snapshot.ts
 /.feed-snapshot.json
 

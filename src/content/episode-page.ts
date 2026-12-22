@@ -13,6 +13,15 @@ export const episodePage = {
   },
   chapters: "Chapters",
   showNotes: "Show notes",
+  bookCards: {
+    title: "Books",
+    coverOf: "Cover of",
+    noCover: {
+      text: "No cover to judge it by. You'll have to read it.",
+      draft: true,
+    },
+    openLibrary: { text: "Covers from Open Library", draft: true },
+  },
   transcript: {
     title: "Transcript",
     // Quoted in docs/spec.md.

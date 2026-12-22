@@ -2,6 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fetchWithTimeout } from "@/lib/download";
 import { createEpisodeFeed, fileSnapshotStore } from "@/lib/episode-feed";
+import type { ShownBook } from "@/lib/book-covers";
 import type { BuildRecord } from "@/lib/build-manifest";
 import type { EpisodeListenLink } from "@/lib/episode-listen-links";
 import type { Episode } from "@/lib/feed";
@@ -22,6 +23,7 @@ const fixture = (path: string) =>
       transcripts: "src/content/transcripts",
       savedFiles: "src/content/saved-transcripts",
       appleLookup: "src/content/apple-lookup-fixture.json",
+      openLibrary: "src/content/open-library-fixture",
       standsInFor: LIVE_FEED_URL,
     },
     readRepoFile
@@ -58,6 +60,7 @@ export const feed = createEpisodeFeed(
               SPOTIFY_CLIENT_ID: process.env.SPOTIFY_CLIENT_ID,
               SPOTIFY_CLIENT_SECRET: process.env.SPOTIFY_CLIENT_SECRET,
             }),
+          openLibrary: fetchWithTimeout,
         },
         fetchWithTimeout
       ),
@@ -82,6 +85,11 @@ export const getTranscript = (
 export const getShowNotes = (
   episode: Pick<Episode, "guid">
 ): Promise<ShowNotes> => feed.showNotes(episode);
+
+// The books an Episode's Feed notes link, each with its cover if it has one.
+export const getBookCards = (
+  episode: Pick<Episode, "guid">
+): Promise<ShownBook[]> => feed.bookCards(episode);
 
 // The Episode's Listen link in each app the show is on; the build log names
 // each one that opens the show for want of the Episode's own.

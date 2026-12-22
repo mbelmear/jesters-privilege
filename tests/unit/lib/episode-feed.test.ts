@@ -1,4 +1,8 @@
+/**
+ * @jest-environment node
+ */
 import { droppedLinks } from "@/content/dropped-links";
+import type { CoverFiles } from "@/lib/book-covers";
 import { buildRecord } from "@/lib/build-manifest";
 import type { Fetch } from "@/lib/download";
 import {
@@ -90,6 +94,7 @@ function memorySource({
       url === HOST_VTT ? answer(vtt("From the host")) : answer("", 404),
     savedFile: (fileName) => Promise.resolve(branch[fileName] ?? null),
     appleLookup: () => answer(APPLE_ANSWER),
+    openLibrary: () => Promise.reject(new Error("fetch not expected")),
     ...overrides,
   };
 }
@@ -251,18 +256,21 @@ describe("createEpisodeFeed", () => {
     const showNotes = { status: "written", text: "<p>Notes.</p>" };
     const chapters = { status: "failed", reason: "there are 3, not 4 to 8" };
     const marginNotes = { status: "written", notes: [] };
+    const bookCards = { status: "written", books: [] };
     const written = (text: string) =>
       JSON.stringify({
         recap: { status: "written", text },
         showNotes,
         chapters,
         marginNotes,
+        bookCards,
       });
     const failed = JSON.stringify({
       recap: { status: "failed", reason: "it has 1 sentence, not 2 or 3" },
       showNotes,
       chapters,
       marginNotes,
+      bookCards,
     });
     const openings = async (saved: Record<string, string>) => {
       const feed = await snapshotted(memorySource({ saved }));
@@ -281,7 +289,9 @@ describe("createEpisodeFeed", () => {
       return {
         snapshot,
         log: log.filter((m) =>
-          /Recap|Show notes|(?:Chapters|Margin notes) saved|AI-written/.test(m)
+          /Recap|Show notes|(?:Chapters|Margin notes|Book cards) saved|AI-written/.test(
+            m
+          )
         ),
       };
     };
@@ -327,6 +337,7 @@ describe("createEpisodeFeed", () => {
             showNotes,
             chapters,
             marginNotes,
+            bookCards,
           },
         ],
         [
@@ -336,6 +347,7 @@ describe("createEpisodeFeed", () => {
             showNotes,
             chapters,
             marginNotes,
+            bookCards,
           },
         ],
       ]);
@@ -348,6 +360,7 @@ describe("createEpisodeFeed", () => {
         'No Show notes saved yet, so these show their Feed notes: "Episode 3", "Episode 2", "Episode 1"',
         'No Chapters saved yet, so these have none: "Episode 3", "Episode 2", "Episode 1"',
         'No Margin notes saved yet, so these have none: "Episode 3", "Episode 2", "Episode 1"',
+        'No Book cards saved yet, so these have none: "Episode 3", "Episode 2", "Episode 1"',
       ]);
       expect((await logOf({ ...all, ...pieces(SAVED, failed) })).log).toEqual([
         'Episode "Episode 2" left without its Recap, which failed its guard: it has 1 sentence, not 2 or 3',
@@ -394,6 +407,12 @@ describe("createEpisodeFeed", () => {
         'must hold a "recap" or "showNotes"',
         JSON.stringify({ marginNotes: { status: "written" } }),
       ],
+      [
+        'must hold a "recap" or "showNotes"',
+        JSON.stringify({
+          bookCards: { status: "written", books: [{ title: "Orthodoxy" }] },
+        }),
+      ],
     ])(
       "falls back, naming the Episode and file, when the saved file %s: %s",
       async (problem, text) => {
@@ -435,6 +454,7 @@ describe("createEpisodeFeed", () => {
         'No Show notes saved yet, so these show their Feed notes: "Episode 2"',
         'No Chapters saved yet, so these have none: "Episode 2"',
         'No Margin notes saved yet, so these have none: "Episode 2"',
+        'No Book cards saved yet, so these have none: "Episode 2"',
       ]);
     });
 
@@ -899,6 +919,125 @@ describe("createEpisodeFeed", () => {
     });
   });
 
+  describe("each Episode's Book cards", () => {
+    const FRAME = {
+      title: "Orthodoxy",
+      author: "G. K. Chesterton",
+      url: "https://example.com/orthodoxy?ref=dan",
+    };
+    const NAMELESS = { title: "A Pamphlet", url: "https://example.org/" };
+
+    // Episode 2 with `bookCards` saved, as a build that saves covers shows
+    // it, or, with `files` null, as the feed check looks it up.
+    async function shown(
+      bookCards: unknown,
+      files: CoverFiles | null = {
+        overrides: async () => [],
+        readOverride: async () => new Uint8Array(),
+        save: async (name) => ({
+          src: `/covers/${name}.webp`,
+          width: 200,
+          height: 300,
+        }),
+      }
+    ) {
+      const asked: string[] = [];
+      const source = memorySource({
+        saved: {
+          [`${encodeURIComponent(SAVED)}.json`]: JSON.stringify({ bookCards }),
+        },
+        // Made up, in the shape Open Library's search answers.
+        openLibrary: async (url) => {
+          asked.push(url);
+          return Response.json({
+            docs: [
+              {
+                title: "Orthodoxy",
+                author_name: ["Gilbert Keith Chesterton"],
+                cover_i: 1,
+              },
+            ],
+          });
+        },
+      });
+      const { store } = memoryFiles();
+      const feed = createEpisodeFeed(source, store, {
+        listen: SHOW,
+        droppedLinks,
+        warn: quiet,
+      });
+      const warn = jest.fn<void, [string]>();
+      await store.write(
+        await feed.lookUp({ warn, ...(files && { covers: files }) })
+      );
+      return {
+        books: await feed.bookCards({ guid: SAVED }),
+        none: await feed.bookCards({ guid: CAPTIONED }),
+        asked,
+        log: warn.mock.calls
+          .map(([message]) => message)
+          .filter((m) => /Book card for|Book cards, /.test(m)),
+      };
+    }
+
+    it("carry each book with the Jesters' link, and the cover the build saved", async () => {
+      const { books, none, log } = await shown({
+        status: "written",
+        books: [FRAME, NAMELESS],
+      });
+      expect(books).toEqual([
+        {
+          ...FRAME,
+          cover: {
+            src: "/covers/example-com-orthodoxy-ref-dan.webp",
+            width: 200,
+            height: 300,
+            fromOpenLibrary: true,
+          },
+        },
+        { ...NAMELESS, author: null, cover: null },
+      ]);
+      expect(none).toEqual([]);
+      expect(log).toEqual([]);
+    });
+
+    it("ask for no cover where none is saved, as in the feed check", async () => {
+      const { books, asked } = await shown(
+        { status: "written", books: [FRAME] },
+        null
+      );
+      expect(asked).toEqual([]);
+      expect(books).toEqual([{ ...FRAME, cover: null }]);
+    });
+
+    it("are none when marked failed, and the log says why", async () => {
+      const { books, log } = await shown({
+        status: "failed",
+        reason: "by hand",
+      });
+      expect(books).toEqual([]);
+      expect(log).toEqual([
+        'Episode "Episode 2" left without its Book cards, marked failed: by hand',
+      ]);
+    });
+
+    it("leave out a hand edit's link that isn't a web address, or that another card has, and the log says so", async () => {
+      const { books, log } = await shown({
+        status: "written",
+        books: [
+          FRAME,
+          { title: "Again", url: FRAME.url },
+          { title: "Sneaky", url: "javascript:alert(1)" },
+        ],
+      });
+      expect(books.map(({ title }) => title)).toEqual(["Orthodoxy"]);
+      expect(log).toEqual([
+        'Episode "Episode 2" left without its Book card for "Again": another card has its link',
+        'Episode "Episode 2" left without its Book card for "Sneaky": its link, javascript:alert(1), isn\'t a web address',
+      ]);
+    });
+  });
+
   it("reads back each Episode's Listen links from the apps' lookups", async () => {
     const feed = await snapshotted();
     const [, saved, captioned] = await feed.episodes();
@@ -1128,7 +1267,7 @@ describe("fileSnapshotStore", () => {
     const { files, store } = memoryFiles();
     files.set(".feed-snapshot.json", JSON.stringify({ lookups: {} }));
     await expect(store.read()).rejects.toThrow(
-      "The feed snapshot .feed-snapshot.json must hold the feed's text, its Transcripts, its AI-written pieces and the apps' lookups"
+      "The feed snapshot .feed-snapshot.json must hold the feed's text, its Transcripts, its AI-written pieces, their books' covers and the apps' lookups"
     );
   });
 });

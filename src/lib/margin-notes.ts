@@ -237,7 +237,10 @@ export function checkNamedNotes(
 
 // Whether `text` says `named`'s words in a row, either one's possessive
 // "'s" aside: "Calvin's Institutes" names Calvin.
-function holds(text: readonly string[], named: readonly string[]): boolean {
+export function holds(
+  text: readonly string[],
+  named: readonly string[]
+): boolean {
   const bare = (word: string | undefined) => word?.replace(/'s$/, "");
   return (
     named.length > 0 &&
@@ -325,13 +328,15 @@ export function noteProblem(
     return placeProblem(note.reference, note.startSeconds, cues);
   }
   const { url } = note;
-  const web =
-    url === undefined || /^https?:$/.test(URL.parse(url)?.protocol ?? "");
+  const web = url === undefined || isWebAddress(url);
   return (
     cueProblem(note.startSeconds, cues) ??
     (web ? null : `its link, ${url}, isn't a web address`)
   );
 }
+
+export const isWebAddress = (url: string) =>
+  /^https?:$/.test(URL.parse(url)?.protocol ?? "");
 
 const cueProblem = (
   at: number,
@@ -375,7 +380,7 @@ function nearText(
 }
 
 // Lowercase words and numbers: "Ephesians 2:8," is "ephesians", "2", "8".
-function words(text: string): string[] {
+export function words(text: string): string[] {
   return text
     .toLowerCase()
     .replace(/[’‘]/g, "'")

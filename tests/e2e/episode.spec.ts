@@ -71,6 +71,44 @@ test.describe("Episode page", () => {
     await expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
 
+  test("shows Book cards with covers from the site itself, opening the Jesters' links", async ({
+    page,
+    baseURL,
+  }) => {
+    const images: string[] = [];
+    page.on("request", (request) => {
+      if (request.resourceType() === "image") images.push(request.url());
+    });
+    await page.goto("/episodes/4");
+    const books = page.getByRole("region", { name: "Books" });
+    await books.scrollIntoViewIfNeeded();
+    const cover = books.getByRole("img", { name: "Cover of Summa Theologiae" });
+    await expect
+      .poll(() =>
+        cover.evaluate((img) => (img as HTMLImageElement).naturalWidth)
+      )
+      .toBeGreaterThan(0);
+    const { origin } = new URL(baseURL ?? "");
+    expect(images.filter((url) => url.includes("/covers/"))).toHaveLength(1);
+    expect(images.filter((url) => new URL(url).origin !== origin)).toEqual([]);
+
+    // The whole card is the link: a tap on the cover opens it.
+    const link = books.getByRole("link", { name: "Summa Theologiae" });
+    const hit = await cover.evaluate((img) => {
+      const { x, y, width, height } = img.getBoundingClientRect();
+      return document
+        .elementFromPoint(x + width / 2, y + height / 2)
+        ?.closest("a")
+        ?.getAttribute("href");
+    });
+    expect(hit).toBe("https://www.newadvent.org/summa/3168.htm");
+    await expect(link).toHaveAttribute("href", hit ?? "");
+    await expect(books.getByRole("listitem")).toHaveCount(2);
+    await expect(
+      books.getByRole("link", { name: "Orthodoxy" })
+    ).toHaveAttribute("href", "https://www.gutenberg.org/ebooks/130");
+  });
+
   test("steps through the Episodes with next and previous", async ({
     page,
   }) => {
@@ -149,6 +187,15 @@ test.describe("Episode page", () => {
     }) => {
       await page.emulateMedia({ colorScheme });
       await page.goto("/episodes/3");
+      const results = await new AxeBuilder({ page }).analyze();
+      expect(results.violations).toEqual([]);
+    });
+
+    // Episode 3 has none, and a Book card without a cover sets words on a
+    // color of its own.
+    test(`has none with Book cards (${colorScheme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme });
+      await page.goto("/episodes/4");
       const results = await new AxeBuilder({ page }).analyze();
       expect(results.violations).toEqual([]);
     });

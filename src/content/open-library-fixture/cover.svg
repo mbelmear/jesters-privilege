@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">
+  <!-- Made up for the test Episodes: no real edition's cover. -->
+  <rect width="400" height="600" fill="#5b1f2a"/>
+  <rect x="22" y="22" width="356" height="556" fill="none" stroke="#d9b36c" stroke-width="4"/>
+  <g fill="#d9b36c">
+    <path d="M200 250 260 330 200 410 140 330Z"/>
+    <path d="M200 60 212 76 200 92 188 76Z"/>
+    <path d="M200 508 212 524 200 540 188 524Z"/>
+  </g>
+  <path d="M200 278 239 330 200 382 161 330Z" fill="#5b1f2a"/>
+  <g fill="#f4e7cb" font-family="Georgia, 'Liberation Serif', 'DejaVu Serif', serif" text-anchor="middle">
+    <text x="200" y="150" font-size="46">SUMMA</text>
+    <text x="200" y="202" font-size="38">THEOLOGIAE</text>
+    <text x="200" y="478" font-size="28">Thomas Aquinas</text>
+  </g>
+</svg>
