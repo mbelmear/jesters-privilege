@@ -19,7 +19,7 @@ const abolition: SavedBook = {
 const NAME = "example-com-dp-B0ABC-ref-dan";
 
 // Made up from Open Library's answer of 2026-12-21 for "The Abolition of Man"
-// by "C. S. Lewis": 4 of its 16 books, those that aren't it moved first.
+// by "C. S. Lewis": 4 of its 16 books, the ones to pass over moved first.
 const ABOLITION = madeUpResponse({
   docs: [
     {
@@ -385,6 +385,18 @@ describe("findCovers", () => {
         false,
         false,
       ]);
+    });
+
+    it("named as the log asks for a second link wins in any order", async () => {
+      const again = { ...abolition, url: `${abolition.url}/` };
+      const { log } = await lookUp([abolition, again]);
+      const name = /named (\S+)\.jpg/.exec(log[1])?.[1] ?? "";
+      const overrides = { [`${NAME}.jpg`]: "plain", [`${name}.jpg`]: "own" };
+      for (const books of [[abolition, again], [again, abolition], [again]]) {
+        const { covers, saved } = await lookUp(books, { overrides });
+        const shown = covers.get(again.url)?.src.replace(/^.*\/|\.webp$/g, "");
+        expect(saved[shown ?? ""]).toBe("own");
+      }
     });
 
     it("fails the build when it isn't an image", async () => {

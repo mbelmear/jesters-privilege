@@ -114,9 +114,10 @@ export async function findCovers(
     // Two links can give one name, so a later one's cover gets a file of its
     // own, while an image added for that name serves both.
     const plain = coverName(book.url);
-    const name = names.has(plain) ? `${plain}-${hashOf(book.url)}` : plain;
+    const own = `${plain}-${hashOf(book.url)}`;
+    const name = names.has(plain) ? own : plain;
     names.add(name);
-    const override = overrides.get(name) ?? overrides.get(plain);
+    const override = overrides.get(own) ?? overrides.get(plain);
     if (override !== undefined) {
       used.add(override);
       const saved = await files.save(name, await files.readOverride(override));
@@ -338,7 +339,8 @@ function nameParts(name: string): { names: string[]; suffix: string } {
     : { names, suffix: "" };
 }
 
-const agrees = (a: string, b = "") => a.startsWith(b) || b.startsWith(a);
+const agrees = (a: string, b: string | undefined) =>
+  b !== undefined && (a.startsWith(b) || b.startsWith(a));
 
 // A title's or name's words without accents: "Summa theologiæ" is "summa",
 // "theologiae".

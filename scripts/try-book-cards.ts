@@ -1,5 +1,5 @@
-// What the Book cards' guard makes of samples on a live Episode, and whether
-// Open Library has each kept book's cover. Asks Claude for nothing and saves
+// What the Book cards' guard makes of samples on a live Episode, and which
+// cover each kept book would get. Asks Claude for nothing and saves
 // nothing. The books are checked against the Transcript, and the Feed notes of
 // the live Episode its file name is for. Logic: src/lib/try-book-cards.ts.
 // Usage (docs/deploy.md, Episode writer, says where the live ones are), with a

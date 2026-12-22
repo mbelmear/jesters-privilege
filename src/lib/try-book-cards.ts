@@ -1,5 +1,5 @@
 // What the Book cards' guard makes of samples on a real Episode, and the cover
-// Open Library has for each book it keeps, to try a change to either on Feed
+// each book it keeps would get, to try a change to either on Feed
 // notes nobody made up for its tests. Run by scripts/try-book-cards.ts.
 import {
   booksAnswered,
