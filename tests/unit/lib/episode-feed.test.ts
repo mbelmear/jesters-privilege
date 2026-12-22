@@ -3,7 +3,7 @@
  */
 import { droppedLinks } from "@/content/dropped-links";
 import type { CoverFiles } from "@/lib/book-covers";
-import { buildRecord } from "@/lib/build-manifest";
+import { buildRecord, compareRecords } from "@/lib/build-manifest";
 import type { Fetch } from "@/lib/download";
 import {
   createEpisodeFeed,
@@ -1128,6 +1128,17 @@ describe("createEpisodeFeed", () => {
     expect(await (await snapshotted(source)).record()).toEqual(
       buildRecord(snapshot)
     );
+  });
+
+  it("rebuilds for no first file that holds only failures", async () => {
+    const recap = { status: "failed", reason: "529 overloaded", tries: 1 };
+    const saved = {
+      [`${encodeURIComponent(SAVED)}.json`]: JSON.stringify({ recap }),
+    };
+    const live = await (await snapshotted()).record();
+    const fresh = await (await snapshotted(memorySource({ saved }))).record();
+    expect(fresh.pieces).toHaveProperty([SAVED]);
+    expect(compareRecords(live, fresh).rebuild).toBe(false);
   });
 
   it("records no newest Episode for a feed that has none", async () => {

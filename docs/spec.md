@@ -143,7 +143,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
   - every push to `main`
   - a feed check **every hour**, started by the Worker's Cron Trigger with GitHub's schedule as a backstop (ADR 0004), which rebuilds when the newest Episode differs from what's deployed, or when an Episode has gained a Transcript or an Episode Listen link since (ADR 0003) or its AI-written pieces have changed (#367)
   - a manual **Run workflow** button
-- The site publishes a small build manifest (the identity of the newest Episode it was built with, and which Episodes it had Transcripts and Episode Listen links for), which the feed check compares against.
+- The site publishes a small build manifest (the identity of the newest Episode it was built with, which Episodes it had Transcripts and Episode Listen links for, and a digest of each one's AI-written pieces), which the feed check compares against.
 - If the feed can't be reached or fails validation, the build fails and the last good deploy stays live. A failed workflow emails whoever GitHub notifies for that run (`docs/deploy.md`, Triggers).
 - Every pull request gets two Cloudflare **preview URLs**, posted on the pull request, one with the real Episodes and one with the fixture's, except one changing only `docs/**` or top-level Markdown, which has no page to preview.
 - Review and merge policy:

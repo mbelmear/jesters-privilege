@@ -4,10 +4,10 @@
 // then the Recap, the Show notes, the Chapters, the Margin notes and the Book
 // cards from it. A piece publishes with no one reading it first, so a guard
 // checks it against its sources before it's saved; one that fails is saved as
-// failed, with why, and the page uses that piece's fallback. A saved piece is
-// never written again, so a hand edit sticks, and the raw Transcript is only
-// ever read. Run by scripts/episode-writer.ts in
-// .github/workflows/transcribe.yml.
+// failed, with why, and the page uses that piece's fallback until a later run's
+// try passes (MAX_TRIES). A written piece is never written again, so a hand
+// edit sticks, and the raw Transcript is only ever read. Run by
+// scripts/episode-writer.ts in .github/workflows/transcribe.yml.
 import {
   booksAnswered,
   checkBooks,
@@ -247,28 +247,30 @@ const WRITING_PIECES = [
 ] as const;
 type WritingPiece = (typeof WRITING_PIECES)[number];
 type PieceName = keyof EpisodePieces;
-const PIECES: { [P in PieceName]: { name: string; failed: string } } = {
+const PIECE_WORDS: {
+  [P in PieceName]: { name: string; fallback: string };
+} = {
   transcript: {
     name: "cleaned Transcript",
-    failed: "failed its guard, so its page shows the raw one",
+    fallback: "failed its guard, so its page shows the raw one",
   },
   recap: {
     name: "Recap",
-    failed: "failed its guard, so its page goes without one",
+    fallback: "failed its guard, so its page goes without one",
   },
   showNotes: {
     name: "Show notes",
-    failed: "failed their guard, so its page shows its Feed notes",
+    fallback: "failed their guard, so its page shows its Feed notes",
   },
   chapters: {
     name: "Chapters",
-    failed: "failed their guard, so its page has none",
+    fallback: "failed their guard, so its page has none",
   },
   marginNotes: {
     name: "Margin notes",
-    failed: "failed to be checked, so its page has none",
+    fallback: "failed to be checked, so its page has none",
   },
-  bookCards: { name: "Book cards", failed: "failed, so its page has none" },
+  bookCards: { name: "Book cards", fallback: "failed, so its page has none" },
 };
 
 const lacksWriting = ({ pieces }: SavedWork) =>
@@ -359,7 +361,7 @@ async function writePieces(
       const why = `${cleanup.reason} ${triesOf(transcript)}`;
       if (cleanup.status === "refused") {
         io.log(
-          `::notice::The cleaned Transcript of "${title}" ${PIECES.transcript.failed}: ${why}`
+          `::notice::The cleaned Transcript of "${title}" ${PIECE_WORDS.transcript.fallback}: ${why}`
         );
       } else {
         const waits = isLacking(transcript);
@@ -381,20 +383,20 @@ async function writePieces(
       ? { vtt: raw, cleaned: false }
       : { vtt: cleaned, cleaned: true };
   const before = pieces;
-  const failed = (piece: WritingPiece, reason: string) =>
+  const unwritten = (piece: WritingPiece, reason: string) =>
     failedAgain(before[piece], reason);
   let written: WrittenPieces;
   let unanswered: string | null = null;
   try {
-    written = await writingFor(episode, source, failed, io, model, copy);
+    written = await writingFor(episode, source, before, io, model, copy);
   } catch (error: unknown) {
     unanswered = oneLine(errorMessage(error));
     written = {
-      recap: failed("recap", unanswered),
-      showNotes: failed("showNotes", unanswered),
-      chapters: failed("chapters", unanswered),
-      marginNotes: failed("marginNotes", unanswered),
-      bookCards: failed("bookCards", unanswered),
+      recap: unwritten("recap", unanswered),
+      showNotes: unwritten("showNotes", unanswered),
+      chapters: unwritten("chapters", unanswered),
+      marginNotes: unwritten("marginNotes", unanswered),
+      bookCards: unwritten("bookCards", unanswered),
     };
   }
   // One call writes them all, so one already saved is kept over the new one.
@@ -408,19 +410,19 @@ async function writePieces(
     return;
   }
   for (const piece of lacking) {
-    const { name, failed } = PIECES[piece];
+    const { name, fallback } = PIECE_WORDS[piece];
     const result = written[piece];
     io.log(
       result.status === "written"
         ? `::notice::Saved the ${name} of "${title}" in ${piecesFile}`
-        : `::notice::The ${name} of "${title}" ${failed}: ${result.reason} ${triesOf(result)}`
+        : `::notice::The ${name} of "${title}" ${fallback}: ${result.reason} ${triesOf(result)}`
     );
   }
 }
 
 // "Recap, Show notes and Chapters".
 function listed(pieces: readonly PieceName[], joiner: "and" | "or"): string {
-  const names = pieces.map((piece) => PIECES[piece].name);
+  const names = pieces.map((piece) => PIECE_WORDS[piece].name);
   const last = names.pop() ?? "";
   return names.length === 0 ? last : `${names.join(", ")} ${joiner} ${last}`;
 }
@@ -444,9 +446,9 @@ async function reportGivenUp(
   const lines = failures.map(
     // As code, so nothing in it reads as Markdown or a mention.
     ({ name, piece }) =>
-      `- ${PIECES[name].name}: \`${piece.reason.replaceAll("`", "'")}\``
+      `- ${PIECE_WORDS[name].name}: \`${piece.reason.replaceAll("`", "'")}\``
   );
-  const body = `The Episode writer gave up on these AI-written pieces of "${title}" after ${MAX_TRIES} tries, so its page goes without them. Each with its last failure:
+  const body = `The Episode writer gave up on these AI-written pieces of "${title}" after ${MAX_TRIES} tries, so its page keeps what it shows without them. Each with its last failure:
 
 ${lines.join("\n")}
 
@@ -464,7 +466,7 @@ To have one tried again once its cause is fixed, take it out of \`${fileName}\` 
     return;
   }
   io.log(
-    `::error::Gave up on the ${listed(gaveUp, "and")} of "${title}" after ${MAX_TRIES} tries, and opened an issue`
+    `::error::Gave up on the ${listed(gaveUp, "and")} of "${title}" after ${MAX_TRIES} tries, and reported it in an issue`
   );
 }
 
@@ -502,16 +504,18 @@ async function cleanedTranscript(
 }
 
 // The Episode's Recap, Show notes, Chapters, Margin notes and Book cards, each
-// guarded; `failed` makes the failure of one its guard refuses. Throws when the
-// model gave none.
+// guarded; `before` holds what's saved of them. Throws when the model gave
+// none.
 async function writingFor(
   episode: WritableEpisode,
   { vtt, cleaned }: TranscriptText,
-  failed: (piece: WritingPiece, reason: string) => FailedPiece,
+  before: EpisodePieces,
   io: EpisodeWriterIO,
   model: EpisodeModel,
   copy: WriterCopy
 ): Promise<WrittenPieces> {
+  const failed = (piece: WritingPiece, reason: string) =>
+    failedAgain(before[piece], reason);
   const sources = sourcesOf(episode, vtt);
   const links = keptLinks(episode.feedNotesHtml, copy.droppedLinks);
   const answer = parseWritingAnswer(
@@ -534,12 +538,16 @@ async function writingFor(
     episode.title
   );
   // The model's notes in the Show notes give way to the kept ones, after
-  // the guard has seen whatever link the model put in them.
+  // the guard has seen whatever link the model put in them. The kept ones are
+  // those already saved, if any. When there are none for want of a check, the
+  // model's stay for the next try's to confirm; a build shows none until then.
   const written = showNotesHtml(answer.showNotes);
-  const showNotes = withConfirmedNotes(
-    written,
-    marginNotes.status === "written" ? marginNotes.notes : []
-  );
+  const kept =
+    before.marginNotes?.status === "written" ? before.marginNotes : marginNotes;
+  const showNotes =
+    kept.status === "written"
+      ? withConfirmedNotes(written, kept.notes)
+      : written;
   const showNotesFailure =
     showNotesProblem(written, episode, copy) ??
     showNotesProblem(showNotes, episode, copy);

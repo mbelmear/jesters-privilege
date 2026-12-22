@@ -137,7 +137,7 @@ export function compareRecords(
     };
   }
   const rewritten = new Set([
-    ...changed(live.pieces, fresh.pieces),
+    ...changed(live.pieces, fresh.pieces, digest(writtenOnly({}))),
     ...changed(live.cleanedTranscripts, fresh.cleanedTranscripts),
   ]);
   if (rewritten.size > 0) {
@@ -153,9 +153,10 @@ export function compareRecords(
   };
 }
 
-// The Episodes whose digest is new or differs.
-const changed = (live: Digests, fresh: Digests) =>
-  Object.keys(fresh).filter((guid) => fresh[guid] !== live[guid]);
+// The Episodes whose digest is new or differs. `none` is the digest of a file
+// that shows a visitor nothing, as an Episode with no file does.
+const changed = (live: Digests, fresh: Digests, none?: string) =>
+  Object.keys(fresh).filter((guid) => fresh[guid] !== (live[guid] ?? none));
 
 export function parseBuildManifest(value: unknown): BuildManifest {
   if (typeof value !== "object" || value === null) {

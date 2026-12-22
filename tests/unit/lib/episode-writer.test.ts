@@ -908,7 +908,7 @@ describe("runEpisodeWriter", () => {
       expect(issues[0].body).toContain("`ep-3.json`");
       expect(issues[0].body).not.toContain("Show notes:");
       expect(log).toContain(
-        '::error::Gave up on the Recap of "Mockery and the Prophets" after 3 tries, and opened an issue'
+        '::error::Gave up on the Recap of "Mockery and the Prophets" after 3 tries, and reported it in an issue'
       );
     });
 
@@ -1897,6 +1897,54 @@ describe("runEpisodeWriter", () => {
       name: "The Abolition of Man",
       link: LINK,
     };
+
+    const showNotesWith = (name: string) =>
+      `Dan and a friend <span data-note="person">${name}</span> talk.`;
+
+    it("holds a retried Show notes' notes to the Margin notes already saved", async () => {
+      const files = {
+        "ep-3.json": JSON.stringify({
+          showNotes: { status: "failed", reason: "they have no words" },
+          marginNotes: {
+            status: "written",
+            notes: [{ kind: "person", startSeconds: 4, name: "C.S. Lewis" }],
+          },
+        }),
+      };
+      const { io, showNotes } = branch({
+        files,
+        answers: [
+          answer(PASSING, { jesters: ["Dan"] }, [showNotesWith("C.S. Lewis")]),
+        ],
+      });
+      await runEpisodeWriter([prophets], io, copy, scheduled);
+      expect(showNotes("ep-3")).toEqual({
+        status: "written",
+        text: `<p>${showNotesWith("C.S. Lewis")}</p>`,
+      });
+    });
+
+    it("keeps the Show notes' notes for the next try when the Margin notes fail", async () => {
+      const { io, showNotes, marginNotes } = branch({
+        answers: [
+          answer(
+            PASSING,
+            { jesters: ["Dan"] },
+            [showNotesWith("C.S. Lewis")],
+            undefined,
+            [{ at: 0, reference: "Ephesians 2:8" }]
+          ),
+        ],
+        // Made up.
+        passages: { "Ephesians 2:8": new Error("The ESV API answered 503") },
+      });
+      await runEpisodeWriter([prophets], io, copy, scheduled);
+      expect(marginNotes("ep-3")).toMatchObject({ status: "failed" });
+      expect(showNotes("ep-3")).toEqual({
+        status: "written",
+        text: `<p>${showNotesWith("C.S. Lewis")}</p>`,
+      });
+    });
 
     it("puts a kept note in the Show notes as it's saved, with its link, and takes out one it doesn't keep", async () => {
       const { showNotes } = await notesFor(
