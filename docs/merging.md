@@ -160,7 +160,7 @@ npm run pr-status -- <pr-number>                           # optional: wait for 
 - **A flaky test:** it names each browser test that passed only on a retry, without failing for it (`src/lib/pr-gate/flaky-checks.ts`).
 - **A push during the wait** stops it (`refuseMoved` in `src/lib/pr-gate/snapshot.ts`), so run it again for the new head: `gh` reads the checks of whatever head the PR has now.
 - **No `PR gate` status:** it fails the head two minutes after the other checks finish, linking the gate's run (`src/lib/pr-gate/gate-status.ts`).
-- **A stale failed `PR gate` status:** one set before the latest passed review is waited out the same way, for the status that review's gate run sets (`gateAge`). So is one that run replaces between `pr-status`'s two reads of it.
+- **A stale failed `PR gate` status:** one set before the latest passed review is waited out the same way, for the status that review's gate run sets (`gateAge`). So is one replaced between `pr-status`'s two reads of it.
 - **A cancelled check:** `gh` alone counts one as passing, so rerun it from the link printed. The exception is the gate's own job, "Set the PR gate status", once the `PR gate` status passed or says the head has no passed review: its workflow cancels a run when a newer one starts for the PR, as a `review-passed` comment soon after the PR opens does, or a comment edited soon after a push, and the newer run set the status (`superseded` in `src/lib/pr-gate/failed-checks.ts`).
 
 ### Pushes after a review

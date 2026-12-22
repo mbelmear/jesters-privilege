@@ -1,10 +1,11 @@
-// npm run pr-status: wait for a PR's head to finish CI and get its preview,
+// npm run pr-status: wait for a PR's head to finish CI and get its previews,
 // then report every check, each browser test that passed only on a retry, the
 // previews built from that head, and whether it merges cleanly with main. A
 // push during the wait stops it. A head without the `PR gate` status fails,
 // since main's ruleset requires it, after waiting for it, and for a newer one
-// when a failed status predates the latest passed review. A head that lacks
-// only a passed review passes here, not in mark-ready. Read-only.
+// when a failed status predates the latest passed review or was replaced as it
+// was read. A head that lacks only a passed review passes here, not in
+// mark-ready. Read-only.
 import { anyFailed, failedCheckReport, onlyUnreviewed } from "./failed-checks";
 import {
   gateMissingReport,
@@ -152,7 +153,8 @@ export async function waitForHead(
   const result = (): HeadStatus["result"] => {
     if (merges !== "yes") return "failed";
     if (passed) return "passed";
-    // A stale status was set before the review, so it can't say one is missing.
+    // A stale status was set before the review, or has been replaced since, so
+    // it can't say one is missing.
     return age === "current" && onlyUnreviewed(checks)
       ? "awaits review"
       : "failed";
