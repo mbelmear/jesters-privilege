@@ -102,7 +102,8 @@ export type EpisodeWriterIO = {
   lookUpPassage: LookUpPassage | null;
   // Writes the file to the transcripts branch's checkout.
   save: (fileName: string, text: string) => Promise<void>;
-  // Opens a GitHub issue. Throws when it can't.
+  // Opens a GitHub issue, or adds to the open one of that title. Throws when it
+  // can't.
   openIssue: (title: string, body: string) => Promise<void>;
   // Workflow-command log lines (::notice::, ::warning::, ::error::).
   log: (line: string) => void;
@@ -427,7 +428,7 @@ function listed(pieces: readonly PieceName[], joiner: "and" | "or"): string {
   return names.length === 0 ? last : `${names.join(", ")} ${joiner} ${last}`;
 }
 
-// Opens one issue for the pieces of an Episode this run gave up, with each
+// Reports in one issue the pieces of an Episode this run gave up, with each
 // one's last reason. When it can't, each gets its last try back, so the next
 // run opens it: an issue lost here would never be opened again.
 async function reportGivenUp(
@@ -537,20 +538,22 @@ async function writingFor(
     io,
     episode.title
   );
-  // The model's notes in the Show notes give way to the kept ones, after
-  // the guard has seen whatever link the model put in them. The kept ones are
-  // those already saved, if any. When there are none for want of a check, the
-  // model's stay for the next try's to confirm; a build shows none until then.
+  // The model's notes in the Show notes give way to the kept ones, after the
+  // guard has seen whatever link the model put in them. The kept ones are those
+  // already saved, if any. When there are none for want of a check, the model's
+  // stay for a later try's notes to match; a build shows none until then, so
+  // the guard reads the Show notes without them too.
   const written = showNotesHtml(answer.showNotes);
   const kept =
     before.marginNotes?.status === "written" ? before.marginNotes : marginNotes;
-  const showNotes =
-    kept.status === "written"
-      ? withConfirmedNotes(written, kept.notes)
-      : written;
+  const confirmed = withConfirmedNotes(
+    written,
+    kept.status === "written" ? kept.notes : []
+  );
+  const showNotes = kept.status === "written" ? confirmed : written;
   const showNotesFailure =
     showNotesProblem(written, episode, copy) ??
-    showNotesProblem(showNotes, episode, copy);
+    showNotesProblem(confirmed, episode, copy);
   const books = checkBooks(answer.books, {
     feedNotes: sources.feedNotes,
     links,

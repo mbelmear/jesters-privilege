@@ -154,7 +154,8 @@ export function compareRecords(
 }
 
 // The Episodes whose digest is new or differs. `none` is the digest of a file
-// that shows a visitor nothing, as an Episode with no file does.
+// that shows a visitor nothing, as an Episode with no file does; a cleaned
+// Transcript always shows something, so it has none.
 const changed = (live: Digests, fresh: Digests, none?: string) =>
   Object.keys(fresh).filter((guid) => fresh[guid] !== (live[guid] ?? none));
 

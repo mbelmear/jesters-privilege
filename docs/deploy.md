@@ -75,7 +75,7 @@ What a run logs, and what to do:
 - **Margin notes that failed to be checked** (`::notice::`, with the reason): the ESV API couldn't answer, or the step had no `ESV_API_KEY`, which the writer's step gets from the repository secret as the Passage endpoint does (pull requests get none). It is saved as failed under `marginNotes`, and the page has none.
 - **A Book card left out, or its author** (`::notice::`, with the title and why): the Feed notes don't hold its link or say its title, the title is another link's, it names the Jesters' church, or another card has its link. A card whose author neither the Feed notes nor the Transcript names is kept without one. `npm run try-book-cards -- <transcript.vtt> <file>` says what the guard makes of a list, and which cover Open Library has for each book, given the Transcript, named as the branch names it, and a file with the list on one line.
 - **No Recap, Show notes, Chapters, Margin notes or Book cards written** (`::notice::`, naming those the Episode lacked): Claude declined, was unreachable, or the key or the spend limit stopped it. Each is saved as failed, a try gone.
-- **Gave up on a piece and opened an issue** (`::error::`): its third try failed (The failure issue, above). The run fails.
+- **Gave up on a piece and reported it in an issue** (`::error::`): its third try failed (The failure issue, above). The run fails.
 - **Pieces left as they are** (`::warning::`): the Episode's `.json` can't be read, after a slip in a hand edit. Mend it; the writer never writes over one.
 - **A piece that couldn't be saved** (`::error::`) fails the run.
 

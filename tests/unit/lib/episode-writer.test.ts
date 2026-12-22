@@ -1946,6 +1946,33 @@ describe("runEpisodeWriter", () => {
       });
     });
 
+    it.each([
+      [
+        "inside a note",
+        `They read <span data-note="book"><a href="${LINK}">The Abolition of Man</a></span> aloud.`,
+      ],
+      [
+        "around a note",
+        `They read <a href="${LINK}"><span data-note="book">The Abolition of Man</span></a> aloud.`,
+      ],
+    ])(
+      "fails the Show notes when the Margin notes fail and a kept link is only %s",
+      async (_, paragraph) => {
+        const { piece, showNotes } = await notesFor([BOOK], {
+          showNotes: [paragraph],
+          marginNotes: [{ at: 0, reference: "Ephesians 2:8" }],
+          // Made up.
+          passages: { "Ephesians 2:8": new Error("The ESV API answered 503") },
+        });
+        expect(piece).toMatchObject({ status: "failed" });
+        expect(showNotes("ep-3")).toEqual({
+          status: "failed",
+          reason: `they lack the link ${LINK}`,
+          tries: 1,
+        });
+      }
+    );
+
     it("puts a kept note in the Show notes as it's saved, with its link, and takes out one it doesn't keep", async () => {
       const { showNotes } = await notesFor(
         [LEWIS, BOOK, { ...LEWIS, at: 0, name: "Van Til" }],
