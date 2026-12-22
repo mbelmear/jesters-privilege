@@ -82,6 +82,16 @@ describe("describeDifference", () => {
     ).toBe("resized  phone-light.png  390×3462 → 390×3618 screen px");
   });
 
+  it("rounds a phone's shot of an odd size to whole screen pixels", () => {
+    expect(
+      describeDifference("phone-light.png", {
+        kind: "resized",
+        before: { width: 780, height: 6923 },
+        after: { width: 780, height: 7237 },
+      })
+    ).toBe("resized  phone-light.png  390×3462 → 390×3619 screen px");
+  });
+
   it("keeps every changed pixel of a phone's shot in its rectangle", () => {
     expect(
       describeDifference("phone-dark-clicked-footer.png", {

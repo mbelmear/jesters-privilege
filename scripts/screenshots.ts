@@ -268,9 +268,9 @@ async function shootElements(
     // the element sits on the full page.
     const box = await tab.locator(selector).first().boundingBox();
     if (!box) throw new Error(`${page} shows nothing matching ${selector}`);
-    const part = path(selector.replace(/[^a-z0-9]+/gi, "-"));
-    await tab.screenshot({ path: part, fullPage: true, clip: box });
-    console.log(part);
+    const file = path(selector.replace(/[^a-z0-9]+/gi, "-"));
+    await tab.screenshot({ path: file, fullPage: true, clip: box });
+    console.log(file);
   }
 }
 
