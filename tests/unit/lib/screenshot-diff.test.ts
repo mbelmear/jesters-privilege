@@ -52,21 +52,62 @@ describe("compareImages", () => {
 
 describe("describeDifference", () => {
   it("names each kind of difference on one line", () => {
-    expect(describeDifference("phone-light.png", { kind: "same" })).toBe(
-      "same     phone-light.png"
+    expect(describeDifference("desktop-light.png", { kind: "same" })).toBe(
+      "same     desktop-light.png"
     );
     expect(
-      describeDifference("phone-light.png", {
+      describeDifference("desktop-light.png", {
         kind: "changed",
         region: { x: 298, y: 750, width: 236, height: 40 },
       })
-    ).toBe("changed  phone-light.png  236×40 at (298, 750)");
+    ).toBe("changed  desktop-light.png  236×40 at (298, 750) screen px");
+    expect(
+      describeDifference("desktop-dark.png", {
+        kind: "resized",
+        before: { width: 1280, height: 2577 },
+        after: { width: 1280, height: 2705 },
+      })
+    ).toBe("resized  desktop-dark.png  1280×2577 → 1280×2705 screen px");
+  });
+
+  // The phone is shot at twice its screen's pixels: #386's comment said the
+  // page grew 312 px on the phone, which was 156 on its screen.
+  it("measures a phone's shot in the phone's screen pixels", () => {
     expect(
       describeDifference("phone-light.png", {
         kind: "resized",
-        before: { width: 780, height: 4000 },
-        after: { width: 780, height: 4100 },
+        before: { width: 780, height: 6924 },
+        after: { width: 780, height: 7236 },
       })
-    ).toBe("resized  phone-light.png  780×4000 → 780×4100");
+    ).toBe("resized  phone-light.png  390×3462 → 390×3618 screen px");
+  });
+
+  it("rounds a phone's shot of an odd size to whole screen pixels", () => {
+    expect(
+      describeDifference("phone-light.png", {
+        kind: "resized",
+        before: { width: 780, height: 6923 },
+        after: { width: 780, height: 7237 },
+      })
+    ).toBe("resized  phone-light.png  390×3462 → 390×3619 screen px");
+  });
+
+  it("keeps every changed pixel of a phone's shot in its rectangle", () => {
+    expect(
+      describeDifference("phone-dark-clicked-footer.png", {
+        kind: "changed",
+        region: { x: 297, y: 751, width: 165, height: 21 },
+      })
+    ).toBe(
+      "changed  phone-dark-clicked-footer.png  83×11 at (148, 375) screen px"
+    );
+  });
+
+  it("refuses a file that names no screenshot size", () => {
+    expect(() =>
+      describeDifference("tablet-light.png", { kind: "same" })
+    ).toThrow(
+      'tablet-light.png doesn\'t start with a screenshot size: "phone" or "desktop"'
+    );
   });
 });

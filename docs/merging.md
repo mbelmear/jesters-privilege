@@ -73,6 +73,15 @@ A PR that changes what the AI is asked to write (a new piece, its length, its to
 
 A fixture's made-up text shows the layout, not what the AI will write: #380's preview held such text while its prompt asked for as little as one paragraph, and Michael, who wanted three full ones, found out only after `mark-ready`.
 
+### Before review: screenshots of a visual PR
+
+A visual PR (Visual PRs, below) checks its built page before its first review, so what the screenshots show is fixed in the reviewed code: #386's book link ran its underline under its "BOOK" label, seen only after review, and the fix cost a third review and a second `review-passed`.
+
+Check it with `npm run screenshots -- <path>`: phone and desktop, light and dark, kept local. The PR names each command and what it showed, as #244 did.
+
+- For a state reached by interaction, use `--click "<button>"` and the other steps in `scripts/screenshots.ts`'s header; `--storage <key>=<json>` for one from this device's history; `--element <selector>` for just one part, such as the footer. With steps, the whole page and each `--element` are shot again once they've run (`-clicked-page`, `-clicked-<selector>`), for what a step opens past the screen.
+- For a change that should leave the rest of the page as it was, shoot the same commands at `origin/main`: `npm run build-main`, run from the ticket's worktree with the `FEED` the "after" build uses, builds it beside the ticket's whenever the branch has already changed, and prints the commands to shoot it and remove it. `npm run screenshots:compare -- <before> <after>` names each shot that changed and the rectangle that did, in the screen's pixels: the phone's shot holds two of its own to each, and #386's comment said its page grew 312 px on the phone, which was 156.
+
 ### Before review: first-screen cost
 
 The gate refuses a PR that changes the header, the footer or the root layout unless its body carries `npm run lighthouse:compare` output (CODING_STANDARDS.md, Performance; `src/lib/pr-gate/first-screen-cost.ts`). So run it before review and add its figures to the body: #233 reached review without it. The pre-commit hook says so when a commit touches one of those files (`scripts/first-screen-reminder.sh`; `scripts/first-screen-files.sh` lists them).
@@ -164,11 +173,9 @@ Each push after a review needs its own review first, except clean merges of main
 
 A visual PR is anything a visitor sees that the diff changes. Content that arrives later through the Feed or a workflow, such as a Transcript, doesn't count. A font file counts as visual when it renders differently at any weight the site sets, even by a sub-pixel, as #94's did at 600 and 700. The evidence that a refactor isn't visual is a passing `npm run site:compare` (docs/testing.md, Comparing two builds).
 
-Once it is reviewed:
+Its screenshots come before review (Before review: screenshots of a visual PR, above). Once it is reviewed:
 
-1. **Check the built page** with `npm run screenshots -- <path>`: phone and desktop, light and dark, kept local. The PR names each command and what it showed, as #244 did.
-   - For a state reached by interaction, use `--click "<button>"` and the other steps in `scripts/screenshots.ts`'s header; `--storage <key>=<json>` for one from this device's history; `--element <selector>` for just the header or footer.
-   - For a change that should leave the rest of the page as it was, shoot the same commands at `origin/main`: `npm run build-main`, run from the ticket's worktree with the `FEED` the "after" build uses, builds it beside the ticket's whenever the branch has already changed, and prints the commands to shoot it and remove it (#355's were taken after review). `npm run screenshots:compare -- <before> <after>` names each shot that changed and the rectangle that did, as #249's label was 165×21 on the phone.
+1. **Shoot again what a fix round changed** for visitors, with the same commands, so the PR's screenshots are of the reviewed head. A round that changed nothing a visitor sees needs none.
 2. **Comment on the PR**, for a Jester who hasn't read the ticket, in this order:
    - **What visitors will see** once it merges.
    - **What's added but switched off**, and what turns it on. Say so when nothing is.

@@ -1,6 +1,7 @@
 // Compares two folders of screenshots from `npm run screenshots`, a visual
 // change's before and after: for each PNG, whether it's the same, the
-// rectangle (in the image's pixels) that changed, or a change of size. A
+// rectangle that changed, or a change of size, in the screen's pixels (the
+// phone's shot holds two of its own to each, src/lib/screenshot-diff.ts). A
 // file in only one folder is named too. A folder without PNGs fails, since
 // silence would read as no change. Usage:
 //   npm run screenshots:compare -- <before folder> <after folder>
