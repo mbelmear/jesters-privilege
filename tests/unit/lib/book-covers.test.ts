@@ -18,11 +18,9 @@ const abolition: SavedBook = {
 };
 const NAME = "example-com-dp-B0ABC-ref-dan";
 
-// From Open Library's answer of 2026-12-21 for "The Abolition of Man" by
-// "C. S. Lewis", made up only in its order: here the books that aren't it
-// come first.
+// Made up from Open Library's answer of 2026-12-21 for "The Abolition of Man"
+// by "C. S. Lewis": 4 of its 16 books, those that aren't it moved first.
 const ABOLITION = madeUpResponse({
-  numFound: 16,
   docs: [
     {
       author_name: ["C. S. Lewis"],
@@ -185,6 +183,8 @@ describe("findCovers", () => {
       ["Thomas Aquinas", "Saint Thomas Aquinas"],
       ["Augustine", "Saint Augustine of Hippo"],
       ["Frame", "John M. Frame"],
+      ["Van Til", "Cornelius Van Til"],
+      ["Greg Bahnsen", "Gregory L. Bahnsen"],
       ["Robert Whitfield and C.S. Lewis", "C. S. Lewis"],
       ["R.C. Sproul, Jr.", "R. C. Sproul Jr."],
     ])("an author: %s and %s", async (author, theirs) => {
@@ -202,6 +202,7 @@ describe("findCovers", () => {
       ["The Abolition of Man Index", undefined],
       ["The Abolition of Man", "A Study Guide"],
       ["The Abolition of Man: Workbook", undefined],
+      ["The Abolition of Man", "Student Edition Questions"],
     ])("the title %s (%s)", async (title, subtitle) => {
       const { covers, log } = await lookUp([abolition], {
         search: found({ title, subtitle, author_name: ["C. S. Lewis"] }),
@@ -314,10 +315,16 @@ describe("findCovers", () => {
       "can't be reached",
       {
         search: () => {
+          // Made up, as Node's fetch throws it.
           throw new TypeError("fetch failed");
         },
       },
       "couldn't be reached: fetch failed",
+    ],
+    [
+      "has no search",
+      { search: madeUpResponse("", { status: 404, statusText: "Not Found" }) },
+      "answered 404 Not Found",
     ],
     [
       "answers with something else",
@@ -363,6 +370,23 @@ describe("findCovers", () => {
       expect(log).toEqual([]);
     });
 
+    it("wins on every link that gives its name, not just the first", async () => {
+      const again = {
+        ...abolition,
+        url: "http://example.com/dp/B0ABC?ref=dan/",
+      };
+      const { covers, saved, asked } = await lookUp([abolition, again], {
+        search: ABOLITION,
+        overrides: { [`${NAME}.jpg`]: "ours" },
+      });
+      expect(asked).toEqual([]);
+      expect(new Set(Object.values(saved))).toEqual(new Set(["ours"]));
+      expect([...covers.values()].map((c) => c.fromOpenLibrary)).toEqual([
+        false,
+        false,
+      ]);
+    });
+
     it("fails the build when it isn't an image", async () => {
       await expect(
         lookUp([abolition], { overrides: { [`${NAME}.jpg`]: "not an image" } })
@@ -377,6 +401,36 @@ describe("findCovers", () => {
         "src/content/book-covers/typo.jpg is named for no Book card's link, so no page shows it",
       ]);
     });
+  });
+
+  it("keeps apart the covers of two books whose links give one name", async () => {
+    const miracles = {
+      title: "Miracles",
+      author: "C. S. Lewis",
+      url: "https://example.com/dp/B0ABC/ref/dan",
+    };
+    const { covers, saved } = await lookUp([abolition, miracles], {
+      search: madeUpResponse({
+        docs: [abolition.title, "Miracles"].map((title, i) => ({
+          title,
+          author_name: ["C. S. Lewis"],
+          cover_i: i + 1,
+        })),
+      }),
+      cover: (url) => madeUpResponse(url.includes("/1-L") ? "one" : "two"),
+    });
+    expect(Object.values(saved)).toEqual(["one", "two"]);
+    expect(covers.get(miracles.url)?.src).not.toBe(
+      covers.get(abolition.url)?.src
+    );
+  });
+
+  it("looks a link up by the Episode that names its author", async () => {
+    const { covers } = await lookUp(
+      [abolition, { title: abolition.title, url: abolition.url }],
+      { search: ABOLITION }
+    );
+    expect(covers.size).toBe(1);
   });
 
   it("cuts a long link's name, keeping it the link's own", async () => {

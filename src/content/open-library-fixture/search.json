@@ -1,4 +1,5 @@
 {
+  "madeUp": "In the format of Open Library's search, with only the fields the build reads.",
   "docs": [
     {
       "author_name": ["Thomas Aquinas"],

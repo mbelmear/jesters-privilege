@@ -5,16 +5,22 @@
 // Usage (docs/deploy.md, Episode writer, says where the live ones are), with a
 // JSON list of books on each line of the second file:
 //   npm run try-book-cards -- <transcript.vtt> <file>
-import { readFileSync } from "node:fs";
-import { basename } from "node:path";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { droppedLinks } from "@/content/dropped-links";
 import { feed } from "@/content/feed";
 import type { SavedBook } from "@/lib/book-cards";
-import { findCovers } from "@/lib/book-covers";
+import {
+  COVER_OVERRIDES,
+  findCovers,
+  type CoverFiles,
+} from "@/lib/book-covers";
 import { fetchWithTimeout } from "@/lib/download";
 import { sourcesOf } from "@/lib/episode-writer";
 import { keptLinks } from "@/lib/show-notes";
 import { tryBookCards } from "@/lib/try-book-cards";
+import { coverFiles } from "./cover-files";
 import { recapRules } from "./recap-rules";
 
 const [transcript, samples] = process.argv.slice(2);
@@ -25,23 +31,21 @@ if (!transcript || !samples) {
   process.exit(1);
 }
 
-// The address of the cover a build would save, or why there is none.
-async function findCover(book: SavedBook): Promise<string> {
+// Where the cover a build would save comes from, or why there is none.
+async function findCover(book: SavedBook, files: CoverFiles): Promise<string> {
   let asked = "";
   const log: string[] = [];
   const covers = await findCovers([book], {
-    files: {
-      overrides: async () => [],
-      readOverride: async () => new Uint8Array(),
-      save: async (name) => ({ src: name, width: 0, height: 0 }),
-    },
+    files,
     openLibrary: (url) => {
       asked = url;
       return fetchWithTimeout(url);
     },
     warn: (message) => log.push(message),
   });
-  return covers.size > 0 ? asked : log.join(" ");
+  const cover = covers.get(book.url);
+  if (cover === undefined) return log[0] ?? "none";
+  return cover.fromOpenLibrary ? asked : `ours, in ${COVER_OVERRIDES}/`;
 }
 
 async function main(vttFile: string, samplesFile: string): Promise<number> {
@@ -58,17 +62,24 @@ async function main(vttFile: string, samplesFile: string): Promise<number> {
     episode,
     readFileSync(vttFile, "utf8")
   );
-  return tryBookCards(
-    readFileSync(samplesFile, "utf8"),
-    {
-      feedNotes,
-      links: keptLinks(episode.feedNotesHtml, droppedLinks),
-      transcript: said,
-      neverNamed: recapRules.neverNamed,
-    },
-    findCover,
-    (line) => console.log(line)
-  );
+  // Covers are made as a build makes them, but kept out of public/.
+  const publicDir = mkdtempSync(join(tmpdir(), "try-book-cards-"));
+  try {
+    const files = await coverFiles({ publicDir });
+    return await tryBookCards(
+      readFileSync(samplesFile, "utf8"),
+      {
+        feedNotes,
+        links: keptLinks(episode.feedNotesHtml, droppedLinks),
+        transcript: said,
+        neverNamed: recapRules.neverNamed,
+      },
+      (book) => findCover(book, files),
+      (line) => console.log(line)
+    );
+  } finally {
+    rmSync(publicDir, { recursive: true, force: true });
+  }
 }
 
 main(transcript, samples).then(

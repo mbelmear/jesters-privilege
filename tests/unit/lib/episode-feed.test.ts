@@ -920,7 +920,7 @@ describe("createEpisodeFeed", () => {
   });
 
   describe("each Episode's Book cards", () => {
-    const FRAME = {
+    const ORTHODOXY = {
       title: "Orthodoxy",
       author: "G. K. Chesterton",
       url: "https://example.com/orthodoxy?ref=dan",
@@ -946,7 +946,8 @@ describe("createEpisodeFeed", () => {
         saved: {
           [`${encodeURIComponent(SAVED)}.json`]: JSON.stringify({ bookCards }),
         },
-        // Made up, in the shape Open Library's search answers.
+        // Made up, in the shape Open Library's search answers; the cover's
+        // request gets it too, as this `save` never reads the image.
         openLibrary: async (url) => {
           asked.push(url);
           return Response.json({
@@ -983,11 +984,12 @@ describe("createEpisodeFeed", () => {
     it("carry each book with the Jesters' link, and the cover the build saved", async () => {
       const { books, none, log } = await shown({
         status: "written",
-        books: [FRAME, NAMELESS],
+        // A hand edit may write no author as null, as the model does.
+        books: [ORTHODOXY, { ...NAMELESS, author: null }],
       });
       expect(books).toEqual([
         {
-          ...FRAME,
+          ...ORTHODOXY,
           cover: {
             src: "/covers/example-com-orthodoxy-ref-dan.webp",
             width: 200,
@@ -1003,11 +1005,11 @@ describe("createEpisodeFeed", () => {
 
     it("ask for no cover where none is saved, as in the feed check", async () => {
       const { books, asked } = await shown(
-        { status: "written", books: [FRAME] },
+        { status: "written", books: [ORTHODOXY] },
         null
       );
       expect(asked).toEqual([]);
-      expect(books).toEqual([{ ...FRAME, cover: null }]);
+      expect(books).toEqual([{ ...ORTHODOXY, cover: null }]);
     });
 
     it("are none when marked failed, and the log says why", async () => {
@@ -1025,8 +1027,8 @@ describe("createEpisodeFeed", () => {
       const { books, log } = await shown({
         status: "written",
         books: [
-          FRAME,
-          { title: "Again", url: FRAME.url },
+          ORTHODOXY,
+          { title: "Again", url: ORTHODOXY.url },
           { title: "Sneaky", url: "javascript:alert(1)" },
         ],
       });

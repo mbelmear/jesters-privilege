@@ -63,7 +63,7 @@ describe("BookCards", () => {
   it("credits Open Library only where a cover came from it", () => {
     const { rerender } = show([summa, orthodoxy]);
     expect(
-      screen.getByRole("link", { name: openLibrary.text })
+      screen.getByRole("link", { name: openLibrary.label.text })
     ).toHaveAttribute("href", "https://openlibrary.org");
     const ours = {
       ...summa,
@@ -71,7 +71,7 @@ describe("BookCards", () => {
     };
     rerender(<BookCards books={[ours, orthodoxy]} copy={copy} />);
     expect(
-      screen.queryByRole("link", { name: openLibrary.text })
+      screen.queryByRole("link", { name: openLibrary.label.text })
     ).not.toBeInTheDocument();
   });
 

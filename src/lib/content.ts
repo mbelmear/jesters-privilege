@@ -299,7 +299,7 @@ export type EpisodePage = EpisodeLabels & {
     readonly title: string;
     readonly coverOf: string;
     readonly noCover: Copy;
-    readonly openLibrary: Copy;
+    readonly openLibrary: { readonly href: string; readonly label: Copy };
   };
   // The Transcript section: its heading, the button that opens the collapsed
   // preview, the words read before a timestamp ("Play from 4:05"), and the

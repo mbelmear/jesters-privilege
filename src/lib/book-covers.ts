@@ -36,15 +36,16 @@ export type CoverFiles = {
   // The names of the files in COVER_OVERRIDES.
   overrides(): Promise<string[]>;
   readOverride(file: string): Promise<Uint8Array>;
-  // Writes the image where the built site serves it; null when it isn't one.
+  // Writes the image where the built site serves it; null when it isn't one, or
+  // is too small to be a cover.
   save(name: string, image: Uint8Array): Promise<CoverFile | null>;
 };
 
 // The part of fetch that Open Library's answers need: text and images.
-export type CoverFetch = (
-  url: string
-) => Promise<
-  Pick<Response, "ok" | "status" | "statusText" | "text" | "arrayBuffer">
+export type CoverFetch = (url: string) => Promise<CoverResponse>;
+type CoverResponse = Pick<
+  Response,
+  "ok" | "status" | "statusText" | "text" | "arrayBuffer"
 >;
 
 // The snapshot's copy of the covers (`Object.fromEntries`).
@@ -98,16 +99,26 @@ export async function findCovers(
       .filter((file) => IMAGE_FILE.test(file))
       .map((file) => [file.replace(IMAGE_FILE, ""), file])
   );
-  const byLink = new Map(books.map((book) => [book.url, book]));
+  // A link two Episodes give is one book, by whichever gives its author.
+  const byLink = new Map<string, SavedBook>();
+  for (const book of books) {
+    if (byLink.get(book.url)?.author === undefined) byLink.set(book.url, book);
+  }
+  const names = new Set<string>();
+  const used = new Set<string>();
   // Once Open Library fails, the rest go unasked: waiting out a timeout for
   // each book could outlast the deploy.
   let failure: string | null = null;
   const unasked: string[] = [];
   for (const book of byLink.values()) {
-    const name = coverName(book.url);
-    const override = overrides.get(name);
+    // Two links can give one name, so a later one's cover gets a file of its
+    // own, while an image added for that name serves both.
+    const plain = coverName(book.url);
+    const name = names.has(plain) ? `${plain}-${hashOf(book.url)}` : plain;
+    names.add(name);
+    const override = overrides.get(name) ?? overrides.get(plain);
     if (override !== undefined) {
-      overrides.delete(name);
+      used.add(override);
       const saved = await files.save(name, await files.readOverride(override));
       if (saved === null) {
         throw new Error(
@@ -140,6 +151,7 @@ export async function findCovers(
     );
   }
   for (const file of overrides.values()) {
+    if (used.has(file)) continue;
     warn(
       `${COVER_OVERRIDES}/${file} is named for no Book card's link, so no page shows it`
     );
@@ -159,9 +171,11 @@ export function coverName(link: string): string {
     .replace(/[^A-Za-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
   if (name.length <= NAME_LENGTH) return name;
-  const hash = createHash("sha256").update(link).digest("hex").slice(0, 8);
-  return `${name.slice(0, NAME_LENGTH)}-${hash}`;
+  return `${name.slice(0, NAME_LENGTH)}-${hashOf(link)}`;
 }
+
+const hashOf = (link: string) =>
+  createHash("sha256").update(link).digest("hex").slice(0, 8);
 
 // The cover of the first match that has one, saved, or null for none. Throws
 // when Open Library can't answer.
@@ -178,21 +192,19 @@ async function fromOpenLibrary(
     fields: "title,subtitle,author_name,cover_i",
     limit: "20",
   });
-  const answer = await ask(
-    `https://openlibrary.org/search.json?${query.toString()}`,
-    fetch
-  );
+  const search = `https://openlibrary.org/search.json?${query.toString()}`;
+  const answer = await ask(search, fetch);
+  if (!answer.ok) throw refused(search, answer);
   const matches = listedBooks(await answer.text())
     .filter((listed) => isSameBook(book, listed))
     // Steady, so Open Library's own order stands otherwise.
     .sort((a, b) => extraWords(a) - extraWords(b));
   for (const { cover } of matches.slice(0, COVERS_TRIED)) {
     // Without default=false, a missing cover is answered with a blank image.
-    const response = await ask(
-      `https://covers.openlibrary.org/b/id/${cover}-L.jpg?default=false`,
-      fetch
-    );
+    const image = `https://covers.openlibrary.org/b/id/${cover}-L.jpg?default=false`;
+    const response = await ask(image, fetch);
     if (response.status === 404) continue;
+    if (!response.ok) throw refused(image, response);
     const saved = await files.save(
       name,
       new Uint8Array(await response.arrayBuffer())
@@ -203,19 +215,15 @@ async function fromOpenLibrary(
 }
 
 async function ask(url: string, fetch: CoverFetch) {
-  let response: Awaited<ReturnType<CoverFetch>>;
   try {
-    response = await fetch(url);
+    return await fetch(url);
   } catch (error: unknown) {
     throw new Error(`${url} couldn't be reached: ${errorMessage(error)}`);
   }
-  if (!response.ok && response.status !== 404) {
-    throw new Error(
-      `${url} answered ${response.status} ${response.statusText}`
-    );
-  }
-  return response;
 }
+
+const refused = (url: string, { status, statusText }: CoverResponse) =>
+  new Error(`${url} answered ${status} ${statusText}`);
 
 // A book in Open Library's search, with a cover.
 type ListedBook = { title: string; authors: string[]; cover: number };
@@ -280,7 +288,7 @@ const extraWords = ({ title }: ListedBook) =>
 
 // Words of a book about the book, or of part of it.
 const NOT_THE_BOOK =
-  /^(?:guide|workbook|study|summary|companion|commentary|index|journal|selections|abridged|volume|vol|part)$/;
+  /^(?:guide|workbook|study|summary|companion|commentary|index|journal|selections|abridged|volume|vol|part|student|questions)$/;
 
 // The same title, its article aside. Either may lack the other's subtitle,
 // but two must agree, one at least starting the other.
@@ -302,20 +310,20 @@ function isSameTitle(ours: string, theirs: string): boolean {
 const HONORIFICS = /^(?:saint|st|sir|dr|rev|reverend|pope)$/;
 const SUFFIXES = /^(?:jr|sr|ii|iii)$/;
 
-// The same surname, and given names that agree where both have them, an
-// initial agreeing with the name it starts: "C.S. Lewis" is "Clive Staples
-// Lewis", and "John Frame" "John M. Frame". Someone known by one name matches
-// it alone or with a place: "Augustine" is "Augustine of Hippo".
+// The same surname, and given names that agree where both have them, an initial
+// or a short form agreeing with the name it starts: "C.S. Lewis" is "Clive
+// Staples Lewis", and "John Frame" "John M. Frame". Someone known by one name
+// matches it alone or with a place: "Augustine" is "Augustine of Hippo".
 function isSameAuthor(ours: string, theirs: string): boolean {
   const [a, b] = [nameParts(ours), nameParts(theirs)];
   if (a.suffix !== b.suffix || a.names.length === 0) return false;
   const [short, long] =
     a.names.length <= b.names.length ? [a.names, b.names] : [b.names, a.names];
-  if (short.length === 1) {
-    return (
-      short[0] === long.at(-1) || (short[0] === long[0] && long[1] === "of")
-    );
+  // A surname alone, of one word or more.
+  if (short.every((name, i) => name === long[long.length - short.length + i])) {
+    return true;
   }
+  if (short.length === 1) return short[0] === long[0] && long[1] === "of";
   if (short.at(-1) !== long.at(-1)) return false;
   return short
     .slice(0, -1)
@@ -330,8 +338,7 @@ function nameParts(name: string): { names: string[]; suffix: string } {
     : { names, suffix: "" };
 }
 
-const agrees = (a: string, b: string | undefined) =>
-  a === b || ((a.length === 1 || b?.length === 1) && a[0] === b?.[0]);
+const agrees = (a: string, b = "") => a.startsWith(b) || b.startsWith(a);
 
 // A title's or name's words without accents: "Summa theologiæ" is "summa",
 // "theologiae".

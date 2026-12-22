@@ -38,53 +38,40 @@ export type BookSources = {
 };
 
 // The books the model gave, or null when `value` isn't a list of them.
-export function booksAnswered(value: unknown): BookAnswer[] | null {
+export const booksAnswered = (value: unknown): BookAnswer[] | null =>
+  booksFrom(value, "link");
+
+// The books as they're saved, or null when `value` isn't a list of them, each
+// with a title.
+export function booksSaved(value: unknown): SavedBook[] | null {
+  const books = booksFrom(value, "url");
+  if (books === null || books.some(({ title }) => title === "")) return null;
+  return books.map(({ title, author, link: url }) =>
+    author === null ? { title, url } : { title, author, url }
+  );
+}
+
+// An author left out, null or blank is none.
+function booksFrom(value: unknown, linkKey: "link" | "url") {
   if (!Array.isArray(value)) return null;
   const books: BookAnswer[] = [];
   for (const item of value) {
     if (typeof item !== "object" || item === null) return null;
     const held = new Map<string, unknown>(Object.entries(item));
     const title = held.get("title");
-    const author = held.get("author");
-    const link = held.get("link");
+    const author = held.get("author") ?? "";
+    const link = held.get(linkKey);
     if (
       typeof title !== "string" ||
-      (typeof author !== "string" && author !== null) ||
+      typeof author !== "string" ||
       typeof link !== "string"
     ) {
       return null;
     }
     books.push({
       title: title.trim(),
-      author: author?.trim() || null,
+      author: author.trim() || null,
       link: link.trim(),
-    });
-  }
-  return books;
-}
-
-// The books as they're saved, or null when `value` isn't a list of them.
-export function booksSaved(value: unknown): SavedBook[] | null {
-  if (!Array.isArray(value)) return null;
-  const books: SavedBook[] = [];
-  for (const item of value) {
-    if (typeof item !== "object" || item === null) return null;
-    const held = new Map<string, unknown>(Object.entries(item));
-    const title = held.get("title");
-    const author = held.get("author");
-    const url = held.get("url");
-    if (
-      typeof title !== "string" ||
-      title.trim() === "" ||
-      (author !== undefined && typeof author !== "string") ||
-      typeof url !== "string"
-    ) {
-      return null;
-    }
-    books.push({
-      title: title.trim(),
-      ...(author?.trim() && { author: author.trim() }),
-      url: url.trim(),
     });
   }
   return books;

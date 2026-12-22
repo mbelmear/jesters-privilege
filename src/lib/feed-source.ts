@@ -107,8 +107,8 @@ export function liveSource(
 // named like the ones Spreaker serves; its saved files in another, standing in
 // for the branch; Apple's lookup of its Episodes in a file; and what Open
 // Library answers in a third folder: every search with `search.json`, and every
-// cover with `cover.svg`. It never asks Spotify. Its Episodes are draft copy,
-// and `standsInFor` is the feed address it pretends to be.
+// cover with `cover.svg`, both made up. It never asks Spotify. Its Episodes are
+// draft copy, and `standsInFor` is the feed address it pretends to be.
 export function fixtureSource(
   {
     path,

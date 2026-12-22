@@ -60,12 +60,12 @@ export function BookCards({ books, copy }: Props) {
       {books.some(({ cover }) => cover?.fromOpenLibrary) && (
         <p className="text-sm text-muted-foreground">
           <a
-            href="https://openlibrary.org"
+            href={copy.bookCards.openLibrary.href}
             target="_blank"
             rel="noopener noreferrer"
             className={cn("rounded-sm underline", focusRing)}
           >
-            {copy.bookCards.openLibrary.text}
+            {copy.bookCards.openLibrary.label.text}
           </a>
         </p>
       )}

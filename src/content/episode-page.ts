@@ -20,7 +20,10 @@ export const episodePage = {
       text: "No cover to judge it by. You'll have to read it.",
       draft: true,
     },
-    openLibrary: { text: "Covers from Open Library", draft: true },
+    openLibrary: {
+      href: "https://openlibrary.org",
+      label: { text: "Covers from Open Library", draft: true },
+    },
   },
   transcript: {
     title: "Transcript",

@@ -174,6 +174,7 @@ describe("fixtureSource", () => {
   });
 
   it("answers Open Library's search and covers from files, so tests never depend on it", async () => {
+    // Both made up.
     const source = fixture({
       "src/content/open-library-fixture/search.json": '{"docs":[]}',
       "src/content/open-library-fixture/cover.svg": "<svg/>",
