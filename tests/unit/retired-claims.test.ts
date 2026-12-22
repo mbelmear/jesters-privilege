@@ -96,6 +96,10 @@ const RETIRED: [RegExp, string][] = [
     /\bOnce it is reviewed:\s+1\. \*\*Check the built page\b|\brectangle \(in the image's pixels\)|#249's label was 165×21 on the phone/i,
     "a visual PR's screenshots come before review, and the compare measures in the screen's pixels (retro of #365)",
   ],
+  [
+    /\bClaude writes five pieces\b|\bcall writes all four pieces\b|\bNo Recap, Show notes, Chapters or Margin notes written\b|\bthe Chapters and the Margin notes, from one call\b|\bdelete the file for all four\b/i,
+    "the writing call also returns the Book cards, the sixth piece (#366)",
+  ],
 ];
 
 const LEFT_AS_WRITTEN = [
@@ -165,6 +169,11 @@ describe("retired claims", () => {
     "`npm run try-margin-notes -- <transcript.vtt> <file>` for the Scripture Margin notes', ",
     "Once it is reviewed:\n\n1. **Check the built page** with `npm run screenshots -- <path>`",
     "// rectangle (in the image's pixels) that changed, or a change of size. A",
+    "Claude writes five pieces of an Episode's page",
+    "The call writes all four pieces even when one is already saved",
+    "- **No Recap, Show notes, Chapters or Margin notes written** (`::warning::`)",
+    "the Recap, the Show notes, the Chapters and the Margin notes, from one call, saved",
+    "or delete the file for all four, and press **Run workflow**",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });

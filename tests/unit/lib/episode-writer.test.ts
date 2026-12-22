@@ -51,15 +51,16 @@ const CHAPTERS = [
 ];
 
 // The model's answer: a Recap, the names it says are in it, the Show notes'
-// paragraphs, the Chapters, the Scripture Margin notes, and the book and
-// person ones.
+// paragraphs, the Chapters, the Scripture Margin notes, the book and person
+// ones, and the books the Feed notes link.
 const answer = (
   recap: string,
   { jesters = [], others = [] }: { jesters?: string[]; others?: string[] } = {},
   showNotes: string[] = ["Elijah heckles.", "Nobody <em>ducks</em>."],
   chapters: unknown[] = CHAPTERS,
   marginNotes: unknown[] = [],
-  namedNotes: unknown[] = []
+  namedNotes: unknown[] = [],
+  books: unknown[] = []
 ) =>
   madeUp({
     recap,
@@ -69,6 +70,7 @@ const answer = (
     chapters,
     marginNotes,
     namedNotes,
+    books,
   });
 const SHOW_NOTES = {
   status: "written",
@@ -143,6 +145,10 @@ function branch({
     };
     return pieces.marginNotes;
   };
+  const bookCards = (guid: string): unknown => {
+    const pieces = JSON.parse(files[`${guid}.json`]) as { bookCards: unknown };
+    return pieces.bookCards;
+  };
   return {
     io,
     files,
@@ -153,6 +159,7 @@ function branch({
     showNotes,
     chapters,
     marginNotes,
+    bookCards,
   };
 }
 
@@ -166,7 +173,7 @@ const copy = {
 const scheduled = { now, anyAge: false, pullRequest: false };
 
 describe("runEpisodeWriter", () => {
-  it("saves a Recap, Show notes, Chapters and Margin notes that pass their guards, in the Episode's own file", async () => {
+  it("saves a Recap, Show notes, Chapters, Margin notes and Book cards that pass their guards, in the Episode's own file", async () => {
     const { io, recap, showNotes, chapters, asked, log } = branch();
     expect(await runEpisodeWriter([prophets], io, copy, scheduled)).toBe(0);
     expect(recap("ep-3")).toEqual({ status: "written", text: PASSING });
@@ -186,6 +193,7 @@ describe("runEpisodeWriter", () => {
       '::notice::Saved the Show notes of "Mockery and the Prophets" in ep-3.json',
       '::notice::Saved the Chapters of "Mockery and the Prophets" in ep-3.json',
       '::notice::Saved the Margin notes of "Mockery and the Prophets" in ep-3.json',
+      '::notice::Saved the Book cards of "Mockery and the Prophets" in ep-3.json',
     ]);
   });
 
@@ -196,6 +204,7 @@ describe("runEpisodeWriter", () => {
       showNotes: { status: "written", text: "<p>By hand.</p>" },
       chapters: { status: "failed", reason: "there are 3, not 4 to 8" },
       marginNotes: { status: "written", notes: [] },
+      bookCards: { status: "written", books: [] },
     });
     const files = { "ep-3.json": edited };
     const { io, asked, log } = branch({ files });
@@ -216,12 +225,17 @@ describe("runEpisodeWriter", () => {
       status: "written",
       notes: [{ kind: "scripture", startSeconds: 4, reference: "Jude 3" }],
     },
+    bookCards: {
+      status: "written",
+      books: [{ title: "By hand", url: "https://example.com/by-hand" }],
+    },
   };
   it.each([
     ["recap", "Recap"],
     ["showNotes", "Show notes"],
     ["chapters", "Chapters"],
     ["marginNotes", "Margin notes"],
+    ["bookCards", "Book cards"],
   ] as const)(
     "writes only a missing %s, keeping what's saved",
     async (missing, named) => {
@@ -285,6 +299,7 @@ describe("runEpisodeWriter", () => {
         '::notice::Saved the Show notes of "Mockery and the Prophets" in ep-3.json',
         '::notice::Saved the Chapters of "Mockery and the Prophets" in ep-3.json',
         '::notice::Saved the Margin notes of "Mockery and the Prophets" in ep-3.json',
+        '::notice::Saved the Book cards of "Mockery and the Prophets" in ep-3.json',
       ]);
     });
 
@@ -346,7 +361,7 @@ describe("runEpisodeWriter", () => {
     ).toBe(0);
     expect(Object.keys(files)).toEqual(["ep-2.json"]);
     expect(log[0]).toBe(
-      '::warning::No Recap, Show notes, Chapters or Margin notes written for "Mockery and the Prophets": 529 overloaded'
+      '::warning::No Recap, Show notes, Chapters, Margin notes or Book cards written for "Mockery and the Prophets": 529 overloaded'
     );
   });
 
@@ -372,14 +387,24 @@ describe("runEpisodeWriter", () => {
       chapters: CHAPTERS,
       marginNotes: [{ at: 0 }],
     },
+    {
+      recap: PASSING,
+      jesters: [],
+      others: [],
+      showNotes: ["One."],
+      chapters: CHAPTERS,
+      marginNotes: [],
+      namedNotes: [],
+      books: [{ title: "Orthodoxy", author: null }],
+    },
   ])(
-    "saves nothing when the answer isn't a Recap, its names, Show notes, Chapters and Margin notes: %j",
+    "saves nothing when the answer isn't a Recap, its names, Show notes, Chapters, Margin notes and books: %j",
     async (wrong) => {
       const { io, files, log } = branch({ answers: [madeUp(wrong)] });
       expect(await runEpisodeWriter([prophets], io, copy, scheduled)).toBe(0);
       expect(files).toEqual({});
       expect(log).toEqual([
-        "::warning::No Recap, Show notes, Chapters or Margin notes written for \"Mockery and the Prophets\": the model's answer isn't a Recap, the names in it, Show notes, Chapters and Margin notes",
+        "::warning::No Recap, Show notes, Chapters, Margin notes or Book cards written for \"Mockery and the Prophets\": the model's answer isn't a Recap, the names in it, Show notes, Chapters, Margin notes and books",
       ]);
     }
   );
@@ -437,6 +462,7 @@ describe("runEpisodeWriter", () => {
         "chapters",
         "marginNotes",
         "namedNotes",
+        "books",
       ],
       additionalProperties: false,
     });
@@ -500,6 +526,7 @@ describe("runEpisodeWriter", () => {
           'no cue starts at 4 seconds, where "A Christian church has it coming" does',
       },
       marginNotes: { status: "written", notes: [] },
+      bookCards: { status: "written", books: [] },
     });
 
     it("is saved as a file of its own with the raw one's cue times, before the Recap", async () => {
@@ -512,6 +539,7 @@ describe("runEpisodeWriter", () => {
         showNotes: SHOW_NOTES,
         chapters: failed("").chapters,
         marginNotes: failed("").marginNotes,
+        bookCards: failed("").bookCards,
       });
       expect(log[0]).toBe(
         '::notice::Saved the cleaned Transcript of "Mockery and the Prophets" in ep-3.cleaned.vtt'
@@ -625,6 +653,7 @@ describe("runEpisodeWriter", () => {
         showNotes: SHOW_NOTES,
         chapters: failed("").chapters,
         marginNotes: failed("").marginNotes,
+        bookCards: failed("").bookCards,
       });
       const files: Record<string, string> = { "ep-3.json": json };
       const { io, asked } = uncleaned(GOOD, { files });
@@ -1735,6 +1764,142 @@ describe("runEpisodeWriter", () => {
         reason: "they add the link https://example.com/lewis",
       });
       expect(piece).toMatchObject({ notes: [{ name: "C.S. Lewis" }] });
+    });
+  });
+
+  describe("the Book cards' guard", () => {
+    const ABOLITION = "https://example.com/abolition?ref=dan";
+    const ORTHODOXY = "https://example.com/orthodoxy";
+    const linked: WritableEpisode = {
+      ...prophets,
+      feedNotesHtml: `<p>Dan recommends C.S. Lewis's <a href="${ABOLITION}">The Abolition of Man</a>, and <a href="${ORTHODOXY}">Orthodoxy</a> after it. Nobody finished The Everlasting Man.</p>`,
+    };
+
+    async function cardsFor(books: unknown[], episode = linked) {
+      const written = branch({
+        answers: [
+          answer(
+            PASSING,
+            { jesters: ["Dan"] },
+            undefined,
+            undefined,
+            [],
+            [],
+            books
+          ),
+        ],
+      });
+      expect(
+        await runEpisodeWriter([episode], written.io, copy, scheduled)
+      ).toBe(0);
+      return { ...written, piece: written.bookCards("ep-3") };
+    }
+    const abolition = {
+      title: "The Abolition of Man",
+      author: "C.S. Lewis",
+      link: ABOLITION,
+    };
+
+    it("keeps each book the Feed notes link, with the link exactly as given", async () => {
+      const { piece, log } = await cardsFor([
+        abolition,
+        { title: "Orthodoxy", author: null, link: ORTHODOXY },
+      ]);
+      expect(piece).toEqual({
+        status: "written",
+        books: [
+          {
+            title: "The Abolition of Man",
+            author: "C.S. Lewis",
+            url: ABOLITION,
+          },
+          { title: "Orthodoxy", url: ORTHODOXY },
+        ],
+      });
+      expect(log.filter((line) => line.includes("Left out"))).toEqual([]);
+    });
+
+    it.each([
+      [
+        "with a link the Feed notes don't hold",
+        { ...abolition, link: "https://example.com/abolition" },
+        "the Feed notes don't hold its link, https://example.com/abolition",
+      ],
+      [
+        "whose title the Feed notes don't give",
+        { ...abolition, title: "The Abolition of Man: A Study Guide" },
+        "the Feed notes don't name it",
+      ],
+      [
+        "whose title the Feed notes link elsewhere",
+        { ...abolition, link: ORTHODOXY },
+        `the Feed notes link it at ${ABOLITION}`,
+      ],
+      [
+        "with no words in its title",
+        { ...abolition, title: " " },
+        "the Feed notes don't name it",
+      ],
+    ])("drops one %s, and says so", async (_, book, reason) => {
+      const { piece, log } = await cardsFor([book]);
+      expect(piece).toEqual({ status: "written", books: [] });
+      expect(log).toContain(
+        `::notice::Left out the Book card for "${book.title.trim()}" in "Mockery and the Prophets": ${reason}`
+      );
+    });
+
+    it("drops one naming the Jesters' church", async () => {
+      const { piece, log } = await cardsFor(
+        [{ title: "Redeemer", author: null, link: ORTHODOXY }],
+        {
+          ...linked,
+          feedNotesHtml: `<p>Read <a href="${ORTHODOXY}">Redeemer</a>.</p>`,
+        }
+      );
+      expect(piece).toEqual({ status: "written", books: [] });
+      expect(log).toContain(
+        '::notice::Left out the Book card for "Redeemer" in "Mockery and the Prophets": it names "Redeemer"'
+      );
+    });
+
+    it("gives a link one card", async () => {
+      const { piece, log } = await cardsFor([abolition, abolition]);
+      expect(piece).toMatchObject({ books: [{ url: ABOLITION }] });
+      expect(log).toContain(
+        '::notice::Left out the Book card for "The Abolition of Man" in "Mockery and the Prophets": another card has its link'
+      );
+    });
+
+    it("keeps a book without the author neither source names, and says so", async () => {
+      const { piece, log } = await cardsFor([
+        { title: "Orthodoxy", author: "G. K. Chesterton", link: ORTHODOXY },
+      ]);
+      expect(piece).toEqual({
+        status: "written",
+        books: [{ title: "Orthodoxy", url: ORTHODOXY }],
+      });
+      expect(log).toContain(
+        '::notice::Left G. K. Chesterton off the Book card for "Orthodoxy" in "Mockery and the Prophets": neither the Feed notes nor the Transcript names them'
+      );
+    });
+
+    it("keeps two authors when the sources name both", async () => {
+      const { piece } = await cardsFor([
+        {
+          title: "Orthodoxy",
+          author: "C.S. Lewis and Martin Luther",
+          link: ORTHODOXY,
+        },
+      ]);
+      expect(piece).toMatchObject({
+        books: [{ author: "C.S. Lewis and Martin Luther" }],
+      });
+    });
+
+    it("asks for the books behind the Feed notes' links, by exact address", async () => {
+      const { asked } = await cardsFor([]);
+      expect(asked[0].prompt).toContain("Last, list the books");
+      expect(JSON.stringify(asked[0].schema)).toContain('"books"');
     });
   });
 

@@ -1,12 +1,21 @@
-// The Episode feed: what the build knows of the show's Episodes, each
-// Episode's Transcript and AI-written pieces, and its Listen links. It asks a
-// source (the live feed or a fixture, each an adapter) once per build, before
+// The Episode feed: what the build knows of the show's Episodes, each Episode's
+// Transcript, AI-written pieces, book covers and Listen links. It asks a source
+// (the live feed or a fixture, each an adapter) once per build, before
 // `next build`, and saves the answer as one snapshot (`lookUp`, written by
 // `npm run snapshot`). Pages and the build manifest then read only that
 // snapshot: Next renders them in several worker processes, and a network read
 // made in each could succeed in one and fail in another, leaving a page that
 // disagrees with the manifest the feed check compares against
 // (CODING_STANDARDS.md).
+import { fittingBooks, type SavedBook } from "./book-cards";
+import {
+  findCovers,
+  parseCovers,
+  type CoverFetch,
+  type CoverFiles,
+  type Covers,
+  type ShownBook,
+} from "./book-covers";
 import { buildRecord, type BuildRecord } from "./build-manifest";
 import { chaptersProblem, type Chapter } from "./chapters";
 import type { Site } from "./content";
@@ -68,6 +77,8 @@ export type FeedSourceAdapter = {
   savedFile(fileName: string): Promise<string | null>;
   // Answers Apple's lookup of the show's Episodes.
   appleLookup: Fetch;
+  // Answers Open Library's search and gives its covers, for the Book cards.
+  openLibrary: CoverFetch;
   // Asks Spotify for the show's Episodes; only the live feed can.
   spotify?: SpotifyAccess;
 };
@@ -83,6 +94,7 @@ export type FeedSnapshot = {
   feed: string;
   transcripts: TranscriptTexts;
   pieces: SavedPieces;
+  covers: Covers;
   lookups: Lookups;
 };
 
@@ -105,6 +117,9 @@ export type EpisodeFeed = {
   // An Episode's Show notes: the AI's, or, when it has none, its Feed notes
   // without the links the site already shows.
   showNotes(episode: Pick<Episode, "guid">): Promise<ShowNotes>;
+  // An Episode's Book cards, less any whose link can't be shown; none when it
+  // has none saved.
+  bookCards(episode: Pick<Episode, "guid">): Promise<ShownBook[]>;
   // The Episode's Listen link in each app the show is on; the feed's `warn`
   // names each one that opens the show for want of the Episode's own.
   listenLinks(
@@ -115,10 +130,15 @@ export type EpisodeFeed = {
   // Asks the source afresh for everything a build reads. Throws when the
   // feed can't be read or breaks a rule; a Transcript, saved piece or lookup
   // that fails never does, and `warn` names each Episode left without its
-  // Transcript, Recap, Show notes, Chapters or Margin notes, each note that
-  // doesn't fit its Transcript, each whose cleaned Transcript failed, each
-  // whose Feed notes keep their footer, and each app whose lookup failed.
-  lookUp(options?: { warn?: (message: string) => void }): Promise<FeedSnapshot>;
+  // Transcript, Recap, Show notes, Chapters, Margin notes or Book cards, each
+  // note that doesn't fit its Transcript, each book without a cover, each
+  // whose cleaned Transcript failed, each whose Feed notes keep their footer,
+  // and each app whose lookup failed. Covers are looked up only with `covers`
+  // to save them in, so the feed check, which shows none, asks for none.
+  lookUp(options?: {
+    warn?: (message: string) => void;
+    covers?: CoverFiles;
+  }): Promise<FeedSnapshot>;
   // The feed's Episodes read afresh, for a run with no snapshot that needs
   // nothing else (Transcribe).
   freshEpisodes(): Promise<Episode[]>;
@@ -202,11 +222,20 @@ export function createEpisodeFeed(
         notes: [],
       };
     },
+    async bookCards({ guid }) {
+      const { pieces, covers } = await read();
+      return booksOf(pieces.get(guid)).books.map(({ title, author, url }) => ({
+        title,
+        author: author ?? null,
+        url,
+        cover: covers.get(url) ?? null,
+      }));
+    },
     async listenLinks(episode) {
       return episodeListenLinks(episode, listen, (await read()).lookups, warn);
     },
     record: async () => buildRecord(await read()),
-    async lookUp({ warn: lookUpWarn = warn } = {}) {
+    async lookUp({ warn: lookUpWarn = warn, covers: files } = {}) {
       const feed = await source.feedText();
       const found = parseFeed(feed, { warn: lookUpWarn });
       const saved = (fileName: string) => source.savedFile(fileName);
@@ -231,6 +260,9 @@ export function createEpisodeFeed(
         for (const problem of fittingNotes(text, pieces.get(guid)).problems) {
           lookUpWarn(`Episode "${title}" left without its ${problem}`);
         }
+        for (const problem of booksOf(pieces.get(guid)).problems) {
+          lookUpWarn(`Episode "${title}" left without its ${problem}`);
+        }
         const placed = placedShowNotes(text, pieces.get(guid));
         for (const { said, reason } of placed?.unplaced ?? []) {
           lookUpWarn(
@@ -251,7 +283,13 @@ export function createEpisodeFeed(
           );
         }
       }
-      return { feed, transcripts, pieces, lookups };
+      const covers: Covers = files
+        ? await findCovers(
+            found.flatMap(({ guid }) => booksOf(pieces.get(guid)).books),
+            { files, openLibrary: source.openLibrary, warn: lookUpWarn }
+          )
+        : new Map();
+      return { feed, transcripts, pieces, covers, lookups };
     },
     freshEpisodes: async () => parseFeed(await source.feedText()),
   };
@@ -308,6 +346,15 @@ function fittingNotes(
   };
 }
 
+// The Episode's books that can be shown, and why each other can't.
+function booksOf(pieces: EpisodePieces | undefined): {
+  books: SavedBook[];
+  problems: string[];
+} {
+  const saved = pieces?.bookCards;
+  return fittingBooks(saved?.status === "written" ? saved.books : []);
+}
+
 // The AI's Show notes, with the Margin notes in them that the Transcript's
 // fitting notes repeat, or null when it has none saved.
 function placedShowNotes(
@@ -353,6 +400,7 @@ export function fileSnapshotStore(
           feed: snapshot.feed,
           transcripts: serializeTranscriptTexts(snapshot.transcripts),
           pieces: Object.fromEntries(snapshot.pieces),
+          covers: Object.fromEntries(snapshot.covers),
           lookups: serializeLookups(snapshot.lookups),
         })
       ),
@@ -367,16 +415,18 @@ function parseSnapshot(named: string, value: unknown): FeedSnapshot {
     typeof value.feed !== "string" ||
     !("transcripts" in value) ||
     !("pieces" in value) ||
+    !("covers" in value) ||
     !("lookups" in value)
   ) {
     throw new Error(
-      `${named} must hold the feed's text, its Transcripts, its AI-written pieces and the apps' lookups`
+      `${named} must hold the feed's text, its Transcripts, its AI-written pieces, their books' covers and the apps' lookups`
     );
   }
   return {
     feed: value.feed,
     transcripts: parseTranscriptTexts(value.transcripts),
     pieces: parseSavedPieces(value.pieces),
+    covers: parseCovers(value.covers),
     lookups: parseLookups(value.lookups),
   };
 }

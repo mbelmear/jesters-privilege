@@ -2,7 +2,13 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { content } from "@/content";
-import { getEpisodes, getShowNotes, getTranscript } from "@/content/feed";
+import {
+  getBookCards,
+  getEpisodes,
+  getShowNotes,
+  getTranscript,
+} from "@/content/feed";
+import type { ShownBook } from "@/lib/book-covers";
 import { findEpisode, type Episode } from "@/lib/feed";
 import type { EpisodeListenLink } from "@/lib/episode-listen-links";
 import type { ShowNotes } from "@/lib/show-notes";
@@ -33,7 +39,9 @@ function renderEpisode(
     transcript = null,
     listenLinks = [appleLink],
     notes = undefined,
+    books = [],
   }: {
+    books?: readonly ShownBook[];
     notes?: ShowNotes;
     transcript?: ShownTranscript | null;
     listenLinks?: readonly EpisodeListenLink[];
@@ -47,6 +55,7 @@ function renderEpisode(
     <EpisodeDetails
       sequence={sequence}
       showNotes={shown}
+      books={books}
       transcript={transcript}
       listenLinks={listenLinks}
       copy={content.episodePage}
@@ -133,8 +142,27 @@ describe("EpisodeDetails", () => {
     expect(
       within(notes).getByRole("link", { name: /Summa Theologiae$/ })
     ).toHaveAttribute("href", "https://www.newadvent.org/summa/3168.htm");
-    expect(notes.querySelectorAll("a[target=_blank]")).toHaveLength(2);
+    expect(notes.querySelectorAll("a[target=_blank]")).toHaveLength(3);
     expect(notes.lastElementChild).toHaveTextContent(aiNote);
+  });
+
+  it("shows the Episode's Book cards under its Show notes, and no section without any", async () => {
+    const [episode] = episodes.filter((e) => e.title === "Is Humor a Virtue?");
+    const { unmount } = renderEpisode(["4"], {
+      books: await getBookCards(episode),
+    });
+    const books = screen.getByRole("region", { name: "Books" });
+    expect(within(books).getAllByRole("listitem")).toHaveLength(2);
+    expect(
+      screen
+        .getByRole("region", { name: "Show notes" })
+        .compareDocumentPosition(books) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    unmount();
+    renderEpisode(["4"]);
+    expect(
+      screen.queryByRole("region", { name: "Books" })
+    ).not.toBeInTheDocument();
   });
 
   it("shows the Feed notes, with their line breaks and no word of AI, until AI has written Show notes", () => {

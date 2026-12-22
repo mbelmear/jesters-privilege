@@ -46,6 +46,7 @@ export function fixtureSourceForTests(): FeedSourceAdapter {
       transcripts: join(srcDir, "content/transcripts"),
       savedFiles: join(srcDir, "content/saved-transcripts"),
       appleLookup: join(srcDir, "content/apple-lookup-fixture.json"),
+      openLibrary: join(srcDir, "content/open-library-fixture"),
       standsInFor: LIVE_FEED_URL,
     },
     (path) => readFile(path, "utf8")
@@ -66,7 +67,18 @@ export function fixtureFeed(): EpisodeFeed {
         listen: site.listen,
         droppedLinks,
       })
-        .lookUp({ warn: () => {} })
+        .lookUp({
+          warn: () => {},
+          covers: {
+            overrides: async () => [],
+            readOverride: async () => new Uint8Array(),
+            save: async (name) => ({
+              src: `/covers/${name}.webp`,
+              width: 336,
+              height: 504,
+            }),
+          },
+        })
         .then((snapshot) => store.write(snapshot));
       await taken;
       return store.read();
@@ -90,6 +102,7 @@ export function contentFeed(
     getEpisodes: () => feed.episodes(),
     getTranscript: (episode) => feed.transcript(episode),
     getShowNotes: (episode) => feed.showNotes(episode),
+    getBookCards: (episode) => feed.bookCards(episode),
     getEpisodeListenLinks: (episode) => feed.listenLinks(episode),
     getBuildRecord: () => feed.record(),
   };

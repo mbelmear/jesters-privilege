@@ -23,6 +23,7 @@ describe("liveSource", () => {
         url,
         savedFiles: BRANCH,
         spotifyKey: () => ({ kind: "incomplete", reason: "no key" }),
+        openLibrary: () => Promise.reject(new Error("fetch not expected")),
       },
       fetch
     );
@@ -122,6 +123,7 @@ describe("fixtureSource", () => {
         transcripts: "src/content/transcripts",
         savedFiles: "src/content/saved-transcripts",
         appleLookup: "src/content/apple-lookup-fixture.json",
+        openLibrary: "src/content/open-library-fixture",
         standsInFor: url,
       },
       readFile
@@ -169,6 +171,22 @@ describe("fixtureSource", () => {
       await (await source.appleLookup("https://itunes.apple.com/lookup")).text()
     ).toBe("{}");
     expect(source.spotify).toBeUndefined();
+  });
+
+  it("answers Open Library's search and covers from files, so tests never depend on it", async () => {
+    // Both made up.
+    const source = fixture({
+      "src/content/open-library-fixture/search.json": '{"docs":[]}',
+      "src/content/open-library-fixture/cover.svg": "<svg/>",
+    });
+    const search = await source.openLibrary(
+      "https://openlibrary.org/search.json?title=Orthodoxy"
+    );
+    expect(await search.text()).toBe('{"docs":[]}');
+    const cover = await source.openLibrary(
+      "https://covers.openlibrary.org/b/id/1-L.jpg?default=false"
+    );
+    expect(Buffer.from(await cover.arrayBuffer()).toString()).toBe("<svg/>");
   });
 });
 

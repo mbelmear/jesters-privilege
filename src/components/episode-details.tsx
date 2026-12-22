@@ -2,12 +2,14 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useId } from "react";
 import { AiNote } from "@/components/ai-note";
+import { BookCards } from "@/components/book-cards";
 import { EpisodeChapters } from "@/components/episode-chapters";
 import { EpisodeListenLinks } from "@/components/episode-listen-links";
 import { EpisodeTranscript } from "@/components/episode-transcript";
 import { FleuronRule } from "@/components/fleuron-rule";
 import { ShowNotesText } from "@/components/show-notes-text";
 import { EpisodeActions } from "@/components/episode-actions";
+import type { ShownBook } from "@/lib/book-covers";
 import type { EpisodePage, ListenCopy, PlayerCopy } from "@/lib/content";
 import type { EpisodeListenLink } from "@/lib/episode-listen-links";
 import { episodePath, type Episode, type EpisodeInSequence } from "@/lib/feed";
@@ -27,6 +29,8 @@ type Props = {
   sequence: EpisodeInSequence;
   // With nothing in them, they have no section.
   showNotes: ShowNotes;
+  // The books the Feed notes link. With none, they have no section.
+  books: readonly ShownBook[];
   // With the Episode's Chapters. Null for an Episode without one, which then
   // has neither section.
   transcript: ShownTranscript | null;
@@ -42,12 +46,13 @@ type Props = {
  * its Recap, with a note that AI wrote it, or its Feed notes' excerpt without
  * one; Play and Share and the Episode's Listen links; then its Chapters, where
  * it has any, its Show notes, with their Margin notes and the same note when
- * AI wrote them, and its Transcript, which the Chapters head too; then the
- * Episodes published just before and after it.
+ * AI wrote them, its Book cards, and its Transcript, which the Chapters head
+ * too; then the Episodes published just before and after it.
  */
 export function EpisodeDetails({
   sequence,
   showNotes,
+  books,
   transcript,
   listenLinks,
   copy,
@@ -129,6 +134,8 @@ export function EpisodeDetails({
           {showNotes.byAi && <AiNote copy={copy.aiNote} />}
         </section>
       )}
+
+      {books.length > 0 && <BookCards books={books} copy={copy} />}
 
       {transcript && (
         <EpisodeTranscript

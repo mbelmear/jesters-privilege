@@ -51,6 +51,7 @@ on:
       - src/lib/episode-pieces.ts
       - src/lib/claude.ts
       - src/lib/margin-notes.ts
+      - src/lib/book-cards.ts
       - src/lib/passage.ts
       - src/worker/adapters.ts
 

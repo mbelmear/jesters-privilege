@@ -6,6 +6,7 @@ import { JsonLd } from "@/components/json-ld";
 import { content } from "@/content";
 import {
   feed,
+  getBookCards,
   getEpisodeListenLinks,
   getEpisodes,
   getShowNotes,
@@ -52,6 +53,7 @@ export default async function EpisodePage({
 }: PageProps<"/episodes/[...address]">) {
   const sequence = await episodeAt((await params).address);
   const showNotes = await getShowNotes(sequence.episode);
+  const books = await getBookCards(sequence.episode);
   const transcript = await getTranscript(sequence.episode);
   const listenLinks = await getEpisodeListenLinks(sequence.episode);
   const { shell, site, episodePage, listen } = content;
@@ -71,6 +73,7 @@ export default async function EpisodePage({
       <EpisodeDetails
         sequence={sequence}
         showNotes={showNotes}
+        books={books}
         transcript={transcript}
         listenLinks={listenLinks}
         copy={episodePage}
