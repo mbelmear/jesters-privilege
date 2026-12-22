@@ -26,9 +26,18 @@ const EPHESIANS: FoundPassage = {
 const lookUp: LookUpPassage = async (reference) =>
   reference === "Ephesians 2:8" ? EPHESIANS : null;
 
+// The Feed notes of the Episode the Transcript is of, as the guard reads them.
+const names = {
+  feedNotes: "Dan reads Calvin's Institutes.",
+  links: ["https://example.com/institutes"],
+  neverNamed: ["Redeemer"],
+};
+
 async function run(text: string, esv: LookUpPassage | null = lookUp) {
   const log: string[] = [];
-  const code = await tryMarginNotes(vtt, text, esv, (line) => log.push(line));
+  const code = await tryMarginNotes(vtt, text, esv, names, (line) =>
+    log.push(line)
+  );
   return { code, log };
 }
 
@@ -51,6 +60,39 @@ describe("tryMarginNotes", () => {
       ],
     });
     expect(log.join("\n")).not.toContain("Unprinted");
+  });
+
+  it("says which book and person notes the guard keeps and which it leaves out, asking no ESV", async () => {
+    const answered = JSON.stringify([
+      {
+        at: 0.5,
+        kind: "book",
+        name: "Institutes",
+        link: "https://example.com/institutes",
+      },
+      { at: 4.5, kind: "person", name: "Jude", link: null },
+      { at: 4.5, kind: "person", name: "Van Til", link: null },
+    ]);
+    const saved = JSON.stringify([
+      { kind: "person", startSeconds: 0.5, name: "Calvin" },
+      {
+        kind: "person",
+        startSeconds: 0.5,
+        name: "Calvin",
+        url: "https://example.com/calvin",
+      },
+    ]);
+    const { code, log } = await run(`${answered}\n${saved}`, null);
+    expect({ code, log }).toEqual({
+      code: 0,
+      log: [
+        "keeps: 0:00 book Institutes, https://example.com/institutes | Turn with me to Ephesians 2:8, because",
+        "keeps: 0:04 person Jude | nobody reads Jude.",
+        "leaves out, as neither the Feed notes nor the Transcript near it name Van Til: 0:04 person Van Til | nobody reads Jude.",
+        "keeps: 0:00 person Calvin | Turn with me to Ephesians 2:8, because",
+        "leaves out, as the Feed notes don't hold its link, https://example.com/calvin: 0:00 person Calvin | Turn with me to Ephesians 2:8, because",
+      ],
+    });
   });
 
   it("says only whether each is said aloud near its cue without ESV_API_KEY", async () => {
@@ -77,12 +119,12 @@ describe("tryMarginNotes", () => {
     [
       "a line that isn't notes",
       '[{"at": "0.5"}]',
-      'Line 1 isn\'t Margin notes: write [{"at": 83.46, "reference": "Ephesians 2:8-9"}, ...]',
+      'Line 1 isn\'t Margin notes: write [{"at": 83.46, "reference": "Ephesians 2:8-9"}, ...] or [{"at": 83.46, "kind": "person", "name": "Van Til", "link": null}, ...]',
     ],
     [
       "a line that isn't JSON",
       "Ephesians 2:8",
-      'Line 1 isn\'t Margin notes: write [{"at": 83.46, "reference": "Ephesians 2:8-9"}, ...]',
+      'Line 1 isn\'t Margin notes: write [{"at": 83.46, "reference": "Ephesians 2:8-9"}, ...] or [{"at": 83.46, "kind": "person", "name": "Van Til", "link": null}, ...]',
     ],
     [
       "nothing",

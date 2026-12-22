@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { content } from "@/content";
 import { getEpisodes, getShowNotes, getTranscript } from "@/content/feed";
@@ -128,7 +129,7 @@ describe("EpisodeDetails", () => {
   it("shows the Show notes AI wrote, with their links, saying so after them", () => {
     renderEpisode(["4"]);
     const notes = screen.getByRole("region", { name: "Show notes" });
-    expect(notes).toHaveTextContent(/^Show notesAquinas thought/);
+    expect(notes).toHaveTextContent(/^Show notesA medieval friar/);
     expect(
       within(notes).getByRole("link", { name: /Summa Theologiae$/ })
     ).toHaveAttribute("href", "https://www.newadvent.org/summa/3168.htm");
@@ -151,8 +152,68 @@ describe("EpisodeDetails", () => {
     expect(notes).not.toHaveTextContent(aiNote);
   });
 
+  describe("Margin notes in the Show notes", () => {
+    const NOTED: ShowNotes = {
+      html: '<p>Grace <span data-shown-note="0"></span> meets a Dutchman <span data-shown-note="1"></span>, who wrote <a href="https://example.com/apologetics">a book</a> <span data-shown-note="2"></span>.</p>',
+      byAi: true,
+      notes: [
+        {
+          kind: "scripture",
+          startSeconds: 12,
+          reference: "Ephesians 2:8",
+          url: "https://www.esv.org/Ephesians+2:8/",
+        },
+        { kind: "person", startSeconds: 20, name: "Van Til", url: null },
+        {
+          kind: "book",
+          startSeconds: 30,
+          name: "Christian Apologetics",
+          url: "https://example.com/apologetics",
+        },
+      ],
+    };
+    const { scripture, book, person } = content.episodePage.transcript;
+
+    it("sit in parentheses beside their line, in the interface's face, apart from the Jesters' words", async () => {
+      const { container } = renderEpisode(["2"], { notes: NOTED });
+      const notes = screen.getByRole("region", { name: "Show notes" });
+      expect(notes).toHaveTextContent(
+        // Each kind's label is for screen readers only.
+        `Grace (${scripture} Ephesians 2:8) meets a Dutchman (${person} Van Til), who wrote a book (${book} Christian Apologetics).`
+      );
+      const marked = notes.querySelectorAll("[data-note]");
+      expect(marked).toHaveLength(3);
+      for (const note of marked) expect(note).toHaveClass("font-ui");
+      expect(within(notes).getByText(person)).toHaveClass("sr-only");
+      expect(await axe(container)).toHaveNoViolations();
+    });
+
+    it("open the passage panel from a Scripture note, and link a book or person where they have a link", async () => {
+      renderEpisode(["2"], { notes: NOTED });
+      const notes = screen.getByRole("region", { name: "Show notes" });
+      const passage = within(notes).getByRole("button", {
+        name: `${scripture} Ephesians 2:8`,
+      });
+      expect(
+        within(notes).getByRole("link", {
+          name: `${book} Christian Apologetics`,
+        })
+      ).toHaveAttribute("href", "https://example.com/apologetics");
+      expect(
+        within(notes).queryByRole("link", { name: /Van Til/ })
+      ).not.toBeInTheDocument();
+      expect(passage).toHaveAttribute("aria-haspopup", "dialog");
+      // Made up: a fetch that never answers, so the panel shows it's waiting.
+      global.fetch = jest.fn(() => new Promise<Response>(() => {}));
+      await userEvent.setup().click(passage);
+      expect(
+        await screen.findByRole("dialog", { name: "Ephesians 2:8" })
+      ).toBeInTheDocument();
+    });
+  });
+
   it("has no Show notes section when nothing is left to show in it", () => {
-    renderEpisode(["1"], { notes: { html: "", byAi: false } });
+    renderEpisode(["1"], { notes: { html: "", byAi: false, notes: [] } });
     expect(
       screen.queryByRole("region", { name: "Show notes" })
     ).not.toBeInTheDocument();

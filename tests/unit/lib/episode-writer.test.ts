@@ -51,14 +51,25 @@ const CHAPTERS = [
 ];
 
 // The model's answer: a Recap, the names it says are in it, the Show notes'
-// paragraphs, the Chapters and the Scripture Margin notes.
+// paragraphs, the Chapters, the Scripture Margin notes, and the book and
+// person ones.
 const answer = (
   recap: string,
   { jesters = [], others = [] }: { jesters?: string[]; others?: string[] } = {},
   showNotes: string[] = ["Elijah heckles.", "Nobody <em>ducks</em>."],
   chapters: unknown[] = CHAPTERS,
-  marginNotes: unknown[] = []
-) => madeUp({ recap, jesters, others, showNotes, chapters, marginNotes });
+  marginNotes: unknown[] = [],
+  namedNotes: unknown[] = []
+) =>
+  madeUp({
+    recap,
+    jesters,
+    others,
+    showNotes,
+    chapters,
+    marginNotes,
+    namedNotes,
+  });
 const SHOW_NOTES = {
   status: "written",
   text: "<p>Elijah heckles.</p><p>Nobody <em>ducks</em>.</p>",
@@ -425,6 +436,7 @@ describe("runEpisodeWriter", () => {
         "showNotes",
         "chapters",
         "marginNotes",
+        "namedNotes",
       ],
       additionalProperties: false,
     });
@@ -1521,6 +1533,196 @@ describe("runEpisodeWriter", () => {
       expect(log).toContain(
         '::notice::Left out the Margin note on Ephesians 2:8 at 2 seconds in "Mockery and the Prophets": no cue starts at 2 seconds'
       );
+    });
+  });
+
+  describe("the book and person Margin notes' guard", () => {
+    // Feed notes holding a link to keep, to a book they name.
+    const linked: WritableEpisode = {
+      ...prophets,
+      feedNotesHtml:
+        '<p>Elijah mocks the prophets of Baal. Dan recommends <a href="https://example.com/abolition">The Abolition of Man</a>.</p>',
+    };
+    const LINK = "https://example.com/abolition";
+
+    async function notesFor(
+      namedNotes: unknown[],
+      {
+        showNotes = [`Dan recommends <a href="${LINK}">a book</a>.`],
+        marginNotes = [],
+        passages = {},
+        transcript = TRANSCRIPT,
+      }: {
+        showNotes?: string[];
+        marginNotes?: unknown[];
+        passages?: Record<string, FoundPassage | null | Error>;
+        transcript?: string;
+      } = {}
+    ) {
+      const written = branch({
+        answers: [
+          answer(
+            PASSING,
+            { jesters: ["Dan"] },
+            showNotes,
+            undefined,
+            marginNotes,
+            namedNotes
+          ),
+        ],
+        passages,
+        transcripts: { "ep-3": transcript },
+        cleaned: { "ep-3": transcript },
+      });
+      expect(
+        await runEpisodeWriter([linked], written.io, copy, scheduled)
+      ).toBe(0);
+      return { ...written, piece: written.marginNotes("ep-3") };
+    }
+
+    it("keeps a person said near their cue, and a book the Feed notes name, with its link", async () => {
+      const { piece } = await notesFor([
+        { at: 4, kind: "person", name: "C.S. Lewis", link: null },
+        { at: 8, kind: "book", name: "The Abolition of Man", link: LINK },
+      ]);
+      expect(piece).toEqual({
+        status: "written",
+        notes: [
+          { kind: "person", startSeconds: 4, name: "C.S. Lewis" },
+          {
+            kind: "book",
+            startSeconds: 8,
+            name: "The Abolition of Man",
+            url: LINK,
+          },
+        ],
+      });
+    });
+
+    it.each([
+      [
+        "naming someone neither source holds",
+        { at: 4, kind: "person", name: "Cornelius Van Til", link: null },
+        "neither the Feed notes nor the Transcript near it name Cornelius Van Til",
+      ],
+      [
+        "sharing only a word with a name said",
+        { at: 4, kind: "person", name: "Lewis Carroll", link: null },
+        "neither the Feed notes nor the Transcript near it name Lewis Carroll",
+      ],
+      [
+        "with a link the Feed notes don't hold",
+        {
+          at: 4,
+          kind: "person",
+          name: "C.S. Lewis",
+          link: "https://example.com/lewis",
+        },
+        "the Feed notes don't hold its link, https://example.com/lewis",
+      ],
+      [
+        "not at the start of a cue",
+        { at: 5, kind: "person", name: "C.S. Lewis", link: null },
+        "no cue starts at 5 seconds",
+      ],
+      [
+        "naming the Jesters' church",
+        { at: 4, kind: "book", name: "Redeemer", link: null },
+        'it names "Redeemer"',
+      ],
+    ])("drops one %s, and says so", async (_, note, reason) => {
+      const { piece, log } = await notesFor([note]);
+      expect(piece).toEqual({ status: "written", notes: [] });
+      expect(log).toContain(
+        `::notice::Left out the Margin note on ${note.name} at ${note.at} seconds in "Mockery and the Prophets": ${reason}`
+      );
+    });
+
+    it("asks for books and people quoted or named, each with a link only from the Feed notes", async () => {
+      const { asked } = await notesFor([]);
+      const { prompt, schema } = asked[0];
+      expect(prompt).toContain("book and person Margin notes");
+      expect(prompt).toContain('<span data-note="person">');
+      expect(JSON.stringify(schema)).toContain('"namedNotes"');
+    });
+
+    // The Feed notes as the Show notes' guard reads them, written as Margin
+    // notes in the Show notes.
+    const LEWIS = { at: 4, kind: "person", name: "C.S. Lewis", link: null };
+    const BOOK = {
+      at: 8,
+      kind: "book",
+      name: "The Abolition of Man",
+      link: LINK,
+    };
+
+    it("puts a kept note in the Show notes as it's saved, with its link, and takes out one it doesn't keep", async () => {
+      const { showNotes } = await notesFor(
+        [LEWIS, BOOK, { ...LEWIS, at: 0, name: "Van Til" }],
+        {
+          showNotes: [
+            `Dan recommends <a href="${LINK}">a book</a> <span data-note="book">the abolition of man</span>, and a friend <span data-note="person">C.S. Lewis</span>.`,
+            'A Dutchman <span data-note="person">Van Til</span> gets a word.',
+          ],
+        }
+      );
+      expect(showNotes("ep-3")).toEqual({
+        status: "written",
+        text: `<p>Dan recommends <a href="${LINK}" target="_blank" rel="noopener noreferrer">a book</a> <span data-note="book"><a href="${LINK}" target="_blank" rel="noopener noreferrer">The Abolition of Man</a></span>, and a friend <span data-note="person">C.S. Lewis</span>.</p><p>A Dutchman gets a word.</p>`,
+      });
+    });
+
+    it.each([
+      [
+        "keeps",
+        "So Genesis 1, 26 through 28 walks into a tavern",
+        "Genesis 1:26–28",
+      ],
+      ["takes out", "So Martin Luther walks into a tavern, and Dan", null],
+    ])(
+      "%s a Scripture note in the Show notes as its Margin note goes, as the ESV writes it",
+      async (_, said, kept) => {
+        const transcript = TRANSCRIPT.replace(
+          "So Martin Luther walks into a tavern, and Dan",
+          said
+        );
+        const { showNotes, piece } = await notesFor([], {
+          showNotes: [
+            `Dan recommends <a href="${LINK}">a book</a>, then Luther <span data-note="scripture">Genesis 1:26-28</span>.`,
+          ],
+          marginNotes: [{ at: 0, reference: "Genesis 1:26-28" }],
+          passages: {
+            "Genesis 1:26-28": {
+              reference: "Genesis 1:26–28",
+              // Made up in esvLookup's shape (src/worker/adapters.ts).
+              html: "<p>Made up words.</p>",
+              first: { chapter: 1, verse: 26 },
+              last: { chapter: 1, verse: 28 },
+            },
+          },
+          transcript,
+        });
+        const note =
+          kept === null ? "" : ` <span data-note="scripture">${kept}</span>`;
+        expect(showNotes("ep-3")).toEqual({
+          status: "written",
+          text: `<p>Dan recommends <a href="${LINK}" target="_blank" rel="noopener noreferrer">a book</a>, then Luther${note}.</p>`,
+        });
+        expect(piece).toMatchObject({ notes: kept === null ? [] : [{}] });
+      }
+    );
+
+    it("fails the Show notes when a note in them adds a link the Feed notes don't hold", async () => {
+      const { showNotes, piece } = await notesFor([LEWIS], {
+        showNotes: [
+          `Dan recommends <a href="${LINK}">a book</a>, by a friend <span data-note="person"><a href="https://example.com/lewis">C.S. Lewis</a></span>.`,
+        ],
+      });
+      expect(showNotes("ep-3")).toEqual({
+        status: "failed",
+        reason: "they add the link https://example.com/lewis",
+      });
+      expect(piece).toMatchObject({ notes: [{ name: "C.S. Lewis" }] });
     });
   });
 

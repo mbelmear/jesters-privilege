@@ -29,10 +29,15 @@ import {
   type EpisodePieces,
   type SavedPieces,
 } from "./episode-pieces";
-import { parseFeed, sanitizeNotes, type Episode } from "./feed";
-import { placeProblem, type ShownNote } from "./margin-notes";
+import { parseFeed, type Episode } from "./feed";
+import {
+  noteKey,
+  noteName,
+  placeProblem,
+  type ShownNote,
+} from "./margin-notes";
 import { esvUrl } from "./passage";
-import { withoutDroppedLinks, type ShowNotes } from "./show-notes";
+import { placedNotes, withoutDroppedLinks, type ShowNotes } from "./show-notes";
 import { lookUpSpotify, type SpotifyKey } from "./spotify-lookup";
 import {
   loadTranscriptTexts,
@@ -94,8 +99,8 @@ export type EpisodeFeed = {
   episodes(): Promise<Episode[]>;
   // An Episode's Transcript, the cleaned one where it has one, or null when it
   // has none (the snapshot's log said why). With it come the Episode's
-  // Chapters, none when they don't fit it, and its Scripture Margin notes,
-  // less any that doesn't.
+  // Chapters, none when they don't fit it, and its Margin notes, less any
+  // that doesn't.
   transcript(episode: Pick<Episode, "guid">): Promise<ShownTranscript | null>;
   // An Episode's Show notes: the AI's, or, when it has none, its Feed notes
   // without the links the site already shows.
@@ -182,9 +187,10 @@ export function createEpisodeFeed(
       };
     },
     async showNotes({ guid }) {
-      const written = (await read()).pieces.get(guid)?.showNotes;
-      if (written?.status === "written") {
-        return { html: sanitizeNotes(written.text), byAi: true };
+      const { transcripts, pieces } = await read();
+      const placed = placedShowNotes(transcripts.get(guid), pieces.get(guid));
+      if (placed !== null) {
+        return { html: placed.html, byAi: true, notes: placed.notes };
       }
       const episode = (await readEpisodes()).find((e) => e.guid === guid);
       if (!episode) {
@@ -193,6 +199,7 @@ export function createEpisodeFeed(
       return {
         html: withoutDroppedLinks(episode.feedNotesHtml, droppedLinks),
         byAi: false,
+        notes: [],
       };
     },
     async listenLinks(episode) {
@@ -223,6 +230,12 @@ export function createEpisodeFeed(
         }
         for (const problem of fittingNotes(text, pieces.get(guid)).problems) {
           lookUpWarn(`Episode "${title}" left without its ${problem}`);
+        }
+        for (const said of placedShowNotes(text, pieces.get(guid))?.unplaced ??
+          []) {
+          lookUpWarn(
+            `Episode "${title}" left without its Show notes' Margin note on ${said}: its Transcript has no such note`
+          );
         }
         if (failure && text?.cleaned === false) {
           lookUpWarn(
@@ -259,9 +272,10 @@ function fittingChapters(
   return { chapters: problem === null ? saved.chapters : [], problem };
 }
 
-// The Episode's Scripture Margin notes that fit the Transcript it shows, in
-// order, and why each other one doesn't: a hand edit can move one off its cue
-// or write a reference the passage route refuses. The ESV isn't asked again.
+// The Episode's Margin notes that fit the Transcript it shows, in order, and
+// why each other one doesn't: a hand edit can move one off its cue or write a
+// reference the passage route refuses. The ESV isn't asked again, nor are a
+// name's sources.
 function fittingNotes(
   text: TranscriptText | undefined,
   pieces: EpisodePieces | undefined
@@ -273,22 +287,41 @@ function fittingNotes(
   const cues = parseCues(text.vtt);
   const notes = new Map<string, ShownNote>();
   const problems: string[] = [];
-  for (const { startSeconds, reference } of saved.notes) {
-    const url = esvUrl(reference);
-    const key = `${startSeconds} ${url}`;
+  for (const note of saved.notes) {
+    const shown: ShownNote =
+      note.kind === "scripture"
+        ? { ...note, url: esvUrl(note.reference) }
+        : { ...note, url: note.url ?? null };
+    const { startSeconds } = note;
+    const key = `${startSeconds} ${noteKey(note)}`;
     const problem =
-      placeProblem(reference, startSeconds, cues) ??
+      (note.kind === "scripture"
+        ? placeProblem(note.reference, startSeconds, cues)
+        : cues.some((cue) => cue.startSeconds === startSeconds)
+          ? null
+          : `no cue starts at ${startSeconds} seconds`) ??
       (notes.has(key) ? "it repeats a note on the same cue" : null);
     if (problem === null) {
-      notes.set(key, { startSeconds, reference, url });
+      notes.set(key, shown);
     } else {
-      problems.push(`Margin note on ${reference}: ${problem}`);
+      problems.push(`Margin note on ${noteName(note)}: ${problem}`);
     }
   }
   return {
     notes: [...notes.values()].sort((a, b) => a.startSeconds - b.startSeconds),
     problems,
   };
+}
+
+// The AI's Show notes, with the Margin notes in them that the Transcript's
+// fitting notes repeat, or null when it has none saved.
+function placedShowNotes(
+  text: TranscriptText | undefined,
+  pieces: EpisodePieces | undefined
+): ReturnType<typeof placedNotes> | null {
+  const written = pieces?.showNotes;
+  if (written?.status !== "written") return null;
+  return placedNotes(written.text, fittingNotes(text, pieces).notes);
 }
 
 // The snapshot as a file: `.feed-snapshot.json` in a build (gitignored).

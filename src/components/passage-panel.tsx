@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { EpisodePage } from "@/lib/content";
-import type { ShownNote } from "@/lib/margin-notes";
+import type { ShownScriptureNote } from "@/lib/margin-notes";
 import { passageIn, type Passage } from "@/lib/passage";
 import { passageHtml } from "@/lib/passage-html";
 import { cn, focusRing } from "@/lib/utils";
@@ -19,7 +19,7 @@ export type PassagePanelProps = {
   onOpenChange: (open: boolean) => void;
   // Its note, focused again once the panel closes.
   trigger: React.RefObject<HTMLButtonElement | null>;
-  note: ShownNote;
+  note: ShownScriptureNote;
   copy: EpisodePage["transcript"]["passage"];
 };
 

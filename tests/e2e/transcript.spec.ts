@@ -262,6 +262,23 @@ test.describe("Scripture Margin notes", () => {
     await expect(note).toBeFocused();
   });
 
+  test("open the same panel from the Show notes, where they sit in parentheses beside a person's", async ({
+    page,
+  }) => {
+    await stubPassage(page, 200, PASSAGE);
+    // Opening the Transcript in full waits for the page to hydrate.
+    await openInFull(page);
+    const notes = page.getByRole("region", { name: "Show notes" });
+    await expect(notes).toContainText("(Person Thomas Aquinas)");
+    await notes
+      .getByRole("button", { name: "Scripture Ecclesiastes 3:4" })
+      .click();
+    const panel = page.getByRole("dialog", { name: "Ecclesiastes 3:4" });
+    await expect(panel).toContainText("Made-up words standing in");
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+  });
+
   test("offer only the esv.org link when the Worker has no key, as on a preview", async ({
     page,
   }) => {

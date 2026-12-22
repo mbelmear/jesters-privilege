@@ -482,6 +482,20 @@ describe("createEpisodeFeed", () => {
       ).toEqual({
         html: `<p>A <em>book</em>: <a href="${BOOK}" ${SAFE}>Frame</a>.</p><p><a>No</a></p>`,
         byAi: true,
+        notes: [],
+      });
+    });
+
+    it("keep only a Margin note's own markup, a span saying its kind", async () => {
+      expect(
+        await showNotes("About it.", {
+          status: "written",
+          text: '<p>A <span class="x" data-note="psalm" style="color:red">gloss</span>, <span data-shown-note="0">a slip</span> and <span data-note="person" onclick="x()"><img src="x" />Him</span>.</p>',
+        })
+      ).toEqual({
+        html: "<p>A gloss, a slip and.</p>",
+        byAi: true,
+        notes: [],
       });
     });
 
@@ -492,6 +506,7 @@ describe("createEpisodeFeed", () => {
       expect(await showNotes("<p>About it.</p>", piece)).toEqual({
         html: "<p>About it.</p>",
         byAi: false,
+        notes: [],
       });
     });
 
@@ -537,7 +552,11 @@ describe("createEpisodeFeed", () => {
         `One.<br /><a href="${BOOK}" ${SAFE}>📖</a> Us`,
       ],
     ])("fall back without %s", async (_, feedNotes, html) => {
-      expect(await showNotes(feedNotes)).toEqual({ html, byAi: false });
+      expect(await showNotes(feedNotes)).toEqual({
+        html,
+        byAi: false,
+        notes: [],
+      });
     });
 
     it("leave Feed notes with nothing to drop as they are", async () => {
@@ -675,7 +694,7 @@ describe("createEpisodeFeed", () => {
     });
   });
 
-  describe("each Episode's Scripture Margin notes", () => {
+  describe("each Episode's Margin notes", () => {
     const TWO =
       "WEBVTT\n\n00:00.500 --> 00:01.500\nOne.\n\n00:01.500 --> 00:02.500\nTwo.";
     const note = (startSeconds: number, reference: string) => ({
@@ -683,14 +702,19 @@ describe("createEpisodeFeed", () => {
       startSeconds,
       reference,
     });
-    const shown = async (marginNotes: unknown) => {
+    const shown = async (marginNotes: unknown, showNotes?: string) => {
       const file = encodeURIComponent(SAVED);
       const warn = jest.fn<void, [string]>();
       const { store } = memoryFiles();
       const source = memorySource({
         saved: {
           [`${file}.vtt`]: TWO,
-          [`${file}.json`]: JSON.stringify({ marginNotes }),
+          [`${file}.json`]: JSON.stringify({
+            marginNotes,
+            ...(showNotes && {
+              showNotes: { status: "written", text: showNotes },
+            }),
+          }),
         },
       });
       const feed = createEpisodeFeed(source, store, {
@@ -701,6 +725,7 @@ describe("createEpisodeFeed", () => {
       await store.write(await feed.lookUp());
       return {
         notes: (await feed.transcript({ guid: SAVED }))?.notes,
+        showNotes: await feed.showNotes({ guid: SAVED }),
         log: warn.mock.calls
           .map(([message]) => message)
           .filter((message) => /"Episode 2".*Margin note/.test(message)),
@@ -714,17 +739,82 @@ describe("createEpisodeFeed", () => {
       });
       expect(notes).toEqual([
         {
+          kind: "scripture",
           startSeconds: 0.5,
           reference: "Jude 3",
           url: "https://www.esv.org/Jude+3/",
         },
         {
+          kind: "scripture",
           startSeconds: 1.5,
           reference: "Ephesians 2:8–9",
           url: "https://www.esv.org/Ephesians+2:8-9/",
         },
       ]);
       expect(log).toEqual([]);
+    });
+
+    const VAN_TIL = { kind: "person", startSeconds: 0.5, name: "Van Til" };
+
+    it("are placed in the Show notes where those repeat them, each as the Transcript's note", async () => {
+      const { showNotes, log } = await shown(
+        { status: "written", notes: [note(1.5, "Ephesians 2:8–9"), VAN_TIL] },
+        '<p>Grace <span data-note="scripture">Ephesians 2:8-9</span> meets <span data-note="person">van til</span>.</p>'
+      );
+      expect(showNotes).toEqual({
+        html: '<p>Grace <span data-shown-note="0"></span> meets <span data-shown-note="1"></span>.</p>',
+        byAi: true,
+        notes: [
+          {
+            kind: "scripture",
+            startSeconds: 1.5,
+            reference: "Ephesians 2:8–9",
+            url: "https://www.esv.org/Ephesians+2:8-9/",
+          },
+          { ...VAN_TIL, url: null },
+        ],
+      });
+      expect(log).toEqual([]);
+    });
+
+    it("leave out of the Show notes one the Transcript lacks, and the log says so", async () => {
+      const { showNotes, log } = await shown(
+        { status: "written", notes: [VAN_TIL] },
+        '<p>Not <span data-note="person">Calvin</span> but <span data-note="book">Van Til</span>.</p>'
+      );
+      expect(showNotes).toEqual({
+        html: "<p>Not but.</p>",
+        byAi: true,
+        notes: [],
+      });
+      expect(log).toEqual([
+        'Episode "Episode 2" left without its Show notes\' Margin note on Calvin: its Transcript has no such note',
+        'Episode "Episode 2" left without its Show notes\' Margin note on Van Til: its Transcript has no such note',
+      ]);
+    });
+
+    it("come with a book or person's link, or null for none", async () => {
+      const { notes } = await shown({
+        status: "written",
+        notes: [
+          { kind: "person", startSeconds: 0.5, name: "Van Til" },
+          {
+            kind: "book",
+            startSeconds: 0.5,
+            name: "Christian Apologetics",
+            url: "https://example.com/apologetics",
+          },
+        ],
+      });
+      expect(notes).toEqual([
+        { kind: "person", startSeconds: 0.5, name: "Van Til", url: null },
+        {
+          kind: "book",
+          startSeconds: 0.5,
+          name: "Christian Apologetics",
+          url: "https://example.com/apologetics",
+        },
+      ]);
     });
 
     it("are none when they failed, and the log says why", async () => {
@@ -738,9 +828,23 @@ describe("createEpisodeFeed", () => {
       ]);
     });
 
-    it.each([
+    it.each<
+      [
+        {
+          kind: string;
+          startSeconds: number;
+          reference?: string;
+          name?: string;
+        },
+        string,
+      ]
+    >([
       [note(1, "Jude 3"), "no cue starts at 1 seconds"],
       [note(0.5, "John 3:16a"), "the passage route can't take it"],
+      [
+        { kind: "person", startSeconds: 1, name: "Van Til" },
+        "no cue starts at 1 seconds",
+      ],
     ])(
       "leave out one an edit broke, and the log says why: %j",
       async (broken, reason) => {
@@ -750,13 +854,14 @@ describe("createEpisodeFeed", () => {
         });
         expect(notes).toEqual([
           {
+            kind: "scripture",
             startSeconds: 1.5,
             reference: "Jude 3",
             url: "https://www.esv.org/Jude+3/",
           },
         ]);
         expect(log).toEqual([
-          `Episode "Episode 2" left without its Margin note on ${broken.reference}: ${reason}`,
+          `Episode "Episode 2" left without its Margin note on ${broken.reference ?? broken.name}: ${reason}`,
         ]);
       }
     );

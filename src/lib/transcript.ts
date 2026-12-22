@@ -13,8 +13,8 @@ export type Transcript = TranscriptParagraph[];
 
 // The Transcript an Episode's page shows, and whether it's the one AI cleaned
 // (ADR 0006) or the raw one. Each of its Chapters opens one of its paragraphs;
-// an Episode without Chapters has an empty list. Its Scripture Margin notes
-// each sit beside a cue, in order.
+// an Episode without Chapters has an empty list. Its Margin notes each sit
+// beside a cue, in order.
 export type ShownTranscript = {
   paragraphs: Transcript;
   cleaned: boolean;

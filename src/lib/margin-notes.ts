@@ -1,14 +1,16 @@
 // The Margin notes (GLOSSARY.md): AI points at what a speaker quotes or names,
 // beside the cue where it's said. They publish with no one reading them first
 // (ADR 0006), so a note that can't be confirmed is left out, not shown wrong.
-// So far they're Scripture's (#364; #365 adds books and people): a Bible
-// reference, whose passage the page's panel fetches from the Worker's passage
-// route (src/lib/passage.ts).
-// A note only points: it holds the reference, never words about what anyone
-// meant.
+// A Scripture note holds a Bible reference, whose passage the page's panel
+// fetches from the Worker's passage route (src/lib/passage.ts); a book or
+// person note holds the name said, with the Feed notes' link to it if they
+// give one.
+// A note only points: it holds the reference or the name, never words about
+// what anyone meant.
 import { textContent } from "domutils";
 import { parseDocument } from "htmlparser2";
 import {
+  esvUrl,
   isWhatWasAsked,
   parseReference,
   type FoundPassage,
@@ -17,7 +19,9 @@ import {
 } from "./passage";
 import type { Cue } from "./transcript";
 
-export type MarginNote = {
+export type MarginNote = ScriptureMarginNote | NamedMarginNote;
+
+export type ScriptureMarginNote = {
   kind: "scripture";
   // The start of the Transcript cue it sits beside.
   startSeconds: number;
@@ -25,21 +29,85 @@ export type MarginNote = {
   reference: string;
 };
 
+// The kinds of note that name what's mentioned, rather than cite it.
+export const NAMED_KINDS = ["book", "person"] as const;
+export type NamedKind = (typeof NAMED_KINDS)[number];
+
+export type NamedMarginNote = {
+  kind: NamedKind;
+  startSeconds: number;
+  // As the Feed notes or the Transcript write it: "Van Til".
+  name: string;
+  // A link the Feed notes keep (`keptLinks`, src/lib/show-notes.ts); left
+  // out when they give none.
+  url?: string;
+};
+
 // A Scripture Margin note as the model answers it, `at` a cue's start.
 export type ScriptureAnswer = { at: number; reference: string };
 
-// A note as the page shows it, with its passage's page on esv.org, which the
-// passage panel links to.
-export type ShownNote = Pick<MarginNote, "startSeconds" | "reference"> & {
+// A book or person Margin note as the model answers it.
+export type NamedAnswer = {
+  at: number;
+  kind: NamedKind;
+  name: string;
+  link: string | null;
+};
+
+// A note as the page shows it.
+export type ShownNote = ShownScriptureNote | ShownNamedNote;
+
+// With its passage's page on esv.org, which the passage panel links to.
+export type ShownScriptureNote = ScriptureMarginNote & {
   url: string;
 };
 
-// What the guard made of the model's notes: those it keeps, as they're saved,
-// and those it leaves out.
-export type CheckedNotes = { kept: MarginNote[]; dropped: DroppedNote[] };
+// With its link, or null for none.
+export type ShownNamedNote = Omit<NamedMarginNote, "url"> & {
+  url: string | null;
+};
+
+// What the guard made of the model's Scripture notes: those it keeps, as
+// they're saved, and those it leaves out.
+export type CheckedNotes = {
+  kept: ScriptureMarginNote[];
+  dropped: DroppedNote[];
+};
 
 // A note the guard left out, and why.
 export type DroppedNote = ScriptureAnswer & { reason: string };
+export type DroppedName = NamedAnswer & { reason: string };
+
+// Every kind of note, as the Show notes' markup names it.
+export const MARGIN_NOTE_KINDS = ["scripture", ...NAMED_KINDS] as const;
+
+export const isNamedKind = (kind: unknown): kind is NamedKind =>
+  NAMED_KINDS.some((named) => named === kind);
+
+// The book and person notes the model gave, or null when `value` isn't a
+// list of them.
+export function namedNotesAnswered(value: unknown): NamedAnswer[] | null {
+  if (!Array.isArray(value)) return null;
+  const notes: NamedAnswer[] = [];
+  for (const item of value) {
+    if (typeof item !== "object" || item === null) return null;
+    const held = new Map<string, unknown>(Object.entries(item));
+    const at = held.get("at");
+    const kind = held.get("kind");
+    const name = held.get("name");
+    const link = held.get("link");
+    if (
+      typeof at !== "number" ||
+      !isNamedKind(kind) ||
+      typeof name !== "string" ||
+      (typeof link !== "string" && link !== null)
+    ) {
+      return null;
+    }
+    notes.push({ at, kind, name: name.trim(), link: link?.trim() || null });
+  }
+  return notes;
+}
 
 // The notes the model gave, or null when `value` isn't a list of them.
 export function scriptureNotesAnswered(
@@ -58,6 +126,19 @@ export function scriptureNotesAnswered(
   return notes;
 }
 
+// What a note points at, as a log line names it: its reference or name.
+export const noteName = (note: MarginNote | ShownNote) =>
+  note.kind === "scripture" ? note.reference : note.name;
+
+// What makes two notes the same, wherever they sit: a passage, however its
+// dashes are written, or a book or person by name, whatever its case.
+export const noteKey = (
+  note: Pick<MarginNote, "kind"> & ({ reference: string } | { name: string })
+) =>
+  "reference" in note
+    ? `${note.kind} ${esvUrl(note.reference)}`
+    : `${note.kind} ${words(note.name).join(" ")}`;
+
 // The notes as they're saved, or null when `value` isn't a list of them.
 export function marginNotesSaved(value: unknown): MarginNote[] | null {
   if (!Array.isArray(value)) return null;
@@ -65,22 +146,100 @@ export function marginNotesSaved(value: unknown): MarginNote[] | null {
   for (const item of value) {
     if (typeof item !== "object" || item === null) return null;
     const held = new Map<string, unknown>(Object.entries(item));
+    const kind = held.get("kind");
     const startSeconds = held.get("startSeconds");
-    const reference = held.get("reference");
+    if (typeof startSeconds !== "number") return null;
+    if (kind === "scripture") {
+      const reference = held.get("reference");
+      if (typeof reference !== "string") return null;
+      notes.push({ kind, startSeconds, reference: reference.trim() });
+      continue;
+    }
+    const name = held.get("name");
+    const url = held.get("url");
     if (
-      held.get("kind") !== "scripture" ||
-      typeof startSeconds !== "number" ||
-      typeof reference !== "string"
+      !isNamedKind(kind) ||
+      typeof name !== "string" ||
+      name.trim() === "" ||
+      (url !== undefined && typeof url !== "string")
     ) {
       return null;
     }
     notes.push({
-      kind: "scripture",
+      kind,
       startSeconds,
-      reference: reference.trim(),
+      name: name.trim(),
+      ...(url !== undefined && { url }),
     });
   }
   return notes;
+}
+
+// What the guard made of the model's book and person notes.
+export type CheckedNames = { kept: NamedMarginNote[]; dropped: DroppedName[] };
+
+// What a book or person note is checked against.
+export type NameSources = {
+  // The Feed notes as text (`feedNotesText`, src/lib/feed.ts).
+  feedNotes: string;
+  // The addresses of the links the Feed notes keep.
+  links: readonly string[];
+  // Names no note may hold, though an Episode may say them.
+  neverNamed: readonly string[];
+};
+
+// Each book and person note checked against its sources: a note is kept only
+// when it sits at the start of a cue, the Feed notes or the Transcript within
+// NEAR_SECONDS of it say its name, word for word, it doesn't name the Jesters'
+// church, and any link it gives is one the Feed notes keep. So a note never
+// adds a source the Episode didn't mention.
+export function checkNamedNotes(
+  answers: readonly NamedAnswer[],
+  cues: readonly Pick<Cue, "startSeconds" | "text">[],
+  { feedNotes, links, neverNamed }: NameSources
+): CheckedNames {
+  const kept: NamedMarginNote[] = [];
+  const dropped: DroppedName[] = [];
+  for (const answer of answers) {
+    const { at, kind, name, link } = answer;
+    const named = words(name);
+    const banned = neverNamed.find((never) => holds(named, words(never)));
+    const reason = !cues.some((cue) => cue.startSeconds === at)
+      ? `no cue starts at ${at} seconds`
+      : named.length === 0
+        ? "it names nothing"
+        : banned !== undefined
+          ? `it names "${banned}"`
+          : !holds(words(feedNotes), named) &&
+              !holds(words(nearText(cues, at)), named)
+            ? `neither the Feed notes nor the Transcript near it name ${name}`
+            : link !== null && !links.includes(link)
+              ? `the Feed notes don't hold its link, ${link}`
+              : null;
+    if (reason === null) {
+      kept.push({
+        kind,
+        startSeconds: at,
+        name,
+        ...(link !== null && { url: link }),
+      });
+    } else {
+      dropped.push({ ...answer, reason });
+    }
+  }
+  return { kept, dropped };
+}
+
+// Whether `text` says `named`'s words in a row, either one's possessive
+// "'s" aside: "Calvin's Institutes" names Calvin.
+function holds(text: readonly string[], named: readonly string[]): boolean {
+  const bare = (word: string | undefined) => word?.replace(/'s$/, "");
+  return (
+    named.length > 0 &&
+    text.some((_, i) =>
+      named.every((word, k) => bare(text[i + k]) === bare(word))
+    )
+  );
 }
 
 // Each note checked against the Transcript's cues and the ESV API, which
@@ -94,7 +253,7 @@ export async function checkScriptureNotes(
   cues: readonly Pick<Cue, "startSeconds" | "text">[],
   lookUp: LookUpPassage
 ): Promise<CheckedNotes> {
-  const kept: MarginNote[] = [];
+  const kept: ScriptureMarginNote[] = [];
   const dropped: DroppedNote[] = [];
   for (const answer of answers) {
     const checked = await checkNote(answer, cues, lookUp);
@@ -108,7 +267,7 @@ async function checkNote(
   { at, reference: given }: ScriptureAnswer,
   cues: readonly Pick<Cue, "startSeconds" | "text">[],
   lookUp: LookUpPassage
-): Promise<MarginNote | { reason: string }> {
+): Promise<ScriptureMarginNote | { reason: string }> {
   const reference = parseReference(given);
   const problem = placeProblem(given, at, cues);
   if (reference === null || problem !== null) {

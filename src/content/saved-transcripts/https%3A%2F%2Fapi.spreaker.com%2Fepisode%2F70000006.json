@@ -5,7 +5,7 @@
   },
   "showNotes": {
     "status": "written",
-    "text": "<p>Aquinas thought a person who never jokes is guilty of a vice, and he put it in writing. The Jesters read <a href=\"https://www.newadvent.org/summa/3168.htm\">what he said in the <em>Summa Theologiae</em></a> and take it as permission.</p><p>The old word for the virtue is <em>eutrapelia</em>, which is Greek for knowing when to stop. Where does wit end and mockery begin? Michael defends the pun, Dan defends the Puritans, and Aaron keeps the levels even, which is more than the argument managed.</p><p>If you have laughed at the wrong moment in church, <a href=\"https://jestersprivilegepodcast.com/speak-freely\">send us a Question or a Confession</a>. You won't be the worst one.</p>"
+    "text": "<p>A medieval friar <span data-note=\"person\">Thomas Aquinas</span> thought a person who never jokes is guilty of a vice, and he put it in writing. The Jesters read <a href=\"https://www.newadvent.org/summa/3168.htm\">what he said in the <em>Summa Theologiae</em></a> and take it as permission.</p><p>The old word for the virtue is <em>eutrapelia</em>, which is Greek for knowing when to stop. Where does wit end and mockery begin? Michael defends the pun, Dan defends the Puritans, who kept a time to laugh <span data-note=\"scripture\">Ecclesiastes 3:4</span>, and Aaron keeps the levels even, which is more than the argument managed.</p><p>If you have laughed at the wrong moment in church, <a href=\"https://jestersprivilegepodcast.com/speak-freely\">send us a Question or a Confession</a>. You won't be the worst one.</p>"
   },
   "chapters": {
     "status": "written",
@@ -31,6 +31,17 @@
   "marginNotes": {
     "status": "written",
     "notes": [
+      {
+        "kind": "person",
+        "startSeconds": 10.127,
+        "name": "Thomas Aquinas"
+      },
+      {
+        "kind": "book",
+        "startSeconds": 10.127,
+        "name": "Summa Theologiae",
+        "url": "https://www.newadvent.org/summa/3168.htm"
+      },
       {
         "kind": "scripture",
         "startSeconds": 37.963,

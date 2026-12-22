@@ -3,6 +3,7 @@
 // them. Either way they leave out the links the site already shows
 // (src/content/dropped-links.ts).
 import {
+  appendChild,
   getAttributeValue,
   getElementsByTagName,
   getInnerHTML,
@@ -10,19 +11,40 @@ import {
   removeElement,
   textContent,
 } from "domutils";
-import { isTag, isText, type ChildNode, type Element } from "domhandler";
+import {
+  Element,
+  isTag,
+  isText,
+  Text,
+  type ChildNode,
+  type Document,
+} from "domhandler";
 import { parseDocument } from "htmlparser2";
-import { feedNotesText, sanitizeNotes, type Episode } from "./feed";
+import {
+  feedNotesText,
+  sanitizeNotes,
+  sanitizeShowNotes,
+  type Episode,
+} from "./feed";
+import {
+  isNamedKind,
+  noteKey,
+  noteName,
+  type MarginNote,
+  type ShownNote,
+} from "./margin-notes";
 import { oneLine } from "./one-line";
 
 // The most paragraphs Show notes may have (Michael, 2026-12-15, #361).
 export const SHOW_NOTES_PARAGRAPHS = 3;
 
 export type ShowNotes = {
-  // Sanitized.
+  // Sanitized, each Margin note in them an empty
+  // `<span data-shown-note="0">`, numbered by its place in `notes`.
   html: string;
   // Whether AI wrote them, rather than their being the Feed notes.
   byAi: boolean;
+  notes: ShownNote[];
 };
 
 // Whether the Show notes leave this link out.
@@ -154,6 +176,92 @@ const linksIn = (html: string): KeptLink[] =>
       ? []
       : [{ address, words: oneLine(textContent(link)) }];
   });
+
+// AI's Show notes, sanitized, with each Margin note in them written as the
+// Transcript's note it repeats is saved: a Scripture note as the ESV writes
+// its reference, and a book or person note by its name, with its link. One
+// that repeats none of `notes` is taken out, so a note in the Show notes is
+// held to the same guard. The page sets each in parentheses.
+export function withConfirmedNotes(
+  html: string,
+  notes: readonly MarginNote[]
+): string {
+  const document = parseDocument(sanitizeShowNotes(html));
+  for (const { span, key } of noteSpans(document)) {
+    if (key === null) {
+      unwrap(span);
+      continue;
+    }
+    const note = notes.find((kept) => noteKey(kept) === key);
+    if (note === undefined) {
+      takeOut(span);
+      continue;
+    }
+    for (const child of [...span.children]) removeElement(child);
+    const name = new Text(noteName(note));
+    appendChild(
+      span,
+      note.kind !== "scripture" && note.url !== undefined
+        ? new Element("a", { href: note.url }, [name])
+        : name
+    );
+  }
+  return sanitizeShowNotes(getInnerHTML(document));
+}
+
+// AI's Show notes, sanitized, with each Margin note in them placed for the
+// page (`ShowNotes`) as the Transcript's note it repeats, and the reference
+// or name of each that repeats none, which is left out: a hand edit can break
+// one.
+export function placedNotes(
+  html: string,
+  shown: readonly ShownNote[]
+): Pick<ShowNotes, "html" | "notes"> & { unplaced: string[] } {
+  const document = parseDocument(sanitizeShowNotes(html));
+  const notes: ShownNote[] = [];
+  const unplaced: string[] = [];
+  for (const { span, key, said } of noteSpans(document)) {
+    const note = shown.find((one) => noteKey(one) === key);
+    if (key === null) {
+      unwrap(span);
+    } else if (note === undefined) {
+      unplaced.push(said);
+      takeOut(span);
+    } else {
+      for (const child of [...span.children]) removeElement(child);
+      span.attribs = { "data-shown-note": String(notes.length) };
+      notes.push(note);
+    }
+  }
+  return { html: getInnerHTML(document), notes, unplaced };
+}
+
+// Each span in the Show notes, with what makes the note it holds the same as
+// a Transcript's (`noteKey`), or null for a span that holds no note.
+function noteSpans(
+  document: Document
+): { span: Element; key: string | null; said: string }[] {
+  return getElementsByTagName("span", document).map((span) => {
+    const kind = getAttributeValue(span, "data-note");
+    const said = oneLine(textContent(span));
+    const key =
+      kind === "scripture"
+        ? noteKey({ kind, reference: said })
+        : isNamedKind(kind)
+          ? noteKey({ kind, name: said })
+          : null;
+    return { span, key, said };
+  });
+}
+
+// Removes a note, with the space before it, so its sentence still reads.
+function takeOut(span: Element): void {
+  const before = span.prev;
+  if (before !== null && isText(before)) {
+    before.data = before.data.replace(/\s+$/, "");
+  }
+  removeElement(span);
+}
 
 // What shows as one line before wrapping: its words, each with the dropped
 // link it's in, and the line break that ends it, if one does.

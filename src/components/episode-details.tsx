@@ -6,6 +6,7 @@ import { EpisodeChapters } from "@/components/episode-chapters";
 import { EpisodeListenLinks } from "@/components/episode-listen-links";
 import { EpisodeTranscript } from "@/components/episode-transcript";
 import { FleuronRule } from "@/components/fleuron-rule";
+import { ShowNotesText } from "@/components/show-notes-text";
 import { EpisodeActions } from "@/components/episode-actions";
 import type { EpisodePage, ListenCopy, PlayerCopy } from "@/lib/content";
 import type { EpisodeListenLink } from "@/lib/episode-listen-links";
@@ -40,7 +41,8 @@ type Props = {
  * One Episode's page: its number (or bonus label), title, date, and length;
  * its Recap, with a note that AI wrote it, or its Feed notes' excerpt without
  * one; Play and Share and the Episode's Listen links; then its Chapters, where
- * it has any, its Show notes, with the same note when AI wrote them, and its
+ * it has any, its Show notes, with their Margin notes and the same note when
+ * AI wrote them, and its
  * Transcript, which the Chapters head too; then the Episodes
  * published just before and after it.
  */
@@ -122,11 +124,9 @@ export function EpisodeDetails({
           >
             {copy.showNotes}
           </h2>
-          {/* The Episode feed sanitized them to simple formatting. */}
-          <div
-            className="text-lg [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-3 [&_a:hover]:decoration-2 [&_li]:mt-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&>ol]:my-4 [&>p]:my-4 [&>ul]:my-4"
-            dangerouslySetInnerHTML={{ __html: showNotes.html }}
-          />
+          <div className="text-lg [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-3 [&_a:hover]:decoration-2 [&_li]:mt-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&>ol]:my-4 [&>p]:my-4 [&>ul]:my-4">
+            <ShowNotesText showNotes={showNotes} copy={copy.transcript} />
+          </div>
           {showNotes.byAi && <AiNote copy={copy.aiNote} />}
         </section>
       )}

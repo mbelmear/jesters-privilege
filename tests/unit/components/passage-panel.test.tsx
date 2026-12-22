@@ -30,11 +30,13 @@ const transcript: Transcript = [
 ];
 
 const EPHESIANS: ShownNote = {
+  kind: "scripture",
   startSeconds: 24,
   reference: "Ephesians 2:8",
   url: "https://www.esv.org/Ephesians+2:8/",
 };
 const LATE: ShownNote = {
+  kind: "scripture",
   startSeconds: 3730,
   reference: "Jude 3",
   url: "https://www.esv.org/Jude+3/",

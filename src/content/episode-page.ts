@@ -26,6 +26,8 @@ export const episodePage = {
       draft: true,
     },
     scripture: "Scripture",
+    book: "Book",
+    person: "Person",
     passage: {
       close: "Close",
       loading: { text: "Fetching the passage from the ESV…", draft: true },
