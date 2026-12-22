@@ -17,9 +17,20 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **List every ticket ready to start**: `npm run ready` (one query; skips the parent spec issue and shows who has claimed each ticket). Prefer it over counting blockers issue by issue.
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Change a ticket's criteria**: edit its body (`gh issue edit <number> --body-file -`), and comment why. The body is what the implementer and the reviewer work from; #45's two extra criteria sat in a comment asking for them to be added, until Michael named them when starting it.
-- **Settle a ticket before `ready-for-agent`**: its "To decide" questions are answered in the body, and each action names who does it ("the workflow closes it"). An agent asked to build an unsettled ticket states what it decided in its PR's first lines. #164 left two questions open and said "it closes once a feed check passes", which its first PR read as a person closing it. Then reread each acceptance criterion against the answers: #249's kept "tests of the hook cover the 'Play from' label" after a decision left that label in the button, and its review found the criterion half met. Reread its out-of-scope lines against the `CODING_STANDARDS.md` sections the work touches: #324 ruled out changing Playwright's timeouts, while Browser tests requires a loop over the built pages to size its own, and settling that took a question to Michael and a review round. A ticket that picks a platform mechanism (a Cloudflare header rule, a GitHub Actions trigger) is checked against the repo's config for that platform, reading the mechanism's whole doc page rather than a search of it: #346's brief chose a `_headers` file, which Cloudflare ignores for a Worker that runs first (`run_worker_first`, `wrangler.jsonc`), a caution on the same page its triage searched, and both reviewers caught it. A step that changes the agent's permissions (`.claude/settings*`) or approves its own work (`review-passed`) names Michael: auto mode refuses the agent both, even with his go-ahead in the session, as #226's allow rule found.
+- **Settle a ticket before `ready-for-agent`**: work through **Settling a ticket** (below). An agent asked to build an unsettled ticket states what it decided in its PR's first lines.
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **Close**: post the explanation with `gh issue comment <number> --body "..."`, then `gh issue close <number>`. Then search open issues on the same subject (`gh issue list --state open --search "<subject words>"`) and comment on any the closure answers. #45 wrote the prerequisites doc that #46 offered as its option 3, and #46 waited ten more days as `needs-info`. On an already-closed issue, `gh issue close --comment` drops the comment and still exits 0.
+
+### Settling a ticket
+
+A ticket is ready for an agent once each of these holds:
+
+- **Decisions** are answered in the body, not left under "To decide", and each action names who does it ("the workflow closes it").
+- **Acceptance criteria** still agree with those decisions, each one reread against them.
+- **Out-of-scope lines** don't rule out what the `CODING_STANDARDS.md` sections the work touches require.
+- **A platform mechanism** it picks (a Cloudflare header rule, a GitHub Actions trigger) works with the repo's config for that platform, from reading the mechanism's whole doc page. A caution lower down the page is easy to miss in a search: Cloudflare ignores `_headers` for a Worker that runs first (`run_worker_first`, `wrangler.jsonc`).
+- **An outside service** it takes data or images from allows the use: its terms and branding pages say whether the site may store what it gets, what credit or logo it must show, and whether it needs a key; and one real request returns what the ticket needs. The body links the terms and gives the date they were read.
+- **A step that changes the agent's permissions** (`.claude/settings*`) or approves its own work (`review-passed`) names Michael: auto mode refuses the agent both, even with his go-ahead in the session.
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
 

@@ -27,10 +27,10 @@ export const passedAt = (sha: string) => `Code review: passed at ${sha}`;
 
 /**
  * Made up, in the form of the deploy workflow's comment, naming the commit its
- * preview is built from.
+ * previews are built from.
  */
 export const previewOf = (sha: string) =>
-  `<!-- deploy-preview -->\n**Preview:** https://pr-7.example.workers.dev\n\nBuilt from ${sha}.`;
+  `<!-- deploy-preview -->\n**Preview:** https://pr-7.example.workers.dev\n\n**Preview with test Episodes:** https://pr-7-fixture.example.workers.dev (made-up Episodes, for what the real ones do not have yet)\n\nBuilt from ${sha}.`;
 
 export function throwawayPr(prefix: string) {
   const root = mkdtempSync(join(tmpdir(), prefix));

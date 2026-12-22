@@ -7,6 +7,7 @@ import {
   type Comment,
   type CommitStatus,
   type GateRun,
+  type GateStatusNow,
   type GitHub,
   type PrContents,
   type PullRequest,
@@ -25,6 +26,11 @@ export class FakeGitHub implements GitHub {
    * test says otherwise.
    */
   gateStatusTime?: string = "2026-06-01T00:00:00Z";
+  /**
+   * A gate status set since the checks were read, which only a read of the
+   * status itself shows.
+   */
+  newerGateStatus?: GateStatusNow;
   /** The PR gate workflow's newest run on the head, if it has one. */
   newestGateRun?: GateRun;
   /** A read of that run throws this, if set. */
@@ -98,8 +104,15 @@ export class FakeGitHub implements GitHub {
     return this.newestGateRun;
   }
 
-  gateStatusSetAt(): string | undefined {
-    return this.gateStatusTime;
+  gateStatusNow(): GateStatusNow | undefined {
+    if (this.newerGateStatus) return this.newerGateStatus;
+    if (!this.gateStatus || !this.gateStatusTime) return undefined;
+    const { state, description = "" } = this.gateStatus;
+    return {
+      state: state === "fail" ? "failure" : "success",
+      setAt: this.gateStatusTime,
+      description,
+    };
   }
 
   contents(): PrContents {

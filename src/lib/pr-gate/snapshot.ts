@@ -1,5 +1,5 @@
 // What the gate reads of a PR, each read or decided here once: its head, its
-// checks, and the preview built from that head. Why a failed check failed is
+// checks, and the previews built from that head. Why a failed check failed is
 // failed-checks.ts; whether it merges cleanly, git.ts.
 import type { Git } from "./git";
 import {
@@ -129,10 +129,13 @@ export async function finishedChecks(
 
 export const PREVIEW_JOB = "Preview URL";
 
-export type Preview = { skipped: true } | { skipped: false; url?: string };
+/** The live feed's preview, and the one with the fixture's test Episodes. */
+export type Preview =
+  | { skipped: true }
+  | { skipped: false; urls?: { live: string; fixture: string } };
 
 /**
- * The preview built from `head`, from the comment the deploy workflow edits on
+ * The previews built from `head`, from the comment the deploy workflow edits on
  * each PR, naming the commit it built. A skipped job posts nothing: a
  * docs-only PR's, a fork's, Dependabot's.
  */
@@ -149,19 +152,21 @@ export async function preview(
   ) {
     return { skipped: true };
   }
-  const built = await poll(WAITS.preview, clock, () => {
+  const urls = await poll(WAITS.preview, clock, () => {
     try {
       refuseMoved(pr, head, github);
       const comment = deployComment(pr, github);
       if (!comment.includes(`Built from ${head}`)) return undefined;
-      return { url: comment.match(/https:\/\/[a-z0-9.-]+\.workers\.dev/)?.[0] };
+      const [live, fixture] =
+        comment.match(/https:\/\/[a-z0-9.-]+\.workers\.dev/g) ?? [];
+      return live && fixture ? { live, fixture } : undefined;
     } catch (error) {
       if (error instanceof Refusal) throw error;
       // Any failed read asks again.
       return undefined;
     }
   });
-  return { skipped: false, url: built?.url };
+  return { skipped: false, urls };
 }
 
 /** The deploy workflow's comment, or "" until there is one. */
@@ -171,8 +176,8 @@ const deployComment = (pr: number, github: GitHub) =>
     .map(({ body }) => body)
     .findLast((body) => body.startsWith("<!-- deploy-preview -->")) ?? "";
 
-/** The preview's URL, if one was built from the head. */
-export const builtUrl = (built: Preview | undefined) =>
-  built && !built.skipped ? built.url : undefined;
+/** The previews' addresses, if they were built from the head. */
+export const builtUrls = (built: Preview | undefined) =>
+  built && !built.skipped ? built.urls : undefined;
 
 export const short = (sha: string) => sha.slice(0, 7);

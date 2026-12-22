@@ -5,8 +5,8 @@
 // without a passed review, a PR that would close an issue it doesn't name, a
 // first-screen change without its cost. These come before the wait, so they
 // fail in seconds, not minutes. Then it waits as pr-status does, and labels
-// only when every check passes, the preview is built from the head, and the PR
-// merges cleanly with main, so a Jester never reviews a preview that can't
+// only when every check passes, the previews are built from the head, and the
+// PR merges cleanly with main, so a Jester never reviews a preview that can't
 // merge. A push during that wait is refused, as its head was never checked.
 import { requireNamedClosures } from "./closing-issues";
 import { requireFirstScreenCost, type FirstScreen } from "./first-screen-cost";
@@ -19,7 +19,7 @@ import {
 import type { PullRequest } from "./github";
 import { requireReview } from "./review";
 import {
-  builtUrl,
+  builtUrls,
   pushedHead,
   Refusal,
   refusalExit,
@@ -71,7 +71,7 @@ async function label(pr: number, gate: MarkReadyGate) {
   if (status?.result !== "passed") {
     throw refusing(ACTION, pr, "pr-status didn't pass (see above).");
   }
-  if (!builtUrl(status.preview)) {
+  if (!builtUrls(status.preview)) {
     throw refusing(ACTION, pr, "no preview built from its head yet.");
   }
   if (github.pullRequest(pr).head !== head) {

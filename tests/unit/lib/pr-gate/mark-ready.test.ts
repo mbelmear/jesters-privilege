@@ -44,7 +44,8 @@ describe("mark-ready", () => {
       "Lint workflows\tpass",
       "PR gate\tpass",
       "Preview URL\tpass",
-      "Preview: https://pr-7.example.workers.dev",
+      "Preview, live feed: https://pr-7.example.workers.dev",
+      "Preview, test Episodes: https://pr-7-fixture.example.workers.dev",
       "Merges cleanly with main: yes",
     ]);
     expect(t.out).toEqual([]);

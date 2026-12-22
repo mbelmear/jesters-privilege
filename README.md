@@ -69,7 +69,7 @@ Open [http://localhost:3000](http://localhost:3000).
 | `npm run lighthouse`       | Mobile performance budget against `out/`  |
 | `npm run typecheck`        | Type-check the project                    |
 | `npm run format`           | Format everything with Prettier           |
-| `npm run pr-status -- <n>` | Wait for PR `<n>`'s checks and preview    |
+| `npm run pr-status -- <n>` | Wait for PR `<n>`'s checks and previews   |
 
 How each test layer works and how to run it locally: [`docs/testing.md`](docs/testing.md).
 
