@@ -617,14 +617,17 @@ describe("pr-status", () => {
     // #388's: the review's gate run set its status between the read of the
     // checks and the read of the status's time, so the old failure took the new
     // time and passed for one set after the review.
-    it.each(["pending", "success"])(
+    it.each([
+      ["pending", "2026-12-22T04:28:38Z"],
+      ["success", "2026-12-22T04:28:40Z"],
+    ] as const)(
       "reads the checks again when the status turned %s since",
-      async (state) => {
+      async (state, setAt) => {
         const t = setup();
         reviewedAfter(t);
         // Recorded: #388's times (2026-12-22). Made up: the rest.
         t.github.commentTimes[passedAt(t.head)] = "2026-12-22T04:27:52Z";
-        t.github.newerGateStatus = { state, setAt: "2026-12-22T04:28:38Z" };
+        t.github.newerGateStatus = { state, setAt, description: "" };
         t.clock.onSleep = () => {
           t.github.gateStatus = { name: "PR gate", state: "pass", link: "" };
         };
@@ -635,6 +638,33 @@ describe("pr-status", () => {
         expect(t.clock.slept).toEqual([10]);
       }
     );
+
+    // The old refusal, for lacking a review, would read as "awaits review".
+    it("reads the checks again when another refusal replaced it since", async () => {
+      const t = setup();
+      reviewedAfter(t);
+      // Made up, in the form check.ts sets it.
+      const reason =
+        "Refusing to merge #7: its version is 1.0.0, no step above main's.";
+      t.github.newerGateStatus = {
+        state: "failure",
+        setAt: "2026-12-12T23:08:26Z",
+        description: reason,
+      };
+      t.clock.onSleep = () => {
+        t.github.gateStatus = {
+          name: "PR gate",
+          state: "fail",
+          link: "https://github.com/o/r/actions/runs/5",
+          description: reason,
+        };
+      };
+
+      expect(await t.run()).toBe(1);
+      expect(t.err).toEqual([`PR gate: ${reason}`]);
+      expect(t.out.join("\n")).not.toContain("waits for a passed review");
+      expect(t.clock.slept).toEqual([10]);
+    });
 
     it("doesn't wait on a pass set before the review, which a review can't take back", async () => {
       const t = setup();
@@ -653,7 +683,7 @@ describe("pr-status", () => {
       expect(await t.run()).toBe(1);
       expect(t.err).toEqual([
         `PR gate: ${REFUSAL}`,
-        "PR gate's status predates the latest passed review, and none newer came in 2 minutes; once the gate's run for that review ends, run this again.",
+        "PR gate's status predates the latest passed review, or was replaced as it was read, and none newer came in 2 minutes; once the gate's run ends, run this again.",
       ]);
       expect(t.clock.slept).toEqual(Array(12).fill(10));
     });

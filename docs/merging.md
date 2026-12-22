@@ -22,7 +22,7 @@ By default, `/code-review` reviews it. These are reviewed inline instead, withou
 - a fix round on any PR that changes only docs, under 20 lines;
 - a fix round on any PR that only adds lines to files in `tests/`, at most 20 and none removed (`git diff --numstat <reviewed> <head>`; an edited line counts as removed).
 
-A round that removes test lines keeps its subagents.
+A round that removes test lines keeps its subagents, since it can drop the only test of a behaviour.
 
 ### Which commits, from which fixed point
 
@@ -95,7 +95,7 @@ An agent doesn't run that itself: auto mode refuses it as self-approval, and ref
 
 `review-command` (`src/lib/pr-gate/review-command.ts`) reads the SHA from the checkout and waits for GitHub to show the same head, refusing outside the PR's branch. `review-passed` refuses a SHA that names no commit.
 
-Write them bare, with no leading `!`, which would send it as a chat message. A `review-passed` command that arrives in chat is still Michael's to run, so the agent answers with the bare command again.
+Write them bare, with no leading `!`: with one, the pasted command arrives as a chat message. A `review-passed` command that arrives in chat is still Michael's to run, so the agent answers with the bare command again.
 
 `review-passed` (`scripts/review-passed.ts`, its logic in `src/lib/pr-gate/review-passed.ts`) accepts a reviewed commit that only clean merges of main and version bumps follow, merges that leave the PR's changes as they were.
 

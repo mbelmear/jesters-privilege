@@ -29,7 +29,7 @@ A ticket is ready for an agent once each of these holds:
 - **Acceptance criteria** still agree with those decisions, each one reread against them.
 - **Out-of-scope lines** don't rule out what the `CODING_STANDARDS.md` sections the work touches require.
 - **A platform mechanism** it picks (a Cloudflare header rule, a GitHub Actions trigger) works with the repo's config for that platform, from reading the mechanism's whole doc page. A caution lower down the page is easy to miss in a search: Cloudflare ignores `_headers` for a Worker that runs first (`run_worker_first`, `wrangler.jsonc`).
-- **An outside service** it takes data or images from allows the use: its terms and branding pages say whether the site may store what it gets, what credit or logo it must show, and whether it needs a key; and one real request returns what the ticket needs. The body links the terms and gives the date they were read. #366 named Google Books, whose terms forbid keeping its covers, and its build stopped for a new decision.
+- **An outside service** it takes data or images from allows the use: its terms and branding pages say whether the site may store what it gets, what credit or logo it must show, and whether it needs a key; and one real request returns what the ticket needs. The body links the terms and gives the date they were read.
 - **A step that changes the agent's permissions** (`.claude/settings*`) or approves its own work (`review-passed`) names Michael: auto mode refuses the agent both, even with his go-ahead in the session.
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.

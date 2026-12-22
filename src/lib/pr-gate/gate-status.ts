@@ -3,7 +3,7 @@
 // failed: GitHub refused to start #309's, and pr-status passed a PR GitHub
 // wouldn't merge. A failed status set before the latest review is stale too:
 // #327's pr-status read the one from when it opened, while the run the review
-// started was still queued.
+// started was still queued. So is one replaced between two reads of it.
 import {
   GATE_STATUS,
   type Check,
@@ -26,9 +26,9 @@ export type GateAge = "current" | "stale" | { unreadable: string };
 /**
  * "stale" when the `PR gate` status among the checks failed before the newest
  * passed review that counts was posted: the review's comment started a gate
- * run, whose status is still to come. "stale" too when that run has set its
- * status since the checks were read: taking the new status's time for the old
- * failure's refused #388 for lacking a review it had. A pass stands, as a later
+ * run, whose status is still to come. "stale" too when another status replaced
+ * it since the checks were read, whose time says nothing of this one: #388 was
+ * refused for lacking a review it had. A pass stands, as a later
  * review can't take it back. Unreadable, with the read's error, when GitHub
  * couldn't say.
  */
@@ -51,7 +51,9 @@ export function gateAge(
     };
   }
   if (!now) return "current";
-  if (now.state !== "failure") return "stale";
+  const replaced =
+    now.state !== "failure" || now.description !== (gate.description ?? "");
+  if (replaced) return "stale";
   if (!reviewedAt) return "current";
   return Date.parse(now.setAt) < Date.parse(reviewedAt) ? "stale" : "current";
 }
@@ -67,7 +69,7 @@ export function staleGateReport(age: GateAge): string[] {
   if (age === "current") return [];
   if (age === "stale") {
     return [
-      `${GATE_STATUS}'s status predates the latest passed review, and none newer came in ${GATE_WAIT}; once the gate's run for that review ends, run this again.`,
+      `${GATE_STATUS}'s status predates the latest passed review, or was replaced as it was read, and none newer came in ${GATE_WAIT}; once the gate's run ends, run this again.`,
     ];
   }
   return [

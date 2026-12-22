@@ -107,8 +107,12 @@ export class FakeGitHub implements GitHub {
   gateStatusNow(): GateStatusNow | undefined {
     if (this.newerGateStatus) return this.newerGateStatus;
     if (!this.gateStatus || !this.gateStatusTime) return undefined;
-    const state = this.gateStatus.state === "fail" ? "failure" : "success";
-    return { state, setAt: this.gateStatusTime };
+    const { state, description = "" } = this.gateStatus;
+    return {
+      state: state === "fail" ? "failure" : "success",
+      setAt: this.gateStatusTime,
+      description,
+    };
   }
 
   contents(): PrContents {

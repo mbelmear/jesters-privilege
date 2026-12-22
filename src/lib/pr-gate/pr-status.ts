@@ -90,12 +90,10 @@ export function isOpenElseSay(
 /** Both addresses: what no live Episode has yet shows only in the second. */
 function previewReport(built: Preview, head: string): string[] {
   if (built.skipped) return ["Preview: none, its job was skipped"];
-  if (!built.url) return [`Preview: none built from ${short(head)} yet`];
+  if (!built.urls) return [`Preview: none built from ${short(head)} yet`];
   return [
-    `Preview, live feed: ${built.url}`,
-    ...(built.fixtureUrl
-      ? [`Preview, test Episodes: ${built.fixtureUrl}`]
-      : []),
+    `Preview, live feed: ${built.urls.live}`,
+    `Preview, test Episodes: ${built.urls.fixture}`,
   ];
 }
 

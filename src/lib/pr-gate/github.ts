@@ -70,9 +70,12 @@ export type Comment = {
   createdAt: string;
 };
 
+/** The states the gate sets; GitHub's fourth, "error", it never does. */
+export const COMMIT_STATES = ["pending", "success", "failure"] as const;
+
 /** A commit status, which a required status check reads by its context. */
 export type CommitStatus = {
-  state: "pending" | "success" | "failure";
+  state: (typeof COMMIT_STATES)[number];
   /** One short line; the check cuts it to 140 characters (check.ts). */
   description: string;
   /** Where the status links: the run that set it. */
@@ -85,10 +88,8 @@ export const GATE_STATUS = "PR gate";
 /** The PR gate workflow's job, which sets GATE_STATUS. */
 export const GATE_JOB = "Set the PR gate status";
 
-/** The `PR gate` status on a head, its state and time from one read. */
-export type GateStatusNow = {
-  /** As GitHub's API names it: "failure", "pending", "success". */
-  state: string;
+/** The `PR gate` status on a head, all from one read. */
+export type GateStatusNow = Pick<CommitStatus, "state" | "description"> & {
   /** When it was set, as GitHub's ISO 8601 time. */
   setAt: string;
 };

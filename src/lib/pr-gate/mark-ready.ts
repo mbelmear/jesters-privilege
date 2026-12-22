@@ -19,7 +19,7 @@ import {
 import type { PullRequest } from "./github";
 import { requireReview } from "./review";
 import {
-  builtUrl,
+  builtUrls,
   pushedHead,
   Refusal,
   refusalExit,
@@ -71,7 +71,7 @@ async function label(pr: number, gate: MarkReadyGate) {
   if (status?.result !== "passed") {
     throw refusing(ACTION, pr, "pr-status didn't pass (see above).");
   }
-  if (!builtUrl(status.preview)) {
+  if (!builtUrls(status.preview)) {
     throw refusing(ACTION, pr, "no preview built from its head yet.");
   }
   if (github.pullRequest(pr).head !== head) {

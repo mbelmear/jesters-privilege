@@ -528,18 +528,23 @@ describe("the gh GitHub", () => {
       answer = () =>
         recorded(
           "2026-12-22",
-          'api repos/{owner}/{repo}/commits/b54ffc0de0ca1823b857f38e1fa018fc40f12fd6/status --jq=.statuses[] | select(.context == "PR gate") | [.state, .updated_at] | @tsv',
-          "success\t2026-12-12T23:08:26Z\n"
+          'api repos/{owner}/{repo}/commits/b54ffc0de0ca1823b857f38e1fa018fc40f12fd6/status --jq=.statuses[] | select(.context == "PR gate") | [.state, .updated_at, .description] | @tsv',
+          "success\t2026-12-12T23:08:26Z\tReviewed at b54ffc0; closes only what it names; first-screen cost shown or not needed\n"
         );
 
       expect(
         ghGitHub.gateStatusNow("b54ffc0de0ca1823b857f38e1fa018fc40f12fd6")
-      ).toEqual({ state: "success", setAt: "2026-12-12T23:08:26Z" });
+      ).toEqual({
+        state: "success",
+        setAt: "2026-12-12T23:08:26Z",
+        description:
+          "Reviewed at b54ffc0; closes only what it names; first-screen cost shown or not needed",
+      });
       expect(calls()).toEqual([
         [
           "api",
           "repos/{owner}/{repo}/commits/b54ffc0de0ca1823b857f38e1fa018fc40f12fd6/status",
-          '--jq=.statuses[] | select(.context == "PR gate") | [.state, .updated_at] | @tsv',
+          '--jq=.statuses[] | select(.context == "PR gate") | [.state, .updated_at, .description] | @tsv',
         ],
       ]);
     });
@@ -557,12 +562,21 @@ describe("the gh GitHub", () => {
       );
     });
 
+    it("refuses a state the gate never sets", () => {
+      // Made up: GitHub has "error", which the gate doesn't use.
+      answer = () => madeUp("error\t2026-12-12T23:08:26Z\tBroken\n");
+
+      expect(() => ghGitHub.gateStatusNow("abc")).toThrow(
+        "gh api gave PR gate's status an unknown state: error"
+      );
+    });
+
     it("is none on a head with no gate status", () => {
       // Recorded: main's head 7dc64ea, which has no statuses.
       answer = () =>
         recorded(
           "2026-12-22",
-          'api repos/{owner}/{repo}/commits/7dc64ea/status --jq=.statuses[] | select(.context == "PR gate") | [.state, .updated_at] | @tsv',
+          'api repos/{owner}/{repo}/commits/7dc64ea/status --jq=.statuses[] | select(.context == "PR gate") | [.state, .updated_at, .description] | @tsv',
           ""
         );
 

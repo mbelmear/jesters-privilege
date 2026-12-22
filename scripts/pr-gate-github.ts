@@ -2,12 +2,14 @@
 import {
   ASSOCIATIONS,
   CHECK_STATES,
+  COMMIT_STATES,
   Disconnected,
   GATE_STATUS,
   PR_STATES,
   type Association,
   type Check,
   type CheckState,
+  type CommitStatus,
   type GitHub,
   type PrContents,
   type PrState,
@@ -64,6 +66,9 @@ const isCheckState = (bucket: string): bucket is CheckState =>
   CHECK_STATES.some((state) => state === bucket);
 const isPrState = (state: string): state is PrState =>
   PR_STATES.some((known) => known === state);
+
+const isCommitState = (state: string): state is CommitStatus["state"] =>
+  COMMIT_STATES.some((known) => known === state);
 
 const tabbed = (output: string) =>
   output
@@ -269,13 +274,19 @@ export const ghGitHub: GitHub = {
       read = ghQuiet(
         "api",
         path,
-        `--jq=.statuses[] | select(.context == "${GATE_STATUS}") | [.state, .updated_at] | @tsv`
+        `--jq=.statuses[] | select(.context == "${GATE_STATUS}") | [.state, .updated_at, .description] | @tsv`
       ).trim();
     } catch (error) {
       throw quietError(`gh api ${path}`, error);
     }
-    const [state, setAt] = read.split("\t");
-    return state && setAt ? { state, setAt } : undefined;
+    if (!read) return undefined;
+    const [state = "", setAt = "", description = ""] = read.split("\t");
+    if (!isCommitState(state)) {
+      throw new Error(
+        `gh api gave ${GATE_STATUS}'s status an unknown state: ${state}`
+      );
+    }
+    return { state, setAt, description };
   },
 
   jobLog(repo, job) {
