@@ -88,6 +88,10 @@ const RETIRED: [RegExp, string][] = [
     /\bClaude writes four pieces\b|\bcall writes all three pieces\b|\bNo Recap, Show notes or Chapters written\b|\bnothing on the site shows yet\b|\bthe panel #364 builds\b|#364's passage panel/i,
     "the writing call also returns the Scripture Margin notes, which open the passage panel (#364)",
   ],
+  [
+    /\bSo far they're Scripture's\b|#365 adds books and people|\bScripture Margin notes once Whisper\b|\bTranscript, with its Scripture Margin notes\b|\bthe Chapters and the Scripture Margin notes, from one call\b|\bScripture Margin note opens in the Transcript \(|\bIts Scripture Margin notes come with it too\b|\bfor the Scripture Margin notes'(?! guard)/i,
+    "Margin notes also name books and people, in the Transcript and the Show notes (#365)",
+  ],
 ];
 
 const LEFT_AS_WRITTEN = [
@@ -153,6 +157,8 @@ describe("retired claims", () => {
     "- **No Recap, Show notes or Chapters written** (`::warning::`)",
     "for the Scripture Margin notes' panel (#364), which nothing on the site shows yet.",
     "the endpoint answers 502, and the panel #364 builds offers only the esv.org link.",
+    "Transcript, with its Scripture Margin notes; previous/next; Share.",
+    "`npm run try-margin-notes -- <transcript.vtt> <file>` for the Scripture Margin notes', ",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });

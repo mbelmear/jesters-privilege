@@ -6,12 +6,12 @@ import { Button } from "@/components/ui/button";
 import type { Chapter } from "@/lib/chapters";
 import type { EpisodePage } from "@/lib/content";
 import type { PlayableEpisode } from "@/lib/feed";
-import type { ShownNote } from "@/lib/margin-notes";
+import { noteIdentity, type ShownNote } from "@/lib/margin-notes";
 import { formatDuration } from "@/lib/format-duration";
 import { currentParagraph, type Transcript } from "@/lib/transcript";
 import { cn, focusRing } from "@/lib/utils";
 import { reportPlayerError, useLoadedEpisode } from "./player-provider";
-import { ScriptureNote } from "./scripture-note";
+import { MarginNoteView } from "./margin-note-view";
 
 type Props = {
   episode: PlayableEpisode;
@@ -20,8 +20,7 @@ type Props = {
   cleaned: boolean;
   // Each starts where one of the paragraphs does, and its title heads it.
   chapters: readonly Chapter[];
-  // Scripture Margin notes, in order, each beside the paragraph holding its
-  // cue.
+  // Margin notes, in order, each beside the paragraph holding its cue.
   notes: readonly ShownNote[];
   copy: EpisodePage["transcript"];
 };
@@ -42,7 +41,7 @@ const PREVIEW_FADE = {
  * a verse number. Tapping one plays the Episode from there, and the paragraph
  * being spoken is highlighted (never scrolled to: the reader may be elsewhere).
  * Each Chapter's title is a heading over the paragraph it starts with, and
- * each Scripture Margin note sits under the words of the paragraph it's in.
+ * each Margin note sits under the words of the paragraph it's in.
  * It opens collapsed to a faded preview; the paragraphs past it are in the
  * page's HTML all along, for search engines, but hidden until the reader
  * opens it in full.
@@ -130,8 +129,8 @@ export function EpisodeTranscript({
                 <div className="flex flex-col gap-2">
                   <p className="text-lg leading-relaxed">{text}</p>
                   {beside.map((note) => (
-                    <ScriptureNote
-                      key={`${note.startSeconds} ${note.reference}`}
+                    <MarginNoteView
+                      key={noteIdentity(note)}
                       note={note}
                       copy={copy}
                     />

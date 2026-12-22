@@ -21,7 +21,7 @@ on:
         required: true
         type: string
       notes:
-        description: 'A JSON list of notes, as the model answers: [{"at": <seconds>, "reference": "<reference>"}]'
+        description: 'A JSON list of notes, as the model answers: [{"at": <seconds>, "reference": "<reference>"}] or [{"at": <seconds>, "kind": "person", "name": "<name>", "link": null}]'
         required: true
         type: string
 
@@ -39,7 +39,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      # The cleaned Transcript when there is one, as the writer reads.
+      # The cleaned Transcript when there is one, as the writer reads, named
+      # for its Episode, whose Feed notes the script reads for book and person
+      # notes.
       - name: Fetch the Transcript and the notes
         env:
           EPISODE: ${{ inputs.episode }}
@@ -48,10 +50,11 @@ jobs:
           [[ "$EPISODE" =~ ^[0-9]+$ ]] || { echo "::error::The episode is a Spreaker id, all digits"; exit 1; }
           git fetch --depth=1 origin transcripts:refs/remotes/origin/transcripts
           name="https%3A%2F%2Fapi.spreaker.com%2Fepisode%2F$EPISODE"
-          git show "origin/transcripts:$name.cleaned.vtt" > "$RUNNER_TEMP/transcript.vtt" 2>/dev/null ||
-            git show "origin/transcripts:$name.vtt" > "$RUNNER_TEMP/transcript.vtt"
+          git show "origin/transcripts:$name.cleaned.vtt" > "$RUNNER_TEMP/$name.vtt" 2>/dev/null ||
+            git show "origin/transcripts:$name.vtt" > "$RUNNER_TEMP/$name.vtt"
           printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.txt"
       - name: Try the guard
         env:
           ESV_API_KEY: ${{ secrets.ESV_API_KEY }}
-        run: npm run try-margin-notes -- "$RUNNER_TEMP/transcript.vtt" "$RUNNER_TEMP/notes.txt"
+          EPISODE: ${{ inputs.episode }}
+        run: npm run try-margin-notes -- "$RUNNER_TEMP/https%3A%2F%2Fapi.spreaker.com%2Fepisode%2F$EPISODE.vtt" "$RUNNER_TEMP/notes.txt"

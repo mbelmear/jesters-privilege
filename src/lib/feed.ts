@@ -2,6 +2,7 @@ import { getAttributeValue, getElementsByTagName, textContent } from "domutils";
 import { parseDocument } from "htmlparser2";
 import type { Element } from "domhandler";
 import sanitizeHtml from "sanitize-html";
+import { MARGIN_NOTE_KINDS } from "./margin-notes";
 import { oneLine } from "./one-line";
 
 // The values of itunes:episodeType. Only full Episodes are numbered; the others
@@ -192,19 +193,43 @@ function episodeType(episodeLabel: string, value = "full"): EpisodeType {
   return type;
 }
 
-// The Feed notes come from Spreaker and the Show notes from AI or a hand edit,
-// so either keeps only simple formatting. Every link opens in a new tab without
-// access to the site.
+// The Feed notes come from Spreaker, so they keep only simple formatting. Every
+// link opens in a new tab without access to the site.
 export function sanitizeNotes(html: string): string {
+  return sanitizeHtml(html, NOTES_ALLOWED);
+}
+
+// AI's Show notes, which may also hold Margin notes: each a span saying its
+// kind (`withConfirmedNotes`, src/lib/show-notes.ts). A span saying none
+// keeps no attribute.
+export function sanitizeShowNotes(html: string): string {
   return sanitizeHtml(html, {
-    allowedTags: ["p", "br", "a", "em", "strong", "i", "b", "ul", "ol", "li"],
-    allowedAttributes: { a: ["href", "target", "rel"] },
-    allowedSchemes: LINK_SCHEMES,
-    transformTags: {
-      a: (tagName, { href = "" }) => ({ tagName, attribs: safeLink(href) }),
+    ...NOTES_ALLOWED,
+    allowedTags: [...NOTES_TAGS, "span"],
+    allowedAttributes: {
+      ...NOTES_ALLOWED.allowedAttributes,
+      span: [
+        { name: "data-note", multiple: false, values: [...MARGIN_NOTE_KINDS] },
+      ],
     },
   });
 }
+
+const LINK_SCHEMES = ["http", "https", "mailto"];
+
+const NOTES_TAGS = ["p", "br", "a", "em", "strong", "i", "b", "ul", "ol", "li"];
+
+const NOTES_ALLOWED = {
+  allowedTags: NOTES_TAGS,
+  allowedAttributes: { a: ["href", "target", "rel"] },
+  allowedSchemes: LINK_SCHEMES,
+  transformTags: {
+    a: (tagName: string, { href = "" }: sanitizeHtml.Attributes) => ({
+      tagName,
+      attribs: safeLink(href),
+    }),
+  },
+} satisfies sanitizeHtml.IOptions;
 
 // Checks the scheme itself (sanitize-html would only drop the href) so an
 // unsafe link loses target and rel too, leaving plain text.
@@ -214,8 +239,6 @@ function safeLink(href: string): sanitizeHtml.Attributes {
   );
   return safe ? { href, target: "_blank", rel: "noopener noreferrer" } : {};
 }
-
-const LINK_SCHEMES = ["http", "https", "mailto"];
 
 // The footer the Jesters end every Episode's Feed notes with in Spreaker, for
 // the podcast apps: the site's address and the show's social accounts. On the

@@ -6,6 +6,7 @@ import { FakeAudio } from "@/lib/fake-audio";
 import type { PlayableEpisode } from "@/lib/feed";
 import { createPlayer } from "@/lib/player";
 import type { Chapter } from "@/lib/chapters";
+import type { ShownNote } from "@/lib/margin-notes";
 import type { Transcript } from "@/lib/transcript";
 import { EpisodeTranscript } from "@/components/episode-transcript";
 import { PlayerContext } from "@/components/player-provider";
@@ -44,7 +45,8 @@ const chapters: Chapter[] = [
 function setup({
   cleaned = false,
   chapters = [],
-}: { cleaned?: boolean; chapters?: Chapter[] } = {}) {
+  notes = [],
+}: { cleaned?: boolean; chapters?: Chapter[]; notes?: ShownNote[] } = {}) {
   const audio = new FakeAudio();
   const player = createPlayer({ audio });
   const result = render(
@@ -54,7 +56,7 @@ function setup({
         transcript={transcript}
         cleaned={cleaned}
         chapters={chapters}
-        notes={[]}
+        notes={notes}
         copy={content.episodePage.transcript}
       />
     </PlayerContext>
@@ -186,6 +188,37 @@ describe("EpisodeTranscript", () => {
         screen.getByRole("heading", { name: title }).nextElementSibling
       ).toBe(paragraph(words));
     }
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("sets a book or person Margin note beside its line, apart from what was said, linked where the Feed notes give a link", async () => {
+    const { book, person } = content.episodePage.transcript;
+    const { container } = setup({
+      notes: [
+        { kind: "person", startSeconds: 8.457, name: "Van Til", url: null },
+        {
+          kind: "book",
+          startSeconds: 20.949,
+          name: "Christian Apologetics",
+          url: "https://example.com/apologetics",
+        },
+      ],
+    });
+    const named = screen.getByText("Van Til").closest("[data-note]");
+    expect(named).toHaveTextContent(`${person} Van Til`);
+    expect(named).toHaveClass("font-ui");
+    expect(paragraph("Welcome to Jester's Privilege.")).toContainElement(
+      named as HTMLElement
+    );
+    expect(
+      screen.getByText("Welcome to Jester's Privilege.")
+    ).not.toContainElement(named as HTMLElement);
+    expect(screen.queryByRole("link", { name: /Van Til/ })).toBeNull();
+    const link = screen.getByRole("link", {
+      name: `${book} Christian Apologetics`,
+    });
+    expect(link).toHaveAttribute("href", "https://example.com/apologetics");
+    expect(paragraph("Celebrity pastors.")).toContainElement(link);
     expect(await axe(container)).toHaveNoViolations();
   });
 

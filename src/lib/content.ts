@@ -301,9 +301,12 @@ export type EpisodePage = EpisodeLabels & {
     readonly playFrom: string;
     readonly machineNote: Copy;
     readonly cleanedNote: Copy;
-    // Read before a Scripture Margin note's reference: "Scripture Ephesians
-    // 2:8".
+    // Read before a Margin note's reference or name: "Scripture Ephesians
+    // 2:8", "Book Christianity and Liberalism", "Person Van Til". In the
+    // Show notes, only a screen reader reads them.
     readonly scripture: string;
+    readonly book: string;
+    readonly person: string;
     // The panel a Scripture Margin note opens: its close button, what it says
     // while the passage comes and when it can't, and its link to the passage
     // on esv.org.

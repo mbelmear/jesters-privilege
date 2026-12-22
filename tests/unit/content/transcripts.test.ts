@@ -4,8 +4,10 @@ import {
   feed,
   getBuildRecord,
   getEpisodes,
+  getShowNotes,
   getTranscript,
 } from "@/content/feed";
+import { noteName } from "@/lib/margin-notes";
 import {
   cleanedFileName,
   parseCues,
@@ -72,10 +74,23 @@ describe("the fixture's Transcripts", () => {
     expect(fool?.chapters).toEqual([]);
   });
 
-  it("has a Scripture Margin note for one Episode, and none for the rest", async () => {
+  it("has Margin notes for one Episode, and none for the rest", async () => {
     const humor = await getTranscript(await episode("Is Humor a Virtue?"));
     expect(humor?.notes).toEqual([
       {
+        kind: "person",
+        startSeconds: 10.127,
+        name: "Thomas Aquinas",
+        url: null,
+      },
+      {
+        kind: "book",
+        startSeconds: 10.127,
+        name: "Summa Theologiae",
+        url: "https://www.newadvent.org/summa/3168.htm",
+      },
+      {
+        kind: "scripture",
         startSeconds: 37.963,
         reference: "Ecclesiastes 3:4",
         url: "https://www.esv.org/Ecclesiastes+3:4/",
@@ -83,6 +98,11 @@ describe("the fixture's Transcripts", () => {
     ]);
     const fool = await getTranscript(await episode("The Holy Fool"));
     expect(fool?.notes).toEqual([]);
+    const placed = await getShowNotes(await episode("Is Humor a Virtue?"));
+    expect(placed.notes.map(noteName)).toEqual([
+      "Thomas Aquinas",
+      "Ecclesiastes 3:4",
+    ]);
   });
 
   it("prefers the Transcript the feed links to the site's own", async () => {
