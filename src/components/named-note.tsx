@@ -18,26 +18,25 @@ type Props = {
  * Feed notes give a link, opening in a new tab as their links do.
  */
 export function NamedNote({ note, copy, inline = false }: Props) {
-  const words = (
-    <>
-      <NoteLabel label={copy[note.kind]} inline={inline} />
-      {note.name}
-    </>
-  );
+  const label = <NoteLabel label={copy[note.kind]} inline={inline} />;
+  // Only the name is underlined, not its label.
   const name =
     note.url === null ? (
-      <span>{words}</span>
+      <span>
+        {label}
+        {note.name}
+      </span>
     ) : (
       <a
         href={note.url}
         target="_blank"
         rel="noopener noreferrer"
-        className={cn(
-          "rounded-sm underline underline-offset-3 hover:decoration-2",
-          focusRing
-        )}
+        className={cn("rounded-sm", focusRing)}
       >
-        {words}
+        {label}
+        <span className="underline underline-offset-3 hover:decoration-2">
+          {note.name}
+        </span>
       </a>
     );
   return inline ? (
