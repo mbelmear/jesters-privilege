@@ -89,7 +89,7 @@ const RETIRED: [RegExp, string][] = [
     "the writing call also returns the Scripture Margin notes, which open the passage panel (#364)",
   ],
   [
-    /\bSo far they're Scripture's\b|#365 adds books and people|\bScripture Margin notes once Whisper\b|\bTranscript, with its Scripture Margin notes\b|\bthe Chapters and the Scripture Margin notes, from one call\b|\bScripture Margin note opens in the Transcript \(|\bfor the Scripture Margin notes'(?! guard)/i,
+    /\bSo far they're Scripture's\b|#365 adds books and people|\bScripture Margin notes once Whisper\b|\bTranscript, with its Scripture Margin notes\b|\bthe Chapters and the Scripture Margin notes, from one call\b|\bScripture Margin note opens in the Transcript \(|\bIts Scripture Margin notes come with it too\b|\bfor the Scripture Margin notes'(?! guard)/i,
     "Margin notes also name books and people, in the Transcript and the Show notes (#365)",
   ],
 ];

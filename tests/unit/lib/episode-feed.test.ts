@@ -777,6 +777,17 @@ describe("createEpisodeFeed", () => {
       expect(log).toEqual([]);
     });
 
+    it("leave out of the Show notes one inside a link, and the log says so", async () => {
+      const { showNotes, log } = await shown(
+        { status: "written", notes: [VAN_TIL] },
+        '<p>Read <a href="https://example.com/x">him <span data-note="person">Van Til</span></a>.</p>'
+      );
+      expect(showNotes.notes).toEqual([]);
+      expect(log).toEqual([
+        'Episode "Episode 2" left without its Show notes\' Margin note on Van Til: it sits in a link',
+      ]);
+    });
+
     it("leave out of the Show notes one the Transcript lacks, and the log says so", async () => {
       const { showNotes, log } = await shown(
         { status: "written", notes: [VAN_TIL] },

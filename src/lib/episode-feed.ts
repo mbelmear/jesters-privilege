@@ -231,10 +231,10 @@ export function createEpisodeFeed(
         for (const problem of fittingNotes(text, pieces.get(guid)).problems) {
           lookUpWarn(`Episode "${title}" left without its ${problem}`);
         }
-        for (const said of placedShowNotes(text, pieces.get(guid))?.unplaced ??
-          []) {
+        const placed = placedShowNotes(text, pieces.get(guid));
+        for (const { said, reason } of placed?.unplaced ?? []) {
           lookUpWarn(
-            `Episode "${title}" left without its Show notes' Margin note on ${said}: its Transcript has no such note`
+            `Episode "${title}" left without its Show notes' Margin note on ${said}: ${reason}`
           );
         }
         if (failure && text?.cleaned === false) {
@@ -275,8 +275,7 @@ function fittingChapters(
 // The Episode's Margin notes that fit the Transcript it shows, in order, and
 // why each other one doesn't: a hand edit can move one off its cue, write a
 // reference the passage route refuses, or give a link that isn't a web
-// address. The ESV isn't asked again, nor are a
-// name's sources.
+// address. The ESV isn't asked again, nor are a name's sources.
 function fittingNotes(
   text: TranscriptText | undefined,
   pieces: EpisodePieces | undefined

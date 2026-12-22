@@ -200,12 +200,11 @@ export function withConfirmedNotes(
 
 // AI's Show notes, sanitized, with each Margin note in them placed for the
 // page (`ShowNotes`) as the Transcript's note it repeats, and the reference
-// or name of each that repeats none, which is left out: a hand edit can break
-// one.
+// or name of each left out, and why: a hand edit can break one.
 export function placedNotes(
   html: string,
   shown: readonly ShownNote[]
-): Pick<ShowNotes, "html" | "notes"> & { unplaced: string[] } {
+): Pick<ShowNotes, "html" | "notes"> & { unplaced: UnplacedNote[] } {
   const notes: ShownNote[] = [];
   const { document, unplaced } = eachNote(html, shown, (span, note) => {
     span.attribs = { "data-shown-note": String(notes.length) };
@@ -214,17 +213,22 @@ export function placedNotes(
   return { html: getInnerHTML(document), notes, unplaced };
 }
 
+// A note the Show notes held that the page leaves out: its reference or name
+// as written there, and why.
+export type UnplacedNote = { said: string; reason: string };
+
 // Reads AI's Show notes, sanitized, handing `place` each Margin note in them
 // emptied, with the one of `notes` it repeats (`noteKey`). One that repeats
 // none, or sits in a link, where its own would be a link in a link, is taken
-// out and named in `unplaced`; a span holding no note leaves its words.
+// out and named in `unplaced`, with why; a span holding no note leaves its
+// words.
 function eachNote<Note extends MarginNote | ShownNote>(
   html: string,
   notes: readonly Note[],
   place: (span: Element, note: Note) => void
-): { document: Document; unplaced: string[] } {
+): { document: Document; unplaced: UnplacedNote[] } {
   const document = parseDocument(sanitizeShowNotes(html));
-  const unplaced: string[] = [];
+  const unplaced: UnplacedNote[] = [];
   for (const span of getElementsByTagName("span", document)) {
     const kind = getAttributeValue(span, "data-note");
     const said = oneLine(textContent(span));
@@ -238,7 +242,11 @@ function eachNote<Note extends MarginNote | ShownNote>(
     if (key === null) {
       unwrap(span);
     } else if (note === undefined || isInLink(span)) {
-      unplaced.push(said);
+      const reason =
+        note === undefined
+          ? "its Transcript has no such note"
+          : "it sits in a link";
+      unplaced.push({ said, reason });
       takeOut(span);
     } else {
       for (const child of [...span.children]) removeElement(child);

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { MarginNote } from "@/lib/margin-notes";
 
 // What a Margin note of either kind is drawn from.
 
@@ -32,7 +33,7 @@ export function InlineNote({
   kind,
   children,
 }: {
-  kind: string;
+  kind: MarginNote["kind"];
   children: ReactNode;
 }) {
   return (

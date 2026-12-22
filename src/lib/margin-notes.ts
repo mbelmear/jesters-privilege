@@ -326,8 +326,7 @@ export function noteProblem(
   }
   const { url } = note;
   const web =
-    url === undefined ||
-    (URL.canParse(url) && /^https?:$/.test(new URL(url).protocol));
+    url === undefined || /^https?:$/.test(URL.parse(url)?.protocol ?? "");
   return (
     cueProblem(note.startSeconds, cues) ??
     (web ? null : `its link, ${url}, isn't a web address`)
