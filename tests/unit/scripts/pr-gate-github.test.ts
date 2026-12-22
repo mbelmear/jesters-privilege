@@ -522,24 +522,24 @@ describe("the gh GitHub", () => {
     });
   });
 
-  describe("gateStatusSetAt", () => {
-    it("reads when the gate's status on a head was last set", () => {
+  describe("gateStatusNow", () => {
+    it("reads when the gate's status on a head was last set, and to what", () => {
       // Recorded: PR #327's head.
       answer = () =>
         recorded(
-          "2026-12-12",
-          'api repos/{owner}/{repo}/commits/b54ffc0de0ca1823b857f38e1fa018fc40f12fd6/status --jq=.statuses[] | select(.context == "PR gate") | .updated_at',
-          "2026-12-12T23:08:26Z\n"
+          "2026-12-22",
+          'api repos/{owner}/{repo}/commits/b54ffc0de0ca1823b857f38e1fa018fc40f12fd6/status --jq=.statuses[] | select(.context == "PR gate") | [.state, .updated_at] | @tsv',
+          "success\t2026-12-12T23:08:26Z\n"
         );
 
       expect(
-        ghGitHub.gateStatusSetAt("b54ffc0de0ca1823b857f38e1fa018fc40f12fd6")
-      ).toBe("2026-12-12T23:08:26Z");
+        ghGitHub.gateStatusNow("b54ffc0de0ca1823b857f38e1fa018fc40f12fd6")
+      ).toEqual({ state: "success", setAt: "2026-12-12T23:08:26Z" });
       expect(calls()).toEqual([
         [
           "api",
           "repos/{owner}/{repo}/commits/b54ffc0de0ca1823b857f38e1fa018fc40f12fd6/status",
-          '--jq=.statuses[] | select(.context == "PR gate") | .updated_at',
+          '--jq=.statuses[] | select(.context == "PR gate") | [.state, .updated_at] | @tsv',
         ],
       ]);
     });
@@ -552,7 +552,7 @@ describe("the gh GitHub", () => {
       };
 
       // Kept from printing, as it's polled, so the error thrown says it.
-      expect(() => ghGitHub.gateStatusSetAt("no-such-ref")).toThrow(
+      expect(() => ghGitHub.gateStatusNow("no-such-ref")).toThrow(
         "gh api repos/{owner}/{repo}/commits/no-such-ref/status: gh: Ref not found (HTTP 404)"
       );
     });
@@ -561,12 +561,12 @@ describe("the gh GitHub", () => {
       // Recorded: main's head 7dc64ea, which has no statuses.
       answer = () =>
         recorded(
-          "2026-12-12",
-          'api repos/{owner}/{repo}/commits/7dc64ea/status --jq=.statuses[] | select(.context == "PR gate") | .updated_at',
+          "2026-12-22",
+          'api repos/{owner}/{repo}/commits/7dc64ea/status --jq=.statuses[] | select(.context == "PR gate") | [.state, .updated_at] | @tsv',
           ""
         );
 
-      expect(ghGitHub.gateStatusSetAt("7dc64ea")).toBeUndefined();
+      expect(ghGitHub.gateStatusNow("7dc64ea")).toBeUndefined();
     });
   });
 
@@ -606,7 +606,7 @@ describe("the gh GitHub", () => {
     ghGitHub.jobLog("o/r", "42");
     ghGitHub.mainCheck("Build");
     ghGitHub.gateRun("abc");
-    ghGitHub.gateStatusSetAt("abc");
+    ghGitHub.gateStatusNow("abc");
 
     expect(stdios()).toEqual(Array(6).fill(["ignore", "pipe", "pipe"]));
   });

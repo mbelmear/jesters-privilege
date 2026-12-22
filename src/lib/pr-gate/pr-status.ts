@@ -1,10 +1,10 @@
 // npm run pr-status: wait for a PR's head to finish CI and get its preview,
 // then report every check, each browser test that passed only on a retry, the
-// preview built from that head, and whether it merges cleanly with main. A push
-// during the wait stops it. A head without the `PR gate` status fails, since
-// main's ruleset requires it, after waiting for it, and for a newer one when
-// a failed status predates the latest passed review. A head that lacks only a
-// passed review passes here, not in mark-ready. Read-only.
+// previews built from that head, and whether it merges cleanly with main. A
+// push during the wait stops it. A head without the `PR gate` status fails,
+// since main's ruleset requires it, after waiting for it, and for a newer one
+// when a failed status predates the latest passed review. A head that lacks
+// only a passed review passes here, not in mark-ready. Read-only.
 import { anyFailed, failedCheckReport, onlyUnreviewed } from "./failed-checks";
 import {
   gateMissingReport,
@@ -87,6 +87,18 @@ export function isOpenElseSay(
   return false;
 }
 
+/** Both addresses: what no live Episode has yet shows only in the second. */
+function previewReport(built: Preview, head: string): string[] {
+  if (built.skipped) return ["Preview: none, its job was skipped"];
+  if (!built.url) return [`Preview: none built from ${short(head)} yet`];
+  return [
+    `Preview, live feed: ${built.url}`,
+    ...(built.fixtureUrl
+      ? [`Preview, test Episodes: ${built.fixtureUrl}`]
+      : []),
+  ];
+}
+
 export type HeadStatus = {
   /** "awaits review" when a passed review is all it lacks. */
   result: "passed" | "awaits review" | "failed";
@@ -135,11 +147,7 @@ export async function waitForHead(
   flakyTestReport(checks, github).forEach(out);
 
   const built = await preview(pr, head, checks, gate);
-  out(
-    built.skipped
-      ? "Preview: none, its job was skipped"
-      : `Preview: ${built.url ?? `none built from ${short(head)} yet`}`
-  );
+  previewReport(built, head).forEach(out);
 
   const merges = git.mergesCleanly(head);
   out(`Merges cleanly with main: ${MERGES[merges]}`);

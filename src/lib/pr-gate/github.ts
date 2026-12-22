@@ -85,6 +85,14 @@ export const GATE_STATUS = "PR gate";
 /** The PR gate workflow's job, which sets GATE_STATUS. */
 export const GATE_JOB = "Set the PR gate status";
 
+/** The `PR gate` status on a head, its state and time from one read. */
+export type GateStatusNow = {
+  /** As GitHub's API names it: "failure", "pending", "success". */
+  state: string;
+  /** When it was set, as GitHub's ISO 8601 time. */
+  setAt: string;
+};
+
 /** A run of the PR gate workflow. */
 export type GateRun = {
   /**
@@ -115,11 +123,8 @@ export interface GitHub {
    * head. A run a comment started is on main's head, so it isn't found here.
    */
   gateRun(head: string): GateRun | undefined;
-  /**
-   * When the `PR gate` status on this head was last set, as GitHub's ISO 8601
-   * time; none if it has none.
-   */
-  gateStatusSetAt(head: string): string | undefined;
+  /** The `PR gate` status on this head as it is now; none if it has none. */
+  gateStatusNow(head: string): GateStatusNow | undefined;
   /** A job's log, as the jobs API serves it. */
   jobLog(repo: string, job: string): string;
   /**

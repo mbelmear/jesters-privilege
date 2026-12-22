@@ -257,7 +257,9 @@ describe("pr-status", () => {
       };
 
       expect(await t.run()).toBe(0);
-      expect(t.out).toContain("Preview: https://pr-7.example.workers.dev");
+      expect(t.out).toContain(
+        "Preview, live feed: https://pr-7.example.workers.dev"
+      );
       expect(t.clock.slept).toEqual([10, 10, 10]);
     });
 
@@ -340,7 +342,9 @@ describe("pr-status", () => {
       };
 
       expect(await t.run()).toBe(0);
-      expect(t.out).toContain("Preview: https://pr-7.example.workers.dev");
+      expect(t.out).toContain(
+        "Preview, live feed: https://pr-7.example.workers.dev"
+      );
       expect(t.clock.slept).toEqual([10]);
     });
 
@@ -609,6 +613,28 @@ describe("pr-status", () => {
       expect(t.out).toContain("PR gate\tpass");
       expect(t.clock.slept).toEqual([10, 10, 10]);
     });
+
+    // #388's: the review's gate run set its status between the read of the
+    // checks and the read of the status's time, so the old failure took the new
+    // time and passed for one set after the review.
+    it.each(["pending", "success"])(
+      "reads the checks again when the status turned %s since",
+      async (state) => {
+        const t = setup();
+        reviewedAfter(t);
+        // Recorded: #388's times (2026-12-22). Made up: the rest.
+        t.github.commentTimes[passedAt(t.head)] = "2026-12-22T04:27:52Z";
+        t.github.newerGateStatus = { state, setAt: "2026-12-22T04:28:38Z" };
+        t.clock.onSleep = () => {
+          t.github.gateStatus = { name: "PR gate", state: "pass", link: "" };
+        };
+
+        expect(await t.run()).toBe(0);
+        expect(t.err).toEqual([]);
+        expect(t.out).toContain("PR gate\tpass");
+        expect(t.clock.slept).toEqual([10]);
+      }
+    );
 
     it("doesn't wait on a pass set before the review, which a review can't take back", async () => {
       const t = setup();

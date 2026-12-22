@@ -129,10 +129,12 @@ export async function finishedChecks(
 
 export const PREVIEW_JOB = "Preview URL";
 
-export type Preview = { skipped: true } | { skipped: false; url?: string };
+/** The live feed's preview, and the one with the fixture's test Episodes. */
+export type Preview =
+  { skipped: true } | { skipped: false; url?: string; fixtureUrl?: string };
 
 /**
- * The preview built from `head`, from the comment the deploy workflow edits on
+ * The previews built from `head`, from the comment the deploy workflow edits on
  * each PR, naming the commit it built. A skipped job posts nothing: a
  * docs-only PR's, a fork's, Dependabot's.
  */
@@ -154,14 +156,15 @@ export async function preview(
       refuseMoved(pr, head, github);
       const comment = deployComment(pr, github);
       if (!comment.includes(`Built from ${head}`)) return undefined;
-      return { url: comment.match(/https:\/\/[a-z0-9.-]+\.workers\.dev/)?.[0] };
+      const urls = comment.match(/https:\/\/[a-z0-9.-]+\.workers\.dev/g);
+      return { url: urls?.[0], fixtureUrl: urls?.[1] };
     } catch (error) {
       if (error instanceof Refusal) throw error;
       // Any failed read asks again.
       return undefined;
     }
   });
-  return { skipped: false, url: built?.url };
+  return { skipped: false, ...built };
 }
 
 /** The deploy workflow's comment, or "" until there is one. */
@@ -171,7 +174,7 @@ const deployComment = (pr: number, github: GitHub) =>
     .map(({ body }) => body)
     .findLast((body) => body.startsWith("<!-- deploy-preview -->")) ?? "";
 
-/** The preview's URL, if one was built from the head. */
+/** The live feed's preview's URL, if one was built from the head. */
 export const builtUrl = (built: Preview | undefined) =>
   built && !built.skipped ? built.url : undefined;
 

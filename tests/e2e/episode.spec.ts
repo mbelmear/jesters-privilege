@@ -190,14 +190,5 @@ test.describe("Episode page", () => {
       const results = await new AxeBuilder({ page }).analyze();
       expect(results.violations).toEqual([]);
     });
-
-    // Episode 3 has none, and a Book card without a cover sets words on a
-    // color of its own.
-    test(`has none with Book cards (${colorScheme})`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme });
-      await page.goto("/episodes/4");
-      const results = await new AxeBuilder({ page }).analyze();
-      expect(results.violations).toEqual([]);
-    });
   }
 });

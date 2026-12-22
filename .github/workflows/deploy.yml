@@ -156,7 +156,8 @@ jobs:
           # The marker finds this workflow's comment so each push edits it in
           # place, whatever else gets posted on the pull request.
           marker="<!-- deploy-preview -->"
-          # The PR gate reads the first address (src/lib/pr-gate/snapshot.ts).
+          # The PR gate reads both addresses, in this order
+          # (src/lib/pr-gate/snapshot.ts).
           body=$(printf '%s\n**Preview:** %s\n\n**Preview with test Episodes:** %s (made-up Episodes, for what the real ones do not have yet)\n\nBuilt from %s. This comment updates on every push.' \
             "$marker" "$LIVE" "$FIXTURE" "$HEAD_SHA")
           id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
