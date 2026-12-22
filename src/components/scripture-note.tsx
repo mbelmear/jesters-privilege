@@ -4,6 +4,7 @@ import { lazy, Suspense, useRef, useState } from "react";
 import type { EpisodePage } from "@/lib/content";
 import type { ShownScriptureNote } from "@/lib/margin-notes";
 import { cn, focusRing } from "@/lib/utils";
+import { InlineNote, NoteLabel } from "./note-parts";
 
 type Props = {
   note: ShownScriptureNote;
@@ -17,10 +18,6 @@ type Props = {
 // nears a note, so the page ships only the notes.
 const loadPanel = () => import("./passage-panel");
 const PassagePanel = lazy(loadPanel);
-
-// A Margin note in the Show notes' text: smaller, in the interface's face and
-// the brand's ink.
-export const INLINE_NOTE = "font-ui text-base font-semibold text-brand-ink";
 
 /**
  * A Scripture Margin note beside its line in the Transcript, or in
@@ -54,28 +51,13 @@ export function ScriptureNote({ note, copy, inline = false }: Props) {
         focusRing
       )}
     >
-      <span
-        className={
-          inline
-            ? "sr-only"
-            : "text-xs tracking-widest text-muted-foreground uppercase"
-        }
-      >
-        {inline ? `${copy.scripture} ` : copy.scripture}
-      </span>
-      {!inline && " "}
+      <NoteLabel label={copy.scripture} inline={inline} />
       {note.reference}
     </button>
   );
   return (
     <>
-      {inline ? (
-        <span data-note={note.kind} className={INLINE_NOTE}>
-          ({button})
-        </span>
-      ) : (
-        button
-      )}
+      {inline ? <InlineNote kind={note.kind}>{button}</InlineNote> : button}
       {opened && (
         <Suspense fallback={null}>
           <PassagePanel

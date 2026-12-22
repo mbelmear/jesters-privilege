@@ -139,6 +139,11 @@ export const noteKey = (
     ? `${note.kind} ${esvUrl(note.reference)}`
     : `${note.kind} ${words(note.name).join(" ")}`;
 
+// What tells a note apart from the rest of an Episode's: where it sits, and
+// what it points at.
+export const noteIdentity = (note: MarginNote | ShownNote) =>
+  `${note.startSeconds} ${noteKey(note)}`;
+
 // The notes as they're saved, or null when `value` isn't a list of them.
 export function marginNotesSaved(value: unknown): MarginNote[] | null {
   if (!Array.isArray(value)) return null;
@@ -204,9 +209,9 @@ export function checkNamedNotes(
     const { at, kind, name, link } = answer;
     const named = words(name);
     const banned = neverNamed.find((never) => holds(named, words(never)));
-    const reason = !cues.some((cue) => cue.startSeconds === at)
-      ? `no cue starts at ${at} seconds`
-      : named.length === 0
+    const reason =
+      cueProblem(at, cues) ??
+      (named.length === 0
         ? "it names nothing"
         : banned !== undefined
           ? `it names "${banned}"`
@@ -215,7 +220,7 @@ export function checkNamedNotes(
             ? `neither the Feed notes nor the Transcript near it name ${name}`
             : link !== null && !links.includes(link)
               ? `the Feed notes don't hold its link, ${link}`
-              : null;
+              : null);
     if (reason === null) {
       kept.push({
         kind,
@@ -305,11 +310,37 @@ export function placeProblem(
   if (parseReference(reference) === null) {
     return "the passage route can't take it";
   }
-  if (!cues.some((cue) => cue.startSeconds === startSeconds)) {
-    return `no cue starts at ${startSeconds} seconds`;
-  }
-  return null;
+  return cueProblem(startSeconds, cues);
 }
+
+// Why a saved note can't sit in this Transcript, or null when it can: a
+// Scripture note as `placeProblem` says, and a book or person note needs a
+// cue starting where it does and, for any link, a web address. A hand edit
+// can break any of these, so the Episode feed asks again.
+export function noteProblem(
+  note: MarginNote,
+  cues: readonly Pick<Cue, "startSeconds">[]
+): string | null {
+  if (note.kind === "scripture") {
+    return placeProblem(note.reference, note.startSeconds, cues);
+  }
+  const { url } = note;
+  const web =
+    url === undefined ||
+    (URL.canParse(url) && /^https?:$/.test(new URL(url).protocol));
+  return (
+    cueProblem(note.startSeconds, cues) ??
+    (web ? null : `its link, ${url}, isn't a web address`)
+  );
+}
+
+const cueProblem = (
+  at: number,
+  cues: readonly Pick<Cue, "startSeconds">[]
+): string | null =>
+  cues.some((cue) => cue.startSeconds === at)
+    ? null
+    : `no cue starts at ${at} seconds`;
 
 // Whether the reference, as written, is said aloud near the cue starting at
 // `at`, without asking the ESV: `npm run try-margin-notes` asks this when it

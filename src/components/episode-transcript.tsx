@@ -6,13 +6,12 @@ import { Button } from "@/components/ui/button";
 import type { Chapter } from "@/lib/chapters";
 import type { EpisodePage } from "@/lib/content";
 import type { PlayableEpisode } from "@/lib/feed";
-import { noteKey, type ShownNote } from "@/lib/margin-notes";
+import { noteIdentity, type ShownNote } from "@/lib/margin-notes";
 import { formatDuration } from "@/lib/format-duration";
 import { currentParagraph, type Transcript } from "@/lib/transcript";
 import { cn, focusRing } from "@/lib/utils";
 import { reportPlayerError, useLoadedEpisode } from "./player-provider";
-import { NamedNote } from "./named-note";
-import { ScriptureNote } from "./scripture-note";
+import { MarginNoteView } from "./margin-note-view";
 
 type Props = {
   episode: PlayableEpisode;
@@ -129,14 +128,13 @@ export function EpisodeTranscript({
                 </button>
                 <div className="flex flex-col gap-2">
                   <p className="text-lg leading-relaxed">{text}</p>
-                  {beside.map((note) => {
-                    const key = `${note.startSeconds} ${noteKey(note)}`;
-                    return note.kind === "scripture" ? (
-                      <ScriptureNote key={key} note={note} copy={copy} />
-                    ) : (
-                      <NamedNote key={key} note={note} copy={copy} />
-                    );
-                  })}
+                  {beside.map((note) => (
+                    <MarginNoteView
+                      key={noteIdentity(note)}
+                      note={note}
+                      copy={copy}
+                    />
+                  ))}
                 </div>
               </div>
             </Fragment>

@@ -835,6 +835,7 @@ describe("createEpisodeFeed", () => {
           startSeconds: number;
           reference?: string;
           name?: string;
+          url?: string;
         },
         string,
       ]
@@ -844,6 +845,15 @@ describe("createEpisodeFeed", () => {
       [
         { kind: "person", startSeconds: 1, name: "Van Til" },
         "no cue starts at 1 seconds",
+      ],
+      [
+        {
+          kind: "book",
+          startSeconds: 0.5,
+          name: "Institutes",
+          url: "javascript:alert(1)",
+        },
+        "its link, javascript:alert(1), isn't a web address",
       ],
     ])(
       "leave out one an edit broke, and the log says why: %j",

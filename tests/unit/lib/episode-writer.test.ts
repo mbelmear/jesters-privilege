@@ -1712,6 +1712,18 @@ describe("runEpisodeWriter", () => {
       }
     );
 
+    it("takes out a note the Show notes put inside a link, so no link holds another", async () => {
+      const { showNotes } = await notesFor([BOOK], {
+        showNotes: [
+          `Dan recommends <a href="${LINK}">a book <span data-note="book">The Abolition of Man</span></a>.`,
+        ],
+      });
+      expect(showNotes("ep-3")).toEqual({
+        status: "written",
+        text: `<p>Dan recommends <a href="${LINK}" target="_blank" rel="noopener noreferrer">a book</a>.</p>`,
+      });
+    });
+
     it("fails the Show notes when a note in them adds a link the Feed notes don't hold", async () => {
       const { showNotes, piece } = await notesFor([LEWIS], {
         showNotes: [

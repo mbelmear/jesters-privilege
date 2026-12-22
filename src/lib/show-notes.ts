@@ -186,18 +186,7 @@ export function withConfirmedNotes(
   html: string,
   notes: readonly MarginNote[]
 ): string {
-  const document = parseDocument(sanitizeShowNotes(html));
-  for (const { span, key } of noteSpans(document)) {
-    if (key === null) {
-      unwrap(span);
-      continue;
-    }
-    const note = notes.find((kept) => noteKey(kept) === key);
-    if (note === undefined) {
-      takeOut(span);
-      continue;
-    }
-    for (const child of [...span.children]) removeElement(child);
+  const { document } = eachNote(html, notes, (span, note) => {
     const name = new Text(noteName(note));
     appendChild(
       span,
@@ -205,7 +194,7 @@ export function withConfirmedNotes(
         ? new Element("a", { href: note.url }, [name])
         : name
     );
-  }
+  });
   return sanitizeShowNotes(getInnerHTML(document));
 }
 
@@ -217,31 +206,26 @@ export function placedNotes(
   html: string,
   shown: readonly ShownNote[]
 ): Pick<ShowNotes, "html" | "notes"> & { unplaced: string[] } {
-  const document = parseDocument(sanitizeShowNotes(html));
   const notes: ShownNote[] = [];
-  const unplaced: string[] = [];
-  for (const { span, key, said } of noteSpans(document)) {
-    const note = shown.find((one) => noteKey(one) === key);
-    if (key === null) {
-      unwrap(span);
-    } else if (note === undefined) {
-      unplaced.push(said);
-      takeOut(span);
-    } else {
-      for (const child of [...span.children]) removeElement(child);
-      span.attribs = { "data-shown-note": String(notes.length) };
-      notes.push(note);
-    }
-  }
+  const { document, unplaced } = eachNote(html, shown, (span, note) => {
+    span.attribs = { "data-shown-note": String(notes.length) };
+    notes.push(note);
+  });
   return { html: getInnerHTML(document), notes, unplaced };
 }
 
-// Each span in the Show notes, with what makes the note it holds the same as
-// a Transcript's (`noteKey`), or null for a span that holds no note.
-function noteSpans(
-  document: Document
-): { span: Element; key: string | null; said: string }[] {
-  return getElementsByTagName("span", document).map((span) => {
+// Reads AI's Show notes, sanitized, handing `place` each Margin note in them
+// emptied, with the one of `notes` it repeats (`noteKey`). One that repeats
+// none, or sits in a link, where its own would be a link in a link, is taken
+// out and named in `unplaced`; a span holding no note leaves its words.
+function eachNote<Note extends MarginNote | ShownNote>(
+  html: string,
+  notes: readonly Note[],
+  place: (span: Element, note: Note) => void
+): { document: Document; unplaced: string[] } {
+  const document = parseDocument(sanitizeShowNotes(html));
+  const unplaced: string[] = [];
+  for (const span of getElementsByTagName("span", document)) {
     const kind = getAttributeValue(span, "data-note");
     const said = oneLine(textContent(span));
     const key =
@@ -250,8 +234,18 @@ function noteSpans(
         : isNamedKind(kind)
           ? noteKey({ kind, name: said })
           : null;
-    return { span, key, said };
-  });
+    const note = notes.find((one) => noteKey(one) === key);
+    if (key === null) {
+      unwrap(span);
+    } else if (note === undefined || isInLink(span)) {
+      unplaced.push(said);
+      takeOut(span);
+    } else {
+      for (const child of [...span.children]) removeElement(child);
+      place(span, note);
+    }
+  }
+  return { document, unplaced };
 }
 
 // Removes a note, with the space before it, so its sentence still reads.

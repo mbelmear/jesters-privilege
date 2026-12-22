@@ -31,9 +31,9 @@ import {
 } from "./episode-pieces";
 import { parseFeed, type Episode } from "./feed";
 import {
-  noteKey,
+  noteIdentity,
   noteName,
-  placeProblem,
+  noteProblem,
   type ShownNote,
 } from "./margin-notes";
 import { esvUrl } from "./passage";
@@ -273,8 +273,9 @@ function fittingChapters(
 }
 
 // The Episode's Margin notes that fit the Transcript it shows, in order, and
-// why each other one doesn't: a hand edit can move one off its cue or write a
-// reference the passage route refuses. The ESV isn't asked again, nor are a
+// why each other one doesn't: a hand edit can move one off its cue, write a
+// reference the passage route refuses, or give a link that isn't a web
+// address. The ESV isn't asked again, nor are a
 // name's sources.
 function fittingNotes(
   text: TranscriptText | undefined,
@@ -292,14 +293,9 @@ function fittingNotes(
       note.kind === "scripture"
         ? { ...note, url: esvUrl(note.reference) }
         : { ...note, url: note.url ?? null };
-    const { startSeconds } = note;
-    const key = `${startSeconds} ${noteKey(note)}`;
+    const key = noteIdentity(note);
     const problem =
-      (note.kind === "scripture"
-        ? placeProblem(note.reference, startSeconds, cues)
-        : cues.some((cue) => cue.startSeconds === startSeconds)
-          ? null
-          : `no cue starts at ${startSeconds} seconds`) ??
+      noteProblem(note, cues) ??
       (notes.has(key) ? "it repeats a note on the same cue" : null);
     if (problem === null) {
       notes.set(key, shown);

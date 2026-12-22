@@ -42,9 +42,8 @@ type Props = {
  * its Recap, with a note that AI wrote it, or its Feed notes' excerpt without
  * one; Play and Share and the Episode's Listen links; then its Chapters, where
  * it has any, its Show notes, with their Margin notes and the same note when
- * AI wrote them, and its
- * Transcript, which the Chapters head too; then the Episodes
- * published just before and after it.
+ * AI wrote them, and its Transcript, which the Chapters head too; then the
+ * Episodes published just before and after it.
  */
 export function EpisodeDetails({
   sequence,

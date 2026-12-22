@@ -3,8 +3,7 @@ import { isTag, isText, type ChildNode } from "domhandler";
 import { parseDocument } from "htmlparser2";
 import type { EpisodePage } from "@/lib/content";
 import type { ShowNotes } from "@/lib/show-notes";
-import { NamedNote } from "./named-note";
-import { ScriptureNote } from "./scripture-note";
+import { MarginNoteView } from "./margin-note-view";
 
 type Props = {
   showNotes: Pick<ShowNotes, "html" | "notes">;
@@ -40,12 +39,12 @@ export function ShowNotesText({ showNotes: { html, notes }, copy }: Props) {
     const placed = node.attribs["data-shown-note"];
     if (node.name === "span" && placed !== undefined) {
       const note = notes[Number(placed)];
-      if (note === undefined) return null;
-      return note.kind === "scripture" ? (
-        <ScriptureNote note={note} copy={copy} inline />
-      ) : (
-        <NamedNote note={note} copy={copy} inline />
-      );
+      if (note === undefined) {
+        throw new Error(
+          `The Show notes place Margin note ${placed}, which they don't hold`
+        );
+      }
+      return <MarginNoteView note={note} copy={copy} inline />;
     }
     if (!TAGS.has(node.name)) return createElement(Fragment, null, ...children);
     const { href, target, rel } = node.attribs;

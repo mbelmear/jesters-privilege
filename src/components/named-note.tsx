@@ -1,7 +1,7 @@
 import type { EpisodePage } from "@/lib/content";
 import type { ShownNamedNote } from "@/lib/margin-notes";
 import { cn, focusRing } from "@/lib/utils";
-import { INLINE_NOTE } from "./scripture-note";
+import { InlineNote, NoteLabel } from "./note-parts";
 
 type Props = {
   note: ShownNamedNote;
@@ -18,25 +18,15 @@ type Props = {
  * Feed notes give a link, opening in a new tab as their links do.
  */
 export function NamedNote({ note, copy, inline = false }: Props) {
-  const label = (
-    <span
-      className={
-        inline
-          ? "sr-only"
-          : "text-xs tracking-widest text-muted-foreground uppercase"
-      }
-    >
-      {inline ? `${copy[note.kind]} ` : copy[note.kind]}
-    </span>
+  const words = (
+    <>
+      <NoteLabel label={copy[note.kind]} inline={inline} />
+      {note.name}
+    </>
   );
-  const space = inline ? "" : " ";
   const name =
     note.url === null ? (
-      <span>
-        {label}
-        {space}
-        {note.name}
-      </span>
+      <span>{words}</span>
     ) : (
       <a
         href={note.url}
@@ -47,15 +37,11 @@ export function NamedNote({ note, copy, inline = false }: Props) {
           focusRing
         )}
       >
-        {label}
-        {space}
-        {note.name}
+        {words}
       </a>
     );
   return inline ? (
-    <span data-note={note.kind} className={INLINE_NOTE}>
-      ({name})
-    </span>
+    <InlineNote kind={note.kind}>{name}</InlineNote>
   ) : (
     <span
       data-note={note.kind}
