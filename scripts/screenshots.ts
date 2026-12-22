@@ -200,9 +200,7 @@ async function main() {
         console.log(path);
         const shot = (name: string) =>
           join(folder, `${size}-${colorScheme}${name}.png`);
-        await shootElements(tab, page, elements, (selector) =>
-          shot(`-${selector.replace(/[^a-z0-9]+/gi, "-")}`)
-        );
+        await shootElements(tab, page, elements, (part) => shot(`-${part}`));
         if (steps.length > 0) {
           if (submit) await passTurnstile(tab);
           for (const step of steps) await take(tab, step);
@@ -215,8 +213,8 @@ async function main() {
           const clickedPage = shot("-clicked-page");
           await tab.screenshot({ path: clickedPage, fullPage: true });
           console.log(clickedPage);
-          await shootElements(tab, page, elements, (selector) =>
-            shot(`-clicked-${selector.replace(/[^a-z0-9]+/gi, "-")}`)
+          await shootElements(tab, page, elements, (part) =>
+            shot(`-clicked-${part}`)
           );
         }
         await tab.close();
@@ -257,26 +255,26 @@ async function take(tab: Page, step: ScreenshotStep) {
   }
 }
 
-// Each step pauses long enough for an on-scroll reveal to start.
 // Cuts each element a selector names out of the full page, saving it where
-// `path` says.
+// `path` says for the selector made fit for a file name.
 async function shootElements(
   tab: Page,
   page: string,
   selectors: readonly string[],
-  path: (selector: string) => string
+  path: (part: string) => string
 ) {
   for (const selector of selectors) {
     // At the top of the page, as scrollThrough leaves it, the box is where
     // the element sits on the full page.
     const box = await tab.locator(selector).first().boundingBox();
     if (!box) throw new Error(`${page} shows nothing matching ${selector}`);
-    const part = path(selector);
+    const part = path(selector.replace(/[^a-z0-9]+/gi, "-"));
     await tab.screenshot({ path: part, fullPage: true, clip: box });
     console.log(part);
   }
 }
 
+// Each step pauses long enough for an on-scroll reveal to start.
 async function scrollThrough(tab: Page) {
   const height = await tab.evaluate(() => document.body.scrollHeight);
   for (let top = 0; top <= height; top += 400) {

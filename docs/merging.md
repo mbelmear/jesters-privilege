@@ -75,7 +75,7 @@ A fixture's made-up text shows the layout, not what the AI will write: #380's pr
 
 ### Before review: screenshots of a visual PR
 
-A visual PR (Visual PRs, below) checks its built page before its first review, so what the screenshots show is fixed in the reviewed code: #386's book link underlined its "BOOK" label, seen only after review, and the fix cost a third review and a second `review-passed`.
+A visual PR (Visual PRs, below) checks its built page before its first review, so what the screenshots show is fixed in the reviewed code: #386's book link ran its underline under its "BOOK" label, seen only after review, and the fix cost a third review and a second `review-passed`.
 
 Check it with `npm run screenshots -- <path>`: phone and desktop, light and dark, kept local. The PR names each command and what it showed, as #244 did.
 

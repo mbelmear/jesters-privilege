@@ -75,26 +75,26 @@ function scaleOf(name: string): number {
 
 /**
  * One line of the comparison's report, for the file named, in its screen's
- * pixels: the phone's shot has two of its own to each. A rectangle grows to
- * hold every screen pixel a changed one falls in.
+ * pixels, saying so: the phone's shot has two of its own to each. A rectangle
+ * grows to hold every screen pixel a changed one falls in; a size rounds.
  */
 export function describeDifference(name: string, diff: Difference): string {
   const scale = scaleOf(name);
-  const screen = (pixels: number) => pixels / scale;
+  const screen = (pixels: number) => Math.round(pixels / scale);
   switch (diff.kind) {
     case "same":
       return `same     ${name}`;
     case "changed": {
       const { x, y, width, height } = diff.region;
-      const left = Math.floor(screen(x));
-      const top = Math.floor(screen(y));
-      const right = Math.ceil(screen(x + width));
-      const bottom = Math.ceil(screen(y + height));
-      return `changed  ${name}  ${right - left}×${bottom - top} at (${left}, ${top})`;
+      const left = Math.floor(x / scale);
+      const top = Math.floor(y / scale);
+      const right = Math.ceil((x + width) / scale);
+      const bottom = Math.ceil((y + height) / scale);
+      return `changed  ${name}  ${right - left}×${bottom - top} at (${left}, ${top}) screen px`;
     }
     case "resized": {
       const { before, after } = diff;
-      return `resized  ${name}  ${screen(before.width)}×${screen(before.height)} → ${screen(after.width)}×${screen(after.height)}`;
+      return `resized  ${name}  ${screen(before.width)}×${screen(before.height)} → ${screen(after.width)}×${screen(after.height)} screen px`;
     }
     default: {
       const unhandled: never = diff;

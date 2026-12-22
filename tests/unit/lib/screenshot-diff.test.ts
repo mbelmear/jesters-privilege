@@ -60,14 +60,14 @@ describe("describeDifference", () => {
         kind: "changed",
         region: { x: 298, y: 750, width: 236, height: 40 },
       })
-    ).toBe("changed  desktop-light.png  236×40 at (298, 750)");
+    ).toBe("changed  desktop-light.png  236×40 at (298, 750) screen px");
     expect(
       describeDifference("desktop-dark.png", {
         kind: "resized",
         before: { width: 1280, height: 2577 },
         after: { width: 1280, height: 2705 },
       })
-    ).toBe("resized  desktop-dark.png  1280×2577 → 1280×2705");
+    ).toBe("resized  desktop-dark.png  1280×2577 → 1280×2705 screen px");
   });
 
   // The phone is shot at twice its screen's pixels: #386's comment said the
@@ -79,7 +79,7 @@ describe("describeDifference", () => {
         before: { width: 780, height: 6924 },
         after: { width: 780, height: 7236 },
       })
-    ).toBe("resized  phone-light.png  390×3462 → 390×3618");
+    ).toBe("resized  phone-light.png  390×3462 → 390×3618 screen px");
   });
 
   it("keeps every changed pixel of a phone's shot in its rectangle", () => {
@@ -88,7 +88,9 @@ describe("describeDifference", () => {
         kind: "changed",
         region: { x: 297, y: 751, width: 165, height: 21 },
       })
-    ).toBe("changed  phone-dark-clicked-footer.png  83×11 at (148, 375)");
+    ).toBe(
+      "changed  phone-dark-clicked-footer.png  83×11 at (148, 375) screen px"
+    );
   });
 
   it("refuses a file that names no screenshot size", () => {
