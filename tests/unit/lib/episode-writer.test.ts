@@ -1973,6 +1973,30 @@ describe("runEpisodeWriter", () => {
       }
     );
 
+    it("fails Show notes written after the Margin notes were given up when a kept link is only inside a note", async () => {
+      const marginNotes = { status: "failed", reason: "503", tries: 3 };
+      const { io, showNotes } = branch({
+        files: { "ep-3.json": JSON.stringify({ marginNotes }) },
+        answers: [
+          answer(
+            PASSING,
+            { jesters: ["Dan"] },
+            [
+              `They read <span data-note="book"><a href="${LINK}">The Abolition of Man</a></span> aloud.`,
+            ],
+            undefined,
+            [],
+            [BOOK]
+          ),
+        ],
+      });
+      await runEpisodeWriter([linked], io, copy, scheduled);
+      expect(showNotes("ep-3")).toMatchObject({
+        status: "failed",
+        reason: `they lack the link ${LINK}`,
+      });
+    });
+
     it("puts a kept note in the Show notes as it's saved, with its link, and takes out one it doesn't keep", async () => {
       const { showNotes } = await notesFor(
         [LEWIS, BOOK, { ...LEWIS, at: 0, name: "Van Til" }],

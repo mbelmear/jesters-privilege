@@ -540,12 +540,13 @@ async function writingFor(
   );
   // The model's notes in the Show notes give way to the kept ones, after the
   // guard has seen whatever link the model put in them. The kept ones are those
-  // already saved, if any. When there are none for want of a check, the model's
-  // stay for a later try's notes to match; a build shows none until then, so
-  // the guard reads the Show notes without them too.
+  // already saved, if any, or none once the Margin notes are given up. When
+  // there are none for want of a check, the model's stay for a later try's
+  // notes to match; a build shows none until then, so the guard reads the Show
+  // notes without them too.
   const written = showNotesHtml(answer.showNotes);
-  const kept =
-    before.marginNotes?.status === "written" ? before.marginNotes : marginNotes;
+  const saved = before.marginNotes;
+  const kept = saved === undefined || isLacking(saved) ? marginNotes : saved;
   const confirmed = withConfirmedNotes(
     written,
     kept.status === "written" ? kept.notes : []
