@@ -40,6 +40,11 @@
 // footer that a full phone page, thousands of pixels tall, shrinks past
 // reading. Cut from the full page, a sticky header or player stays put.
 //   npm run screenshots -- /episodes/1 --element footer
+// With steps, the whole page is shot again once they've run
+// (<size>-<scheme>-clicked-page.png), and each --element cut from it
+// (<size>-<scheme>-clicked-<selector>.png), for what a step opens past the
+// screen:
+//   npm run screenshots -- /episodes/4 --click "Read the full transcript" --element "section:last-of-type"
 // To see what changed between two folders of these, before and after:
 //   npm run screenshots:compare -- <before folder> <after folder>
 import { spawn } from "node:child_process";
@@ -52,14 +57,11 @@ import { answerSubmit, passTurnstile } from "../tests/e2e/speak-freely";
 import { buildFreshness, type SourceFile } from "../src/lib/build-freshness";
 import {
   parseScreenshotArgs,
+  SCREENSHOT_SIZES,
   type ScreenshotStep,
 } from "../src/lib/screenshot-args";
 import { waitForServer } from "../src/lib/wait-for-server";
 
-const SIZES = {
-  phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 },
-  desktop: { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 },
-} as const;
 const SCHEMES = ["light", "dark"] as const;
 
 // The site's source, which a build turns into out/: its folders, and the
@@ -167,7 +169,7 @@ async function main() {
         `${page} answers with the 404 page: check its address in src/content/shell.ts, or pass --missing to shoot the 404 page`
       );
     }
-    for (const [size, options] of Object.entries(SIZES)) {
+    for (const [size, options] of Object.entries(SCREENSHOT_SIZES)) {
       for (const colorScheme of SCHEMES) {
         const tab = await browser.newPage({ ...options, colorScheme });
         if (grantClipboard) {
@@ -196,25 +198,26 @@ async function main() {
         const path = join(folder, `${size}-${colorScheme}.png`);
         await tab.screenshot({ path, fullPage: true });
         console.log(path);
-        for (const selector of elements) {
-          // At the top of the page, as scrollThrough leaves it, the box is
-          // where the element sits on the full page.
-          const box = await tab.locator(selector).first().boundingBox();
-          if (!box)
-            throw new Error(`${page} shows nothing matching ${selector}`);
-          const part = join(
-            folder,
-            `${size}-${colorScheme}-${selector.replace(/[^a-z0-9]+/gi, "-")}.png`
-          );
-          await tab.screenshot({ path: part, fullPage: true, clip: box });
-          console.log(part);
-        }
+        const shot = (name: string) =>
+          join(folder, `${size}-${colorScheme}${name}.png`);
+        await shootElements(tab, page, elements, (selector) =>
+          shot(`-${selector.replace(/[^a-z0-9]+/gi, "-")}`)
+        );
         if (steps.length > 0) {
           if (submit) await passTurnstile(tab);
           for (const step of steps) await take(tab, step);
-          const clicked = join(folder, `${size}-${colorScheme}-clicked.png`);
+          const clicked = shot("-clicked");
           await tab.screenshot({ path: clicked });
           console.log(clicked);
+          // What the steps opened, whole: #365's opened Transcript ran past
+          // the screen, and its --element cut showed it still shut.
+          await scrollThrough(tab);
+          const clickedPage = shot("-clicked-page");
+          await tab.screenshot({ path: clickedPage, fullPage: true });
+          console.log(clickedPage);
+          await shootElements(tab, page, elements, (selector) =>
+            shot(`-clicked-${selector.replace(/[^a-z0-9]+/gi, "-")}`)
+          );
         }
         await tab.close();
       }
@@ -255,6 +258,25 @@ async function take(tab: Page, step: ScreenshotStep) {
 }
 
 // Each step pauses long enough for an on-scroll reveal to start.
+// Cuts each element a selector names out of the full page, saving it where
+// `path` says.
+async function shootElements(
+  tab: Page,
+  page: string,
+  selectors: readonly string[],
+  path: (selector: string) => string
+) {
+  for (const selector of selectors) {
+    // At the top of the page, as scrollThrough leaves it, the box is where
+    // the element sits on the full page.
+    const box = await tab.locator(selector).first().boundingBox();
+    if (!box) throw new Error(`${page} shows nothing matching ${selector}`);
+    const part = path(selector);
+    await tab.screenshot({ path: part, fullPage: true, clip: box });
+    console.log(part);
+  }
+}
+
 async function scrollThrough(tab: Page) {
   const height = await tab.evaluate(() => document.body.scrollHeight);
   for (let top = 0; top <= height; top += 400) {

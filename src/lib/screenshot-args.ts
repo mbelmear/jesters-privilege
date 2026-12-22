@@ -2,6 +2,13 @@
 // into what to shoot and the steps that reach a state before shooting it.
 
 // One thing done on the page, in the order the options name them.
+// The sizes `npm run screenshots` shoots, each file named for its size: the
+// phone at twice its screen's pixels, as a phone's screen draws them.
+export const SCREENSHOT_SIZES = {
+  phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 },
+  desktop: { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 },
+} as const;
+
 export type ScreenshotStep =
   // Presses the button, or ticks the checkbox, of that name.
   | { readonly kind: "click"; readonly name: string }

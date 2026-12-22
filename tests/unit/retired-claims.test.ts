@@ -92,6 +92,10 @@ const RETIRED: [RegExp, string][] = [
     /\bSo far they're Scripture's\b|#365 adds books and people|\bScripture Margin notes once Whisper\b|\bTranscript, with its Scripture Margin notes\b|\bthe Chapters and the Scripture Margin notes, from one call\b|\bScripture Margin note opens in the Transcript \(|\bIts Scripture Margin notes come with it too\b|\bfor the Scripture Margin notes'(?! guard)/i,
     "Margin notes also name books and people, in the Transcript and the Show notes (#365)",
   ],
+  [
+    /\bOnce it is reviewed:\s+1\. \*\*Check the built page\b|\brectangle \(in the image's pixels\)|#249's label was 165×21 on the phone/i,
+    "a visual PR's screenshots come before review, and the compare measures in the screen's pixels (retro of #365)",
+  ],
 ];
 
 const LEFT_AS_WRITTEN = [
@@ -159,6 +163,8 @@ describe("retired claims", () => {
     "the endpoint answers 502, and the panel #364 builds offers only the esv.org link.",
     "Transcript, with its Scripture Margin notes; previous/next; Share.",
     "`npm run try-margin-notes -- <transcript.vtt> <file>` for the Scripture Margin notes', ",
+    "Once it is reviewed:\n\n1. **Check the built page** with `npm run screenshots -- <path>`",
+    "// rectangle (in the image's pixels) that changed, or a change of size. A",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });
