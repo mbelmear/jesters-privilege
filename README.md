@@ -83,19 +83,20 @@ How each test layer works and how to run it locally: [`docs/testing.md`](docs/te
 
 ## Documentation
 
-| Document                                       | What it covers                                                  |
-| ---------------------------------------------- | --------------------------------------------------------------- |
-| [`docs/architecture.md`](docs/architecture.md) | How the platform is built and how it works                      |
-| [`docs/spec.md`](docs/spec.md)                 | What the site does, page by page, and why                       |
-| [`docs/adr/`](docs/adr/)                       | Architecture decisions that are hard to reverse                 |
-| [`docs/deploy.md`](docs/deploy.md)             | Deploys, the feed check, Transcripts, Submit, rolling back      |
-| [`docs/testing.md`](docs/testing.md)           | Each test layer and CI                                          |
-| [`docs/merging.md`](docs/merging.md)           | Review, the PR gate, and merging a pull request                 |
-| [`CODING_STANDARDS.md`](CODING_STANDARDS.md)   | How code here is written                                        |
-| [`GLOSSARY.md`](GLOSSARY.md)                   | The project's vocabulary                                        |
-| [`AGENTS.md`](AGENTS.md)                       | The working rules coding agents follow                          |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md)           | Why outside contributions aren't taken, and where to go instead |
-| [`SECURITY.md`](SECURITY.md)                   | How to report a vulnerability privately                         |
+| Document                                           | What it covers                                                                   |
+| -------------------------------------------------- | -------------------------------------------------------------------------------- |
+| [`docs/architecture.md`](docs/architecture.md)     | How the platform is built and how it works                                       |
+| [`docs/spec.md`](docs/spec.md)                     | What the site does, page by page, and why                                        |
+| [`docs/adr/`](docs/adr/)                           | Architecture decisions that are hard to reverse                                  |
+| [`docs/deploy.md`](docs/deploy.md)                 | Deploys, the feed check, Transcripts, Submit, rolling back                       |
+| [`docs/episode-writer.md`](docs/episode-writer.md) | The pieces AI writes for an Episode's page, their guards, and fixing one by hand |
+| [`docs/testing.md`](docs/testing.md)               | Each test layer and CI                                                           |
+| [`docs/merging.md`](docs/merging.md)               | Review, the PR gate, and merging a pull request                                  |
+| [`CODING_STANDARDS.md`](CODING_STANDARDS.md)       | How code here is written                                                         |
+| [`GLOSSARY.md`](GLOSSARY.md)                       | The project's vocabulary                                                         |
+| [`AGENTS.md`](AGENTS.md)                           | The working rules coding agents follow                                           |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md)               | Why outside contributions aren't taken, and where to go instead                  |
+| [`SECURITY.md`](SECURITY.md)                       | How to report a vulnerability privately                                          |
 
 ## Listening, questions, and feedback
 

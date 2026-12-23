@@ -1,7 +1,7 @@
-// What the cleaned Transcript's guard makes of a cleanup, given the raw and
-// the cleaned Transcript as files. Asks Claude for nothing and saves nothing.
-// Logic: src/lib/try-cleanup.ts.
-// Usage (docs/deploy.md, Episode writer, says where the live ones are):
+// What the cleaned Transcript's guard makes of a cleanup, given the raw and the
+// cleaned Transcript as files. Asks Claude for nothing and saves nothing.
+// Logic: src/lib/try-cleanup.ts. Usage (docs/episode-writer.md, Fixing a piece
+// by hand, says where the live ones are):
 //   npm run try-cleanup -- <raw.vtt> <cleaned.vtt>
 import { readFileSync } from "node:fs";
 import { tryCleanup } from "@/lib/try-cleanup";

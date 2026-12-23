@@ -18,7 +18,7 @@ name: Transcribe
 # up to 3 times in all, and then an issue is opened (#367). A pull request that
 # changes either runs the transcriber for real against the live feed and uploads
 # what it made, pushing nothing and never calling Claude.
-# See docs/deploy.md.
+# See docs/deploy.md and docs/episode-writer.md.
 
 on:
   schedule:

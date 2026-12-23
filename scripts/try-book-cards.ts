@@ -1,9 +1,9 @@
 // What the Book cards' guard makes of samples on a live Episode, and which
-// cover each kept book would get. Asks Claude for nothing and saves
-// nothing. The books are checked against the Transcript, and the Feed notes of
-// the live Episode its file name is for. Logic: src/lib/try-book-cards.ts.
-// Usage (docs/deploy.md, Episode writer, says where the live ones are), with a
-// JSON list of books on each line of the second file:
+// cover each kept book would get. Asks Claude for nothing and saves nothing.
+// The books are checked against the Transcript, and the Feed notes of the live
+// Episode its file name is for. Logic: src/lib/try-book-cards.ts. Usage
+// (docs/episode-writer.md, Fixing a piece by hand, says where the live ones
+// are), with a JSON list of books on each line of the second file:
 //   npm run try-book-cards -- <transcript.vtt> <file>
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

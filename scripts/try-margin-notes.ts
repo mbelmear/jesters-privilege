@@ -3,9 +3,9 @@
 // ESV_API_KEY it asks the ESV API, as the Episode writer does, and prints none
 // of a passage's text. A book or person note is checked against the Feed notes
 // of the live Episode the Transcript's file name is for. Logic:
-// src/lib/try-margin-notes.ts.
-// Usage (docs/deploy.md, Episode writer, says where the live ones are), with a
-// JSON list of notes on each line of the second file:
+// src/lib/try-margin-notes.ts. Usage (docs/episode-writer.md, Fixing a piece by
+// hand, says where the live ones are), with a JSON list of notes on each line
+// of the second file:
 //   npm run try-margin-notes -- <transcript.vtt> <file>
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";

@@ -1,0 +1,162 @@
+# The Episode writer
+
+How AI writes six pieces of an Episode's page, what guards each one, and how to fix one by hand. Nobody reads a piece before it publishes ([ADR 0006](adr/0006-ai-written-episode-text-publishes-unreviewed.md)).
+
+| Piece              | What it is                                                                                            | Saved as                                   | When it fails, the page shows                   |
+| ------------------ | ----------------------------------------------------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------- |
+| Cleaned Transcript | The raw one with its misheard words and punctuation fixed                                             | `<guid>.cleaned.vtt`; failed: `transcript` | The raw Transcript                              |
+| Recap              | The two or three sentences that open the page                                                         | `recap`                                    | An excerpt of the Feed notes                    |
+| Show notes         | Three paragraphs on the Episode in the Jesters' voice                                                 | `showNotes`                                | The Feed notes, less the links it shows already |
+| Chapters           | 4 to 8 titles that each open the Episode where a subject starts                                       | `chapters`                                 | None                                            |
+| Margin notes       | Bible references, books and people, beside the Transcript's line and in parentheses in the Show notes | `marginNotes`                              | None                                            |
+| Book cards         | One for each book the Feed notes link                                                                 | `bookCards`                                | None                                            |
+
+All are on the `transcripts` branch, beside the raw `<guid>.vtt`, which the writer only reads. Every piece but the cleaned Transcript is a key of `<guid>.json` (`src/lib/episode-pieces.ts`). `<guid>` is the Episode's, percent-encoded (`cleanedFileName` in `src/lib/transcript.ts`, `piecesFileName` in `src/lib/episode-pieces.ts`).
+
+## How a run goes
+
+The writer (`src/lib/episode-writer.ts`, run by `scripts/episode-writer.ts`, `npm run episode-writer`) is a step of the Transcribe workflow, after its Transcribe step. It takes each Episode that has a Transcript and lacks a piece. A scheduled run, or one Deploy started, takes only Episodes in their first week (`NEW_FOR_DAYS`) and names any older ones left without; **Run workflow** takes any age. For each Episode:
+
+1. **Asks** the model, which answers as JSON: first for the cleaned Transcript, then in one call for the other five. That call writes all five even when one is already saved, and the saved one is kept. The model comes in as a function: `src/lib/claude.ts` is Claude, and names each job's model in one place (`JOBS`); tests pass a fake. When Claude's safety check declines a request, the API asks another Claude model in its place (`fallbacks`).
+2. **Guards** each piece in code (The pieces, below).
+3. **Saves** each piece, or that it failed, why, and how many tries it has had. A written piece is never rewritten, so a hand edit sticks.
+4. **Tries again** what failed, on later runs (Retries, below).
+
+The workflow's push and Start Deploy then publish what was saved ([`deploy.md`](deploy.md), Transcripts).
+
+**The cleanup's prompt** holds the raw Transcript's cues, each with its start time, and the names to spell (`SPELLINGS` in `src/lib/hard-names.ts`); the answer is each cue's start and its cleaned words.
+
+**The other prompt** holds the voice guide (`src/content/voice-guide.ts`), the Feed notes without their footer, each link the Show notes must keep, and the cleaned Transcript with the same names but the Jesters' church, each cue with its start time for the Chapters to copy. It holds the raw Transcript, without those names, when the cleanup failed its guard or gave no answer three times. The answer is a Recap and the names in it, the Show notes' paragraphs, each Chapter's start and title, each Scripture Margin note's start and reference, each book or person Margin note's start, kind, name and link, if any (`namedNotes`), and each linked book's title, author and link (`books`).
+
+**When the model gives no cleanup at all** (an error, or it declines), the other five wait for the next run too, so they aren't written from misheard names. Once the third try has failed, they are written from the raw Transcript.
+
+## The switch
+
+The switch is the repository secret `ANTHROPIC_API_KEY`. Without it each run logs one `::notice::` that the writer is off and calls nothing. `scripts/anthropic-key-wizard.sh` walks a human through making the key in a Claude Console workspace of its own, setting that workspace's monthly spend limit, and saving the secret; saving it turns the writer on, so run it at the launch (#368). `gh secret delete ANTHROPIC_API_KEY` turns it off. Only the writer's step gets the key, and a pull request's run gets none: it names the Episodes it would write for and never calls Claude, since every call costs money.
+
+## Retries
+
+A piece fails when Claude gives an error or declines, or when its guard refuses it. It is saved as `"status": "failed"` in the Episode's `.json`, with its last `reason` and its count of `tries`. The next runs that take the Episode try it again, up to 3 tries in all (`MAX_TRIES` in `src/lib/episode-writer.ts`), keeping every piece already written. An Episode past its first week keeps the tries it has left for a run started from **Run workflow**, so press it again for a failed piece of an older one; until then each run names that Episode.
+
+**The failure issue.** When a piece fails its third try, the writer opens one issue titled "AI-written pieces failed for "<Episode>"", labelled `needs-triage`, listing each piece given up in that run with its last reason (`fileReport` in `scripts/failed-run.ts`, which comments on that Episode's issue if one is still open), and never tries that piece again. Fix the cause the reason names, then take the piece out of the file and press **Run workflow** on Transcribe for three more tries, or write it there yourself with `"status": "written"`, and close the issue. An outage, a bad key or a reached spend limit that lasts long enough gives up every piece of an Episode this way: the cleaned Transcript on the third run and, since they wait for it until then, the rest on the fifth. A piece you want the page to go without for good can be left as `{"status": "failed", "reason": "by hand", "tries": 3}`; one with no `tries` counts as tried once.
+
+**The run's colour.** A failed piece turns the run red only when the writer opens an issue for it, can't open one, or can't save it; a piece falling back is a `::notice::`. A failed run still pushes what it saved, and the feed check publishes it. When the issue can't be opened, an `::error::` says so and each piece gets its last try back, so the next run tries it again and opens the issue then.
+
+## Fixing a piece by hand
+
+Edit it on the `transcripts` branch, as its section below says. No guard checks an edit, though a build leaves out what would break the page (On the page, below). The next feed check publishes it; **Run workflow** on Deploy publishes it at once.
+
+**To have a piece written again**, take its key out of the Episode's `.json` (`{}` is fine when nothing else is in it), or delete the file for all five, and press **Run workflow** on Transcribe.
+
+**To read the saved files**, `git fetch origin transcripts`, then `git ls-tree --name-only origin/transcripts` lists them and `git show "origin/transcripts:<file name>"` prints one. The `try-` scripts below read a file with what to try on one line, and some a Transcript from the branch; `try-cleanup` reads two Transcripts instead. `try-margin-notes` and `try-book-cards` need that file named as the branch names it, to find the Episode's Feed notes in the live feed.
+
+## What a run logs
+
+A `::notice::` says each piece saved, and each that failed, with the reason and which try it was. A note or card left out has one too, with why. Others that need explaining:
+
+- **No cleaned Transcript written**, or **No Recap, Show notes, Chapters, Margin notes or Book cards written** (`::notice::`, naming those the Episode lacked): Claude declined, was unreachable, or the key or the spend limit stopped it. Each is saved as failed, a try gone.
+- **Gave up on a piece and reported it in an issue** (`::error::`): its third try failed (Retries, above). The run fails.
+- **Pieces left as they are** (`::warning::`): the Episode's `.json` can't be read, after a slip in a hand edit. Mend it; the writer never writes over one.
+- **A piece that couldn't be saved** (`::error::`) fails the run.
+
+A build names in its log each Episode without a Recap, Show notes, Chapters, Margin notes or Book cards, and each whose cleaned Transcript failed or can't be read, and never fails for one.
+
+## The pieces
+
+Every guard refuses the name of the Jesters' church (`neverNamed`) but two: the cleaned Transcript's, and the Scripture Margin notes', which hold only a reference.
+
+### Cleaned Transcript
+
+**Guard** (`cleanupProblem` in `src/lib/transcript-cleanup.ts`): it has the raw one's cues at the raw one's times, none of them empty or left without its words, and changes at most 10% of its words, ignoring case and punctuation; a word moved to another cue counts as changed.
+
+**Try it:** `npm run try-cleanup -- <raw.vtt> <cleaned.vtt>` says what the guard makes of one, and lists each cue whose words it changed.
+
+**By hand:** edit its words in the `.cleaned.vtt`, leaving the times. To go back to the raw one's words for good, copy the raw file over it, though the page's note will still say AI fixed them. To have it written again, delete it and press **Run workflow** on Transcribe; the other pieces stay as they are unless their file goes too.
+
+**When it fails its guard,** it is saved as `transcript` in the Episode's `.json`, and the rest is written from the raw Transcript; a later try that passes doesn't write the rest again. Take `transcript` out of that file for three more tries, or save a `.cleaned.vtt` yourself.
+
+### Recap
+
+**Guard** (`recapProblem` in `src/lib/recap-guard.ts`): two or three finished sentences, 400 characters at most, no Jester but Michael, Dan and Aaron, and no other name that the Feed notes and Transcript don't hold. It errs toward failing: any capitalized word counts as a name unless the Episode holds it or the guard lists it (`OWN_WORDS` anywhere, `OPENERS` where a sentence or quotation opens).
+
+**Try it:** `npm run try-recap -- <file>` runs sample Recaps against the live Episodes.
+
+**By hand:** edit its `text`.
+
+### Show notes
+
+**Guard** (`showNotesProblem` in `src/lib/show-notes.ts`): they hold every link of the Feed notes but the dropped ones (`src/content/dropped-links.ts`), at its exact address, and no other; they have at most three paragraphs, a line break or a list item counting as a new one; and they spell out no web address the Feed notes don't (any with a path, or a bare domain with a common ending, either ending in lowercase: `ADDRESS`).
+
+**Their Margin notes** are `<span data-note>`s the model writes beside the words they explain (`sanitizeShowNotes` in `src/lib/feed.ts` lets nothing else of them through). The guard reads the Show notes twice:
+
+1. As the model wrote them, so a link in a note that the Feed notes don't hold fails them.
+2. After `withConfirmedNotes` (`src/lib/show-notes.ts`) rewrites each note as the kept Transcript note it repeats, or takes it out when there's none or it sits in a link.
+
+The kept notes are the Margin notes piece the page will have: the saved one when it is written or given up, otherwise this run's. When that piece is a failed one, step 2 leaves the model's spans in the saved text, for a later try's notes to match if it has one; a build leaves out any with no note to match, so the second reading is without them.
+
+**Try it:** `npm run try-show-notes -- <file>` runs samples against the live Episodes.
+
+**By hand:** edit its `text`, which is HTML. A note is `<span data-note="scripture">Ephesians 2:8–9</span>`, `"book"` or `"person"` holding its name, beside the words it explains; a build shows only one that repeats a note of the Transcript and sits outside any link, and its log names any other, and why.
+
+### Chapters
+
+**Guard** (`chaptersProblem` in `src/lib/chapters.ts`): 4 to 8, each starting exactly where a cue of the Transcript does and later than the one before, each title with words in it. No code checks that a title fits what's said there: a visitor would hear something else under it, so a Jester reads the eval's titles before launch (#368).
+
+**Try it:** `npm run try-chapters -- <transcript.vtt> <file>` says whether a list passes, and the words each Chapter opens on, given the Transcript the page shows.
+
+**By hand:** edit a Chapter's `title`, or its `startSeconds`, which must be exactly where a cue of the Transcript starts, in seconds (`00:01:23.460` is 83.46). A build shows no Chapters, and its log says why, unless there are 4 to 8, in order, each on a cue and with words in its title.
+
+### Margin notes
+
+**Scripture guard** (`checkScriptureNotes` in `src/lib/margin-notes.ts`). A note is kept only when:
+
+- the passage route takes its reference (`parseReference` in `src/lib/passage.ts`);
+- it starts exactly where a cue does;
+- the ESV API, asked with `ESV_API_KEY` (`esvLookup` in `src/worker/adapters.ts`), gives exactly the verses it names (`isWhatWasAsked`); and
+- within 45 seconds of its cue (`NEAR_SECONDS`) the reference is said aloud, its book then its chapter then any first verse, or 6 of the passage's words are said in a row (`QUOTED_WORDS`).
+
+The passage's text is compared in code and goes nowhere else: not to the model, which is asked before it, nor into a file or the log.
+
+**Book and person guard** (`checkNamedNotes` in the same file). A note holds only a name and, when the Feed notes give one, a link. It is kept only when it starts exactly where a cue does; the Feed notes, or the Transcript within 45 seconds of its cue, say its name word for word (a possessive "'s" aside); and its link, if any, is one the Show notes keep (`keptLinks`). It can't tell a theologian from someone's child of the same name, nor a short title from a fuller one the Feed notes hold, which only the prompt forbids.
+
+**One note refused is left out,** the log naming its reference or name, its cue's start and why, and the rest are saved. The piece fails only when the ESV API can't answer, or the step had no `ESV_API_KEY`, which it gets from the repository secret as the Passage endpoint does (pull requests get none).
+
+**Try it:** `npm run try-margin-notes -- <transcript.vtt> <file>`. With `ESV_API_KEY` in its environment it asks the ESV API as the writer does, printing none of a passage's text; without it, it says only whether each reference is said aloud. No agent holds the key, so to try a list with it start the "Try the Margin notes guard" workflow (`.github/workflows/try-margin-notes.yml`): `gh workflow run try-margin-notes.yml -f episode=<Spreaker id> -f notes='<JSON list>'`, then `gh run watch` and `gh run view --log`. Michael approved that use of the key for any agent (2026-12-20), on main's code only, so start it with no `--ref` (the job skips another ref, unless that branch's copy of the workflow drops the check); its log is public and shows what the script prints.
+
+**By hand:** edit a note's `reference` (Scripture), its `name` or `url` (a book or person), or its `startSeconds`, or take it out of `notes`. A build leaves out, and its log names, any note not on a cue, with a reference the Passage endpoint refuses or a `url` that isn't an `http` or `https` address, or repeating another on its cue, but nothing asks the ESV again or reads a name's sources.
+
+### Book cards
+
+**Guard** (`checkBooks` in `src/lib/book-cards.ts`): a card is kept only when its link is one the Show notes keep and no other card has, the Feed notes say its title word for word, and its title isn't what only another link says. An author neither the Feed notes nor the Transcript names is left off, and the card kept. The log names each card or author left out, and why. It can't tell a shorter title from the fuller one the Feed notes hold ("Systematic Theology" for "Concise Systematic Theology"), which may be another book with another cover, nor whether a link opens that book, or any book, since a link's words are often just "here"; only the prompt forbids those.
+
+**Try it:** `npm run try-book-cards -- <transcript.vtt> <file>` says what the guard makes of a list, and which cover Open Library has for each book.
+
+**By hand:** edit a card's `title`, `author` or `url`, take the book out of `books`, or add one: `{"title": "Orthodoxy", "author": "G. K. Chesterton", "url": "https://www.gutenberg.org/ebooks/130"}` (`author` can be left out, or `null`). A build leaves out, and its log names, a card whose `url` isn't an `http` or `https` address or is another card's. The card opens `url` exactly as written.
+
+**Covers.** `npm run snapshot` finds each card's cover (`findCovers` in `src/lib/book-covers.ts`) and saves it in `public/covers/`, so no page loads one from another site. An image in `src/content/book-covers/` named for the book's link wins; otherwise it asks Open Library, which needs no key, and takes a cover only when the title and an author closely match. A book with neither gets a card without a cover. When Open Library fails, the build stops asking, says so once, and goes on; run Deploy again later. The feed check, which shows no covers, asks for none. Google Books isn't used: its terms limit keeping a cover past its cache time, and want its logo and link beside each one (#366).
+
+**To give a card a cover, or replace a wrong one,** add an image to `src/content/book-covers/` on `main`, named for the card's link. The build's log prints the name for each book without a cover ("No cover found for…"); for a wrong cover it's the end of the image's address on the page, `/covers/<name>.webp`, and the README in that folder says how to work it out. Changing a card's `url` changes the name its image needs, and the log names an image no card uses. An image that can't be read fails the build.
+
+## On the page
+
+The feed snapshot carries each Episode's cleaned Transcript in place of the raw one, saying which it is so the page's note on the Transcript can. It carries the other saved pieces too. A hand edit skips the guards, so the Episode feed (`src/lib/episode-feed.ts`) checks again what an edit could break; what doesn't fit is left out, and the snapshot's log says why.
+
+- **The Recap**, or an excerpt of the Feed notes when there is none, is the Episode's `opening`. The Episode page, the Episode list, the latest-Episode panel and the page's descriptions for search and link previews all show it; the Episode page also says when AI wrote it.
+- **The Show notes** (`showNotes`) are AI's, sanitized as the Feed notes are but for their Margin notes (`sanitizeShowNotes`), each placed as the note of the Transcript it repeats (`placedNotes` in `src/lib/show-notes.ts`). Without AI's, they are the Feed notes without the links the site already shows (`withoutDroppedLinks`): a dropped link with a line to itself goes with its words; one in a sentence leaves them.
+- **The Chapters** come with the Transcript (`transcript`), which starts a paragraph at each so its title can head it. They are held again to the Transcript the page shows (`fittingChapters`), since a hand edit can move one off its cue.
+- **The Margin notes** come with it too, a Scripture one with its passage's page on esv.org (`esvUrl`), and are held again one by one to the cues, the passage route and, for a book or person note's link, a web address (`noteProblem` in `src/lib/margin-notes.ts`, by `fittingNotes`). The page sets each under the paragraph holding its cue.
+- **The Book cards** (`bookCards`) are held again only to a web address each, and one to a link (`fittingBooks` in `src/lib/book-cards.ts`).
+
+## Adding an AI-written piece
+
+Easy to miss, beyond the writer, the feed and the page:
+
+- **The guard** refuses the Jesters' church (`neverNamed`, from `scripts/recap-rules.ts`) and gets a `try-` script of its own, listed in `docs/merging.md` and `CODING_STANDARDS.md`.
+- **A piece checked against another** is tested with the other in each state a file can hold: missing, failed with a try left, given up, and written. It must use the one the page will have ("holds the Show notes to the Margin notes the page will have" in `tests/unit/lib/episode-writer.test.ts`).
+- **A hand edit** skips the guard, so the Episode feed checks again whatever an edit could break on the page, as `fittingChapters` does.
+- **An Episode saved before the piece existed** gets it on the next run that takes the Episode, and keeps the pieces it has: test both.
+- **Transcribe's `paths`** (`.github/workflows/transcribe.yml`) list the modules that guard and save the pieces. Add the new one's, or a PR that changes only that skips Transcribe's trial run.
+- **The fixture** (`src/content/saved-transcripts/`) holds the piece for one Episode, so the fixture preview shows it, and leaves another Episode without, so its absence shows too.
+- **The docs** that name each piece: this file, with what a run logs and how to fix the piece by hand; `docs/spec.md`; and in `docs/architecture.md`, the first two diagrams, the paragraph that opens "No one presses a button", and The Episode writer. Wording the piece makes false goes in `tests/unit/retired-claims.test.ts`.
+- **A sample** goes to a Jester before the first review: one written by hand as the prompt asks, through the guard, as a PR comment (`docs/merging.md`, Before review: a sample of AI writing).
+- **The launch (#368)** has a Jester read the piece, for whatever only the prompt forbids: comment on #368 with what to read it for and the `try-` command that shows it.

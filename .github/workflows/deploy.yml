@@ -12,7 +12,8 @@ name: Deploy
 # schedule runs it too, as a backstop that also fails when the Worker has
 # stopped. Transcribe (transcribe.yml) starts this workflow itself once it
 # pushes a Transcript, so the feed check only catches the Transcripts and
-# pieces it missed, and hand edits to the pieces. See docs/deploy.md.
+# pieces it missed, and hand edits to the pieces. See docs/deploy.md and
+# docs/episode-writer.md.
 
 # The runs the Worker started carry this name, which is how the backstop and
 # the Deploy report find them (src/lib/feed-check-start.ts); every other run
