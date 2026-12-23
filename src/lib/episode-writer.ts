@@ -248,7 +248,7 @@ export const WRITING_PIECES = [
 ] as const;
 type WritingPiece = (typeof WRITING_PIECES)[number];
 type PieceName = keyof EpisodePieces;
-const PIECE_WORDS: {
+export const PIECE_WORDS: {
   [P in PieceName]: { name: string; fallback: string };
 } = {
   transcript: {

@@ -9,6 +9,7 @@ import type { Spent } from "./claude";
 import { errorMessage, type Fetch } from "./download";
 import {
   parseCleanupAnswer,
+  PIECE_WORDS,
   runEpisodeWriter,
   WRITING_PIECES,
   type EpisodeModel,
@@ -226,9 +227,9 @@ type JobRun = {
   pieces: EpisodePieces;
   // The cleaned Transcript, when its guard passed it.
   cleaned: string | null;
-  // The model's own answer to the job, before any guard; null when it gave
-  // none.
-  answer: unknown;
+  // The cues a cleanup answered with, before any guard: none when it gave no
+  // answer, or one that isn't cues.
+  answered: CleanedCue[];
   log: string[];
 };
 
@@ -247,7 +248,7 @@ async function runJob(
     job === "writing" ? [[cleanedFile, episode.corrected]] : []
   );
   const log: string[] = [];
-  let answer: unknown = null;
+  let answered: CleanedCue[] = [];
   await runEpisodeWriter(
     [episode],
     {
@@ -255,7 +256,9 @@ async function runJob(
       transcript: async () => episode.raw,
       model: async (request) => {
         if (request.job !== job) throw new Error("Not asked in this run");
-        answer = await model(request);
+        const answer = await model(request);
+        // Throws as the writer itself would, which is then the piece's reason.
+        if (job === "cleanup") answered = parseCleanupAnswer(answer);
         return answer;
       },
       lookUpPassage,
@@ -274,7 +277,7 @@ async function runJob(
   return {
     pieces: saved === undefined ? {} : parsePieces(piecesFile, saved),
     cleaned: files.get(cleanedFile) ?? null,
-    answer,
+    answered,
     log,
   };
 }
@@ -286,7 +289,8 @@ type CleanupScore = {
   misheard: number;
   changed: number;
   words: number;
-  fillers: { said: number; kept: number };
+  ums: { said: number; kept: number };
+  likes: { said: number; kept: number };
   // Cues changed by more than a misheard name or two, where a rewrite or an
   // invented sentence would be.
   toRead: { at: number; before: string; after: string }[];
@@ -340,7 +344,7 @@ async function evaluate(
         ? []
         : [
             {
-              piece: PIECE_NAMES[name],
+              piece: PIECE_WORDS[name].name,
               reason: piece?.reason ?? "not written",
             },
           ];
@@ -369,7 +373,10 @@ async function evaluate(
   return { cleanup, writing };
 }
 
-const FILLERS = /\b(?:um+|uh+|like|you know)\b/gi;
+// Counted apart: far more of the second are said, so they'd hide every "um"
+// dropped.
+const UMS = /\b(?:um+|uh+)\b/gi;
+const LIKES = /\b(?:like|you know)\b/gi;
 const countOf = (text: string, pattern: RegExp) =>
   [...text.matchAll(pattern)].length;
 const timesSaid = (text: string, name: string) => text.split(name).length - 1;
@@ -380,17 +387,11 @@ const MANY_WORDS = 4;
 // scored as having kept and fixed nothing.
 function scoreCleanup(
   episode: EvalEpisode,
-  { pieces, cleaned, answer }: JobRun,
+  { pieces, cleaned, answered }: JobRun,
   spellings: readonly string[]
 ): Omit<CleanupScore, "calls"> {
   const raw = parseCues(episode.raw);
   const rawText = raw.map(({ text }) => text).join(" ");
-  let answered: CleanedCue[] = [];
-  try {
-    answered = parseCleanupAnswer(answer);
-  } catch {
-    // The writer has said why in the piece's reason.
-  }
   const byStart = new Map(answered.map(({ at, text }) => [at, text]));
   const after = raw.map(({ startSeconds }) => ({
     at: startSeconds,
@@ -412,10 +413,8 @@ function scoreCleanup(
     ),
     changed,
     words: total,
-    fillers: {
-      said: countOf(rawText, FILLERS),
-      kept: countOf(text, FILLERS),
-    },
+    ums: { said: countOf(rawText, UMS), kept: countOf(text, UMS) },
+    likes: { said: countOf(rawText, LIKES), kept: countOf(text, LIKES) },
     toRead: raw.flatMap((cue, i) => {
       const next = after[i];
       return next !== undefined &&
@@ -429,14 +428,6 @@ function scoreCleanup(
     ),
   };
 }
-
-const PIECE_NAMES = {
-  recap: "Recap",
-  showNotes: "Show notes",
-  chapters: "Chapters",
-  marginNotes: "Margin notes",
-  bookCards: "Book cards",
-} as const satisfies { [P in (typeof WRITING_PIECES)[number]]: string };
 
 // What the prompt forbids and no guard catches.
 const FINDINGS = {
@@ -574,15 +565,15 @@ function piecesToRead(pieces: EpisodePieces, cues: readonly Cue[]): string {
   };
   const { recap, showNotes, chapters, marginNotes, bookCards } = pieces;
   const parts: [string, string][] = [
-    ["Recap", recap?.status === "written" ? recap.text : ""],
+    [PIECE_WORDS.recap.name, recap?.status === "written" ? recap.text : ""],
     [
-      "Show notes",
+      PIECE_WORDS.showNotes.name,
       showNotes?.status === "written"
         ? showNotes.text.replaceAll("</p><p>", "</p>\n\n<p>")
         : "",
     ],
     [
-      "Chapters",
+      PIECE_WORDS.chapters.name,
       chapters?.status === "written"
         ? chapters.chapters
             .map(({ startSeconds, title }) => at(startSeconds, title))
@@ -590,7 +581,7 @@ function piecesToRead(pieces: EpisodePieces, cues: readonly Cue[]): string {
         : "",
     ],
     [
-      "Margin notes",
+      PIECE_WORDS.marginNotes.name,
       marginNotes?.status === "written"
         ? marginNotes.notes
             .map((note) =>
@@ -603,7 +594,7 @@ function piecesToRead(pieces: EpisodePieces, cues: readonly Cue[]): string {
         : "",
     ],
     [
-      "Book cards",
+      PIECE_WORDS.bookCards.name,
       bookCards?.status === "written"
         ? bookCards.books
             .map(
@@ -634,9 +625,15 @@ function pageToRead(
   const findings = writing.findings?.map(
     ({ kind, piece, quote, why }) => `${kind}, in ${piece}: "${quote}" (${why})`
   );
+  const others = [
+    { work: "The writing", by: standIn(model, writing.calls) },
+    { work: "The cleaned Transcript", by: standIn(model, cleanup.calls) },
+  ].flatMap(({ work, by }) =>
+    by === null ? [] : [`${work} is by ${by}: ${model} declined it.\n\n`]
+  );
   return `# Episode ${number}, "${title}", by ${model}
 
-${piecesToRead(pieces, parseCues(corrected))}
+${others.join("")}${piecesToRead(pieces, parseCues(corrected))}
 
 ## Not kept
 
@@ -678,6 +675,25 @@ function table(headings: readonly string[], rows: readonly string[][]): string {
   return [headings, headings.map(() => "---"), ...rows].map(line).join("\n");
 }
 
+const keptOf = (counts: readonly { said: number; kept: number }[]) =>
+  `${sum(counts.map(({ kept }) => kept))} of ${sum(counts.map(({ said }) => said))}`;
+
+// The model that answered a job in the place of the one asked, which declined
+// (`fallbacks` in src/lib/claude.ts), or null. Its work isn't the asked one's.
+function standIn(asked: string, calls: readonly Spent[]): string | null {
+  const last = calls.at(-1)?.model ?? asked;
+  return last === asked ? null : last;
+}
+
+function fallbackNote(model: string, scores: readonly EpisodeScore[]): string {
+  const others = scores
+    .flatMap(({ cleanup, writing }) => [cleanup.calls, writing.calls])
+    .flatMap((calls) => standIn(model, calls) ?? []);
+  return others.length === 0
+    ? ""
+    : `\n${model} declined ${others.length} of its ${scores.length * 2} requests, and ${[...new Set(others)].join(" and ")} answered for it, so its scores aren't all its own.\n`;
+}
+
 // Counts alone, so it can be posted: this repo is public.
 function resultsTable(
   results: readonly { model: string; scores: readonly EpisodeScore[] }[]
@@ -690,7 +706,8 @@ function resultsTable(
       `${all.filter((s) => s.problem === null).length} of ${all.length}`,
       `${misheard - sum(all.map((s) => s.missed.length))} of ${misheard}`,
       `${sum(all.map((s) => s.changed))} of ${sum(all.map((s) => s.words))}`,
-      `${sum(all.map((s) => s.fillers.kept))} of ${sum(all.map((s) => s.fillers.said))}`,
+      keptOf(all.map((s) => s.ums)),
+      keptOf(all.map((s) => s.likes)),
       String(sum(all.map((s) => s.toRead.length))),
       String(sum(all.map((s) => s.unsaid.length))),
       dollars(costOf(all.flatMap((s) => s.calls))),
@@ -716,7 +733,8 @@ ${table(
     "Passed its guard",
     "Misheard fixed",
     "Words changed",
-    "Fillers kept",
+    "Um and uh kept",
+    "Like and you know kept",
     "Cues to read",
     "Names not said",
     "Cost",
@@ -737,7 +755,7 @@ ${table(
   ],
   writings
 )}
-`;
+${results.map(({ model, scores }) => fallbackNote(model, scores)).join("")}`;
 }
 
 // "2 (1 family, 1 verdict)", naming how many Episodes went unjudged.

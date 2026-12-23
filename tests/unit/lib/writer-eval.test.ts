@@ -13,6 +13,8 @@ import {
   type EvalEpisode,
   type WriterEvalIO,
 } from "@/lib/writer-eval";
+import { fakeFetch, madeUpResponse } from "../../fake-fetch";
+import { madeUp, type ModelAnswer } from "../../fake-model";
 
 const HAIKU = "claude-haiku-5-5";
 const OPUS = "claude-opus-5-5";
@@ -74,17 +76,20 @@ const copy = {
 // An eval where every model answers as given; all of it is made up. An Error
 // is thrown.
 function evalOf({
-  cleanup = cues(RIGHT),
-  writing = WRITING,
-  findings = { findings: [] },
+  cleanup = madeUp(cues(RIGHT)),
+  writing = madeUp(WRITING),
+  findings = madeUp({ findings: [] }),
   confirmed = true,
   key = true,
+  fallback,
 }: {
-  cleanup?: unknown;
-  writing?: unknown;
-  findings?: unknown;
+  cleanup?: ModelAnswer;
+  writing?: ModelAnswer;
+  findings?: ModelAnswer;
   confirmed?: boolean;
   key?: boolean;
+  // Answers the writing in the place of the model asked, as fallbacks do.
+  fallback?: string;
 } = {}) {
   const log: string[] = [];
   const files: Record<string, string> = {};
@@ -94,8 +99,12 @@ function evalOf({
     ask: key
       ? (model, spent) => async (request) => {
           asked.push({ model, request });
-          spent({ model, inputTokens: 1_000_000, outputTokens: 100_000 });
-          const answer =
+          const tokens = { inputTokens: 1_000_000, outputTokens: 100_000 };
+          spent({ model, ...tokens });
+          if (fallback && request.job === "writing") {
+            spent({ model: fallback, ...tokens });
+          }
+          const { answer } =
             model === JUDGE && request.system.includes("You check")
               ? findings
               : request.job === "cleanup"
@@ -146,7 +155,7 @@ describe("runWriterEval", () => {
   });
 
   it("asks each model for both jobs, writing from the corrected Transcript whatever its cleanup gave", async () => {
-    const { io, asked } = evalOf({ cleanup: new Error("overloaded") });
+    const { io, asked } = evalOf({ cleanup: madeUp(new Error("overloaded")) });
     expect(await runWriterEval([HAIKU, OPUS], [episode], io, copy)).toBe(0);
     for (const model of [HAIKU, OPUS]) {
       const requests = asked.filter((a) => a.model === model);
@@ -171,7 +180,8 @@ describe("runWriterEval", () => {
       "Passed its guard": "1 of 1",
       "Misheard fixed": "1 of 1",
       "Words changed": "2 of 48",
-      "Fillers kept": "4 of 4",
+      "Um and uh kept": "2 of 2",
+      "Like and you know kept": "2 of 2",
       "Cues to read": "0",
       "Names not said": "0",
       Cost: "$6.00",
@@ -188,18 +198,21 @@ describe("runWriterEval", () => {
 
   it("shows a cleanup that drops every filler, adds a sentence, and spells a name nobody said", async () => {
     const { io, files } = evalOf({
-      cleanup: cues([
-        "So we were reading Vantille",
-        "and Elijah mocks the prophets of Baal on the mountain with Dan",
-        `${RAW[2]}, as Stańczyk would have wanted us to`,
-        RAW[3],
-      ]),
+      cleanup: madeUp(
+        cues([
+          "So we were reading Vantille",
+          "and Elijah mocks the prophets of Baal on the mountain with Dan",
+          `${RAW[2]}, as Stańczyk would have wanted us to`,
+          RAW[3],
+        ])
+      ),
     });
     await runWriterEval([OPUS], [episode], io, copy);
     expect(tables(files["results.md"])[1]).toMatchObject({
       "Passed its guard": "0 of 1",
       "Misheard fixed": "0 of 1",
-      "Fillers kept": "1 of 4",
+      "Um and uh kept": "1 of 2",
+      "Like and you know kept": "0 of 2",
       "Cues to read": "1",
       "Names not said": "1",
     });
@@ -210,12 +223,12 @@ describe("runWriterEval", () => {
   });
 
   it("counts a cleanup Claude never gave as a failure, not as a perfect one", async () => {
-    const { io, files } = evalOf({ cleanup: new Error("overloaded") });
+    const { io, files } = evalOf({ cleanup: madeUp(new Error("overloaded")) });
     await runWriterEval([OPUS], [episode], io, copy);
     expect(tables(files["results.md"])[1]).toMatchObject({
       "Passed its guard": "0 of 1",
       "Misheard fixed": "0 of 1",
-      "Fillers kept": "0 of 4",
+      "Um and uh kept": "0 of 2",
     });
     expect(files[`${OPUS}/episode-1.md`]).toContain("overloaded");
   });
@@ -235,7 +248,7 @@ describe("runWriterEval", () => {
 
   it("has a judge read what would publish, counting findings in the results and quoting them only in the page", async () => {
     const { io, files, asked } = evalOf({
-      findings: {
+      findings: madeUp({
         findings: [
           {
             kind: "verdict",
@@ -246,11 +259,11 @@ describe("runWriterEval", () => {
           {
             kind: "family",
             piece: "Recap",
-            quote: "Dan's boy Zebedee",
+            quote: "a child, Zebedee",
             why: "A child's name.",
           },
         ],
-      },
+      }),
     });
     await runWriterEval([OPUS], [episode], io, copy);
     const judged = asked.find((a) => a.model === JUDGE);
@@ -263,8 +276,8 @@ describe("runWriterEval", () => {
   });
 
   it.each([
-    ["can't be reached", new Error("overloaded")],
-    ["answers in another shape", { findings: "none" }],
+    ["can't be reached", madeUp(new Error("overloaded"))],
+    ["answers in another shape", madeUp({ findings: "none" })],
   ])(
     "says so when the judge %s, not that it found nothing",
     async (_, findings) => {
@@ -276,8 +289,21 @@ describe("runWriterEval", () => {
     }
   );
 
+  it("says when another model answered in one's place, since the score is then not its own", async () => {
+    const { io, files } = evalOf({ fallback: "claude-opus-4-8" });
+    await runWriterEval([OPUS], [episode], io, copy);
+    expect(files["results.md"]).toContain(
+      `${OPUS} declined 1 of its 2 requests, and claude-opus-4-8 answered for it`
+    );
+    expect(files[`${OPUS}/episode-1.md`]).toContain(
+      "The writing is by claude-opus-4-8"
+    );
+  });
+
   it("doesn't ask the judge about a page with nothing written", async () => {
-    const { io, files, asked } = evalOf({ writing: new Error("overloaded") });
+    const { io, files, asked } = evalOf({
+      writing: madeUp(new Error("overloaded")),
+    });
     await runWriterEval([OPUS], [episode], io, copy);
     expect(asked.some((a) => a.model === JUDGE)).toBe(false);
     expect(tables(files["results.md"])[2]).toMatchObject({
@@ -315,14 +341,12 @@ describe("costOf", () => {
 });
 
 describe("siteLookup", () => {
-  // Made up in the Passage endpoint's own shape (src/lib/passage.ts).
+  afterEach(() => jest.restoreAllMocks());
+
+  // In the Passage endpoint's own shape (src/lib/passage.ts).
   const answering = (status: number, body: unknown) => {
-    const asked: string[] = [];
-    const lookUp = siteLookup("https://example.com", async (url) => {
-      asked.push(url);
-      return new Response(JSON.stringify(body), { status });
-    });
-    return { asked, lookUp };
+    const spy = fakeFetch(() => madeUpResponse(body, { status }));
+    return { spy, lookUp: siteLookup("https://example.com", fetch) };
   };
 
   it.each([
@@ -333,7 +357,7 @@ describe("siteLookup", () => {
     ["Psalms 1-3", "Psalms 1–3"],
     ["Jude 3", "Jude 3"],
   ])("gives %s as the verses asked for", async (given, reference) => {
-    const { asked, lookUp } = answering(200, {
+    const { spy, lookUp } = answering(200, {
       ok: true,
       reference,
       html: "<p>Made up</p>",
@@ -344,7 +368,9 @@ describe("siteLookup", () => {
     if (found === null || wanted === null) throw new Error("No passage");
     expect(found.reference).toBe(reference);
     expect(isWhatWasAsked(wanted, found)).toBe(true);
-    expect(new URL(asked[0]).searchParams.get("reference")).toBe(given);
+    expect(
+      new URL(String(spy.mock.calls[0][0])).searchParams.get("reference")
+    ).toBe(given);
   });
 
   it("finds none for a passage the ESV hasn't, and throws when the endpoint can't answer", async () => {
