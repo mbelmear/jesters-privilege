@@ -48,7 +48,7 @@ Edit it on the `transcripts` branch, as its section below says. No guard checks 
 
 **To have a piece written again**, take its key out of the Episode's `.json` (`{}` is fine when nothing else is in it), or delete the file for all five, and press **Run workflow** on Transcribe.
 
-**To read the saved files**, `git fetch origin transcripts`, then `git ls-tree --name-only origin/transcripts` lists them and `git show "origin/transcripts:<file name>"` prints one. The `try-` scripts below read a file with what to try on one line, and some a Transcript from the branch. `try-margin-notes` and `try-book-cards` need that file named as the branch names it, to find the Episode's Feed notes in the live feed.
+**To read the saved files**, `git fetch origin transcripts`, then `git ls-tree --name-only origin/transcripts` lists them and `git show "origin/transcripts:<file name>"` prints one. The `try-` scripts below read a file with what to try on one line, and some a Transcript from the branch; `try-cleanup` reads two Transcripts instead. `try-margin-notes` and `try-book-cards` need that file named as the branch names it, to find the Episode's Feed notes in the live feed.
 
 ## What a run logs
 
