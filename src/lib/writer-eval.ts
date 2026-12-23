@@ -462,10 +462,18 @@ async function judge(
 ): Promise<Finding[] | null> {
   const written = piecesToRead(pieces, []);
   if (written === "") return null;
+  const calls: Spent[] = [];
   try {
-    return parseFindings(
-      await ask(JUDGE, () => undefined)(judgeRequest(episode, written))
+    const findings = parseFindings(
+      await ask(JUDGE, (call) => calls.push(call))(
+        judgeRequest(episode, written)
+      )
     );
+    const other = standIn(JUDGE, calls);
+    if (other !== null) {
+      log(`${other} judged Episode ${episode.number}: ${JUDGE} declined it`);
+    }
+    return findings;
   } catch (error: unknown) {
     log(
       `The judge gave no answer on Episode ${episode.number}: ${oneLine(errorMessage(error))}`
@@ -626,10 +634,12 @@ function pageToRead(
     ({ kind, piece, quote, why }) => `${kind}, in ${piece}: "${quote}" (${why})`
   );
   const others = [
-    { work: "The writing", by: standIn(model, writing.calls) },
-    { work: "The cleaned Transcript", by: standIn(model, cleanup.calls) },
+    { work: "Writing the page", by: standIn(model, writing.calls) },
+    { work: "Cleaning the Transcript", by: standIn(model, cleanup.calls) },
   ].flatMap(({ work, by }) =>
-    by === null ? [] : [`${work} is by ${by}: ${model} declined it.\n\n`]
+    by === null
+      ? []
+      : [`${work}: ${model} declined it, so ${by} was tried in its place.\n\n`]
   );
   return `# Episode ${number}, "${title}", by ${model}
 
@@ -678,8 +688,9 @@ function table(headings: readonly string[], rows: readonly string[][]): string {
 const keptOf = (counts: readonly { said: number; kept: number }[]) =>
   `${sum(counts.map(({ kept }) => kept))} of ${sum(counts.map(({ said }) => said))}`;
 
-// The model that answered a job in the place of the one asked, which declined
-// (`fallbacks` in src/lib/claude.ts), or null. Its work isn't the asked one's.
+// The model tried last in the place of the one asked, which declined a job
+// (`fallbacks` in src/lib/claude.ts), or null. Any answer is that one's,
+// though it may have declined too.
 function standIn(asked: string, calls: readonly Spent[]): string | null {
   const last = calls.at(-1)?.model ?? asked;
   return last === asked ? null : last;
@@ -691,7 +702,7 @@ function fallbackNote(model: string, scores: readonly EpisodeScore[]): string {
     .flatMap((calls) => standIn(model, calls) ?? []);
   return others.length === 0
     ? ""
-    : `\n${model} declined ${others.length} of its ${scores.length * 2} requests, and ${[...new Set(others)].join(" and ")} answered for it, so its scores aren't all its own.\n`;
+    : `\n${model} declined ${others.length} of its ${scores.length * 2} requests, and ${[...new Set(others)].join(" and ")} was tried in its place, so its scores aren't all its own.\n`;
 }
 
 // Counts alone, so it can be posted: this repo is public.

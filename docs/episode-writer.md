@@ -163,9 +163,9 @@ The feed snapshot carries each Episode's cleaned Transcript in place of the raw 
 - **Names not said**: names from `SPELLINGS` put where nobody said them. Nobody says Stańczyk in these Episodes, so this is all the eval can check of that name.
 - **Judge's findings**: what another model, the same one for all, says the writing holds against the prompt's rules: an invented fact, quotation or verse, a verdict, a view nobody states, a wrong credit, a family name, someone's health. It can be wrong both ways, so it points a reader at places and doesn't replace one. Its own cost is in the estimate, not in the table.
 
-A line under the tables says when a model declined and another answered in its place: those scores aren't its own.
+A line under the tables says when a model declined and another was tried in its place (`fallbackNote`): those scores aren't its own.
 
-**What it saves**, in `.writer-eval/<when>/`: the counts (`results.md`) and, in a folder for each model, a page for each Episode with every piece, what was refused and why, the judge's findings, and the cues to read; the pieces as JSON; and the cleaned Transcript when it passed. Read the Show notes against [the Episode 3 sample](https://github.com/mbelmear/jesters-privilege/pull/380#issuecomment-7850701261) and the Chapters against [the Episode 2 one](https://github.com/mbelmear/jesters-privilege/pull/382#issuecomment-7855985888), whose voice Michael approved. The files can name the Jesters' families, so git ignores the folder: never commit one or post it.
+**What it saves**, in `.writer-eval/<when>/`: the counts (`results.md`) and, in a folder for each model, a page for each Episode with every piece, what was refused and why, the judge's findings, and the cues to read; the pieces as JSON; and the cleaned Transcript when it passed. Read the Show notes against [the Episode 3 sample](https://github.com/mbelmear/jesters-privilege/pull/380#issuecomment-7850701261) and the Chapters against [the Episode 2 one](https://github.com/mbelmear/jesters-privilege/pull/382#issuecomment-7855985888), whose voice Michael approved. All but `results.md` can name the Jesters' families, so git ignores the folder: never commit or post those.
 
 Scripture Margin notes are checked through the live site's Passage endpoint, so it needs no `ESV_API_KEY`.
 

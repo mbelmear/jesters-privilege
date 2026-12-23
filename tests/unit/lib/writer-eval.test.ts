@@ -289,14 +289,17 @@ describe("runWriterEval", () => {
     }
   );
 
-  it("says when another model answered in one's place, since the score is then not its own", async () => {
-    const { io, files } = evalOf({ fallback: "claude-opus-4-8" });
+  it("says when another model was tried in one's place, since the score is then not its own", async () => {
+    const { io, files, log } = evalOf({ fallback: "claude-opus-4-8" });
     await runWriterEval([OPUS], [episode], io, copy);
     expect(files["results.md"]).toContain(
-      `${OPUS} declined 1 of its 2 requests, and claude-opus-4-8 answered for it`
+      `${OPUS} declined 1 of its 2 requests, and claude-opus-4-8 was tried in its place`
     );
     expect(files[`${OPUS}/episode-1.md`]).toContain(
-      "The writing is by claude-opus-4-8"
+      `Writing the page: ${OPUS} declined it, so claude-opus-4-8 was tried in its place.`
+    );
+    expect(log).toContain(
+      `claude-opus-4-8 judged Episode 1: ${JUDGE} declined it`
     );
   });
 
