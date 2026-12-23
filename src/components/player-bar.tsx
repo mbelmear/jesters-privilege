@@ -14,7 +14,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { PlayerCopy } from "@/lib/content";
-import { episodePath } from "@/lib/feed";
+import { episodePath } from "@/lib/episode-path";
 import { formatDuration, resumeLabel } from "@/lib/format-duration";
 import { episodeLabel, type EpisodeLabels } from "@/lib/format-episode";
 import {

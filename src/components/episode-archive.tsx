@@ -4,7 +4,8 @@ import { ArchiveDetails } from "@/components/archive-details";
 import { PlayEpisodeButton } from "@/components/play-episode-button";
 import type { ArchiveYear } from "@/lib/archive";
 import type { EpisodePage, PlayerCopy } from "@/lib/content";
-import { episodePath, type Episode } from "@/lib/feed";
+import { episodePath } from "@/lib/episode-path";
+import type { Episode } from "@/lib/feed";
 import { episodeLabel } from "@/lib/format-episode";
 import { playableEpisode } from "@/lib/player";
 

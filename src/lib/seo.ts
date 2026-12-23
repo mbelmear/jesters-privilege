@@ -1,7 +1,8 @@
 import type { Metadata, MetadataRoute } from "next";
 
 type OpenGraph = NonNullable<Metadata["openGraph"]>;
-import { episodeAddress, episodePath, findEpisode, type Episode } from "./feed";
+import { episodeAddress, episodePath } from "./episode-path";
+import { findEpisode, type Episode } from "./feed";
 import { publishDateAttribute } from "./format-episode";
 
 // What search engines and link previews read about the site and its pages.

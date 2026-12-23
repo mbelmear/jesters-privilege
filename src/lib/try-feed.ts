@@ -3,7 +3,8 @@
 // page each Episode would get, then what the build would warn of, such as
 // Feed notes that keep their footer. Run by scripts/try-feed.ts.
 import { downloadText, errorMessage, type Fetch } from "./download";
-import { episodePath, parseFeed, type Episode } from "./feed";
+import { episodePath } from "./episode-path";
+import { parseFeed, type Episode } from "./feed";
 
 export type TryFeedIO = {
   fetch: Fetch;
