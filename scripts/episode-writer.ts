@@ -17,7 +17,6 @@ import { join } from "node:path";
 import { content } from "@/content";
 import { droppedLinks } from "@/content/dropped-links";
 import { feed } from "@/content/feed";
-import { claudeModel } from "@/lib/claude";
 import { fetchWithTimeout } from "@/lib/download";
 import { runEpisodeWriter } from "@/lib/episode-writer";
 import { SPELLINGS } from "@/lib/hard-names";
@@ -31,15 +30,26 @@ if (!dir) throw new Error("TRANSCRIPTS_DIR isn't set");
 const inBranch = (fileName: string) => join(dir, fileName);
 const saved = async (fileName: string) =>
   existsSync(inBranch(fileName)) ? readFile(inBranch(fileName), "utf8") : null;
-const key = process.env.ANTHROPIC_API_KEY;
 const esvKey = process.env.ESV_API_KEY;
 const pullRequest = process.env.PULL_REQUEST === "true";
 
+// THROWAWAY (#368), never to merge: shows the writer opening its issue with the
+// job's own token. One Episode, its cleaned Transcript on its last try, and a
+// stand-in for Claude that always fails, so nothing is paid for.
+const lastTry = JSON.stringify({
+  transcript: { status: "failed", reason: "a test for #368", tries: 2 },
+});
+
 async function main(): Promise<number> {
   return runEpisodeWriter(
-    await feed.freshEpisodes(),
+    (await feed.freshEpisodes()).slice(0, 1),
     {
-      saved,
+      saved: async (fileName) =>
+        fileName.endsWith(".json")
+          ? lastTry
+          : fileName.endsWith(".cleaned.vtt")
+            ? null
+            : saved(fileName),
       transcript: (episode) =>
         loadTranscriptText(episode, {
           fetch: fetchWithTimeout,
@@ -48,12 +58,19 @@ async function main(): Promise<number> {
         }),
       // runEpisodeWriter never asks on a pull request either; with no model to
       // ask, a bug there can't spend money.
-      model: key && !pullRequest ? claudeModel(key) : null,
+      model: async () => {
+        throw new Error("a stand-in for Claude, failing for #368's test");
+      },
       lookUpPassage:
         esvKey && !pullRequest ? esvLookup(esvKey, fetchWithTimeout) : null,
       save: (fileName, text) => writeFile(inBranch(fileName), text),
       // Adds to the Episode's issue if one is still open.
-      openIssue: async (title, body) => fileReport(title, body, false),
+      openIssue: async (title, body) =>
+        fileReport(
+          `Test for #368, please ignore: ${title}`,
+          `**This is a test (#368). Nothing failed.** Below is what a real one says.\n\n${body}`,
+          false
+        ),
       log: (line) => console.log(line),
     },
     {
@@ -64,8 +81,8 @@ async function main(): Promise<number> {
     },
     {
       now: new Date(),
-      anyAge: process.env.TRANSCRIBE_ANY_AGE === "true",
-      pullRequest,
+      anyAge: true,
+      pullRequest: false,
     }
   );
 }
