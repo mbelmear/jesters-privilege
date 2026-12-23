@@ -144,7 +144,7 @@ export async function runEpisodeWriter(
   const { model } = io;
   if (model === null && !run.pullRequest) {
     io.log(
-      "::notice::The Episode writer is off: ANTHROPIC_API_KEY isn't set, so no Episode gets AI-written pieces (docs/deploy.md, Episode writer)"
+      "::notice::The Episode writer is off: ANTHROPIC_API_KEY isn't set, so no Episode gets AI-written pieces (docs/episode-writer.md, The switch)"
     );
     return 0;
   }
@@ -453,7 +453,7 @@ async function reportGivenUp(
 
 ${lines.join("\n")}
 
-To have one tried again once its cause is fixed, take it out of \`${fileName}\` on the \`transcripts\` branch and press **Run workflow** on Transcribe. docs/deploy.md, Episode writer, has each piece's name there, and how to write one by hand.`;
+To have one tried again once its cause is fixed, take it out of \`${fileName}\` on the \`transcripts\` branch and press **Run workflow** on Transcribe. docs/episode-writer.md has each piece's name there, and how to write one by hand.`;
   try {
     await io.openIssue(`AI-written pieces failed for "${title}"`, body);
   } catch (error: unknown) {

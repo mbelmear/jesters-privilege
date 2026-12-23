@@ -104,6 +104,10 @@ const RETIRED: [RegExp, string][] = [
     /\bClaude writes five pieces\b|\bcall writes all four pieces\b|\bNo Recap, Show notes, Chapters or Margin notes written\b|\bthe Chapters and the Margin notes, from one call\b|\bdelete the file for all four\b/i,
     "the writing call also returns the Book cards, the sixth piece (#366)",
   ],
+  [
+    /\bdeploy\.md\W{1,14}(?:Episode writer|Fixing a Book card)\b|\barchitecture\.md\W{1,14}Adding an AI-written piece\b/,
+    "docs/episode-writer.md holds the writer, each piece and the new piece's checklist (retro of #367)",
+  ],
 ];
 
 const LEFT_AS_WRITTEN = [
@@ -183,6 +187,9 @@ describe("retired claims", () => {
     "Nothing is saved, so the next run asks again while the Episode is",
     "// that fails leaves nothing saved, so the next run asks again. Only a file",
     "nothing is saved and the Episode's Recap, Show notes, Chapters",
+    "never calls Claude on a pull request ([`deploy.md`](deploy.md), Episode writer).",
+    'through the "Try the Margin notes guard" workflow: `docs/deploy.md`, Episode writer)',
+    "A new piece has a checklist: `docs/architecture.md`, Adding an AI-written piece.",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });

@@ -11,7 +11,7 @@ name: Try the Margin notes guard
 # code and never printed (ADR 0006).
 # Usage:
 #   gh workflow run try-margin-notes.yml -f episode=<Spreaker id> -f notes='[{"at":1204.58,"reference":"Matthew 28:18"}]'
-# See docs/deploy.md, Episode writer.
+# See docs/episode-writer.md, Margin notes.
 
 on:
   workflow_dispatch:

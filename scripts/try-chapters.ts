@@ -1,8 +1,8 @@
 // What the Chapters' guard makes of samples on a Transcript, with the words
-// each opens on. Asks Claude for nothing and saves nothing.
-// Logic: src/lib/try-chapters.ts.
-// Usage (docs/deploy.md, Episode writer, says where the live ones are), with a
-// JSON list of Chapters on each line of the second file:
+// each opens on. Asks Claude for nothing and saves nothing. Logic:
+// src/lib/try-chapters.ts. Usage (docs/episode-writer.md, Fixing a piece by
+// hand, says where the live ones are), with a JSON list of Chapters on each
+// line of the second file:
 //   npm run try-chapters -- <transcript.vtt> <file>
 import { readFileSync } from "node:fs";
 import { tryChapters } from "@/lib/try-chapters";

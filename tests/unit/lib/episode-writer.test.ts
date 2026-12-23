@@ -343,7 +343,7 @@ describe("runEpisodeWriter", () => {
     expect(transcript).not.toHaveBeenCalled();
     expect(files).toEqual({});
     expect(log).toEqual([
-      "::notice::The Episode writer is off: ANTHROPIC_API_KEY isn't set, so no Episode gets AI-written pieces (docs/deploy.md, Episode writer)",
+      "::notice::The Episode writer is off: ANTHROPIC_API_KEY isn't set, so no Episode gets AI-written pieces (docs/episode-writer.md, The switch)",
     ]);
   });
 
@@ -1973,29 +1973,42 @@ describe("runEpisodeWriter", () => {
       }
     );
 
-    it("fails Show notes written after the Margin notes were given up when a kept link is only inside a note", async () => {
-      const marginNotes = { status: "failed", reason: "503", tries: 3 };
-      const { io, showNotes } = branch({
-        files: { "ep-3.json": JSON.stringify({ marginNotes }) },
-        answers: [
-          answer(
-            PASSING,
-            { jesters: ["Dan"] },
-            [
-              `They read <span data-note="book"><a href="${LINK}">The Abolition of Man</a></span> aloud.`,
-            ],
-            undefined,
-            [],
-            [BOOK]
-          ),
-        ],
-      });
-      await runEpisodeWriter([linked], io, copy, scheduled);
-      expect(showNotes("ep-3")).toMatchObject({
-        status: "failed",
-        reason: `they lack the link ${LINK}`,
-      });
-    });
+    const PARAGRAPH = `They read <span data-note="book"><a href="${LINK}" target="_blank" rel="noopener noreferrer">The Abolition of Man</a></span> aloud.`;
+    // The only kept link sits inside a note, so the Show notes pass only when
+    // the Margin notes the page will have hold that note. This run's do.
+    it.each([
+      ["missing", undefined, "written"],
+      [
+        "failed with a try left",
+        { status: "failed", reason: "503", tries: 2 },
+        "written",
+      ],
+      ["given up", { status: "failed", reason: "503", tries: 3 }, "failed"],
+      ["written without the note", { status: "written", notes: [] }, "failed"],
+    ])(
+      "holds the Show notes to the Margin notes the page will have: %s",
+      async (_, marginNotes, status) => {
+        const { io, showNotes } = branch({
+          files: { "ep-3.json": JSON.stringify({ marginNotes }) },
+          answers: [
+            answer(
+              PASSING,
+              { jesters: ["Dan"] },
+              [PARAGRAPH],
+              undefined,
+              [],
+              [BOOK]
+            ),
+          ],
+        });
+        await runEpisodeWriter([linked], io, copy, scheduled);
+        expect(showNotes("ep-3")).toEqual(
+          status === "written"
+            ? { status, text: `<p>${PARAGRAPH}</p>` }
+            : { status, reason: `they lack the link ${LINK}`, tries: 1 }
+        );
+      }
+    );
 
     it("puts a kept note in the Show notes as it's saved, with its link, and takes out one it doesn't keep", async () => {
       const { showNotes } = await notesFor(

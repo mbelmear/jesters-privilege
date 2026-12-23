@@ -35,6 +35,8 @@ Take the row that fits the commits since the last review, passed or with its ser
 | After a review, a merge of main that changes the PR's files, with no commit of the PR's own                                                      | None: review main's change to them, `git diff <reviewed> <head> -- <the PR's files>` | Lighter, as a small fix round: does the PR's change still hold beside main's?                                                                                                     |
 | After a review, any other commits of the PR's own, review fixes included                                                                         | The last reviewed SHA (`origin/main` after a rebase)                                 | As the first review                                                                                                                                                               |
 
+Send a small fix round to the reviewer that raised the finding, resumed with `SendMessage`, to check both axes: it already holds the diff and can rerun its failing case. When findings came from both reviewers, or neither can be resumed, one new subagent checks both axes.
+
 A merge of main that leaves the PR's changes as they were needs no review, nor does a commit that changes only the version (`sinceReview` in `scripts/pr-gate-git.ts`; Pushes after a review, below).
 
 ### Fixing findings
@@ -61,9 +63,9 @@ A browser test that times an animation under about 400 ms waits for its PR's CI 
 
 ### Before review: a guard on AI writing
 
-A new piece has a checklist: `docs/architecture.md`, Adding an AI-written piece.
+A new piece has a checklist: `docs/episode-writer.md`, Adding an AI-written piece.
 
-Try a new or changed guard, or a change to what it reads (the Feed notes, the Transcript), on the live Episodes before review, and put the output in the PR body: `npm run try-recap -- <file>` for the Recap's, `npm run try-show-notes -- <file>` for the Show notes', `npm run try-chapters -- <transcript.vtt> <file>` for the Chapters', `npm run try-margin-notes -- <transcript.vtt> <file>` for the Margin notes' (with the ESV key, through the "Try the Margin notes guard" workflow: `docs/deploy.md`, Episode writer), `npm run try-book-cards -- <transcript.vtt> <file>` for the Book cards', `npm run try-cleanup -- <raw.vtt> <cleaned.vtt>` for the cleaned Transcript's (CODING_STANDARDS.md, TypeScript, says what to try).
+Try a new or changed guard, or a change to what it reads (the Feed notes, the Transcript), on the live Episodes before review, and put the output in the PR body: `npm run try-recap -- <file>` for the Recap's, `npm run try-show-notes -- <file>` for the Show notes', `npm run try-chapters -- <transcript.vtt> <file>` for the Chapters', `npm run try-margin-notes -- <transcript.vtt> <file>` for the Margin notes' (with the ESV key, through the "Try the Margin notes guard" workflow: `docs/episode-writer.md`, Margin notes), `npm run try-book-cards -- <transcript.vtt> <file>` for the Book cards', `npm run try-cleanup -- <raw.vtt> <cleaned.vtt>` for the cleaned Transcript's (CODING_STANDARDS.md, TypeScript, says what to try).
 
 ### Before review: a sample of AI writing
 
