@@ -108,6 +108,10 @@ const RETIRED: [RegExp, string][] = [
     /\bdeploy\.md\W{1,14}(?:Episode writer|Fixing a Book card)\b|\barchitecture\.md\W{1,14}Adding an AI-written piece\b/,
     "docs/episode-writer.md holds the writer, each piece and the new piece's checklist (retro of #367)",
   ],
+  [
+    /\bshown as[- ]is\b/i,
+    "AI cleans the Transcript, and the page says so (ADR 0006)",
+  ],
 ];
 
 const LEFT_AS_WRITTEN = [
@@ -190,6 +194,7 @@ describe("retired claims", () => {
     "never calls Claude on a pull request ([`deploy.md`](deploy.md), Episode writer).",
     'through the "Try the Margin notes guard" workflow: `docs/deploy.md`, Episode writer)',
     "A new piece has a checklist: `docs/architecture.md`, Adding an AI-written piece.",
+    "The Transcript is shown as-is, with a note that a machine wrote it",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });
