@@ -12,7 +12,8 @@ import { EpisodeActions } from "@/components/episode-actions";
 import type { ShownBook } from "@/lib/book-covers";
 import type { EpisodePage, ListenCopy, PlayerCopy } from "@/lib/content";
 import type { EpisodeListenLink } from "@/lib/episode-listen-links";
-import { episodePath, type Episode, type EpisodeInSequence } from "@/lib/feed";
+import { episodePath } from "@/lib/episode-path";
+import type { Episode, EpisodeInSequence } from "@/lib/feed";
 import {
   episodeLabel,
   episodeTitle,

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { useId, type ReactNode } from "react";
 import { PlayEpisodeButton } from "@/components/play-episode-button";
 import type { Copy, Home, PlayerCopy } from "@/lib/content";
-import { episodePath, type Episode } from "@/lib/feed";
+import { episodePath } from "@/lib/episode-path";
+import type { Episode } from "@/lib/feed";
 import {
   episodeLabel,
   formatListeningTime,

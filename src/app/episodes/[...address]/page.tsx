@@ -13,7 +13,8 @@ import {
   getTranscript,
 } from "@/content/feed";
 import { series } from "@/content/series";
-import { episodeAddress, episodePath, findEpisode } from "@/lib/feed";
+import { episodeAddress, episodePath } from "@/lib/episode-path";
+import { findEpisode } from "@/lib/feed";
 import { episodeTitle } from "@/lib/format-episode";
 import { episodeCardPath, episodeJsonLd, pageMetadata } from "@/lib/seo";
 

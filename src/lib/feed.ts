@@ -2,6 +2,7 @@ import { getAttributeValue, getElementsByTagName, textContent } from "domutils";
 import { parseDocument } from "htmlparser2";
 import type { Element } from "domhandler";
 import sanitizeHtml from "sanitize-html";
+import { episodeAddress, episodePath } from "./episode-path";
 import { MARGIN_NOTE_KINDS } from "./margin-notes";
 import { oneLine } from "./one-line";
 
@@ -81,27 +82,6 @@ export type PlayableEpisode = Episode extends infer E
     ? Omit<E, "publishedAt" | "feedNotesHtml" | "opening" | "transcriptUrl">
     : never
   : never;
-
-// The Episode's page on the site.
-export function episodePath(episode: PlayableEpisode): string {
-  return ["/episodes", ...episodeAddress(episode)].join("/");
-}
-
-// The segments of the Episode's page under /episodes: ["4"], or ["bonus",
-// "<slug>"] for an unnumbered Episode.
-export function episodeAddress(episode: PlayableEpisode): string[] {
-  switch (episode.type) {
-    case "full":
-      return [String(episode.number)];
-    case "bonus":
-    case "trailer":
-      return ["bonus", episode.slug];
-    default: {
-      const unhandled: never = episode;
-      return unhandled;
-    }
-  }
-}
 
 // An Episode with the ones published just before and after it, for the
 // Episode page's previous and next links.

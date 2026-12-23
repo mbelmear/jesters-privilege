@@ -159,6 +159,27 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  // The feed module brings sanitize-html, which the bundler can't drop, into
+  // the script of any client component that takes a value from it: the player
+  // bar once shipped it all for episodePath. Their types cost nothing.
+  {
+    files: ["src/components/**/*.{ts,tsx}"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["**/lib/feed", "**/lib/show-notes", "sanitize-html"],
+              allowTypeImports: true,
+              message:
+                "This would send sanitize-html to the browser. Import only types from here, and put a function a component needs in a module of its own, as src/lib/episode-path.ts is.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   {
     files: ["tests/**"],
     rules: {
