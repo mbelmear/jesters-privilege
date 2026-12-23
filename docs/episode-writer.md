@@ -48,11 +48,11 @@ Edit it on the `transcripts` branch, as its section below says. No guard checks 
 
 **To have a piece written again**, take its key out of the Episode's `.json` (`{}` is fine when nothing else is in it), or delete the file for all five, and press **Run workflow** on Transcribe.
 
-**To read the saved files**, `git fetch origin transcripts`, then `git ls-tree --name-only origin/transcripts` lists them and `git show "origin/transcripts:<file name>"` prints one. A `try-` script below that takes `<transcript.vtt> <file>` wants a Transcript from there, named as the branch names it, so it can read that Episode's Feed notes from the live feed, and a file with the list to try on one line.
+**To read the saved files**, `git fetch origin transcripts`, then `git ls-tree --name-only origin/transcripts` lists them and `git show "origin/transcripts:<file name>"` prints one. The `try-` scripts below read a file with what to try on one line, and some a Transcript from the branch. `try-margin-notes` and `try-book-cards` need that file named as the branch names it, to find the Episode's Feed notes in the live feed.
 
 ## What a run logs
 
-A `::notice::` says each piece saved, and each that failed, with the reason and which try it was. A note or card left out has one too, with why. The rest:
+A `::notice::` says each piece saved, and each that failed, with the reason and which try it was. A note or card left out has one too, with why. Others that need explaining:
 
 - **No cleaned Transcript written**, or **No Recap, Show notes, Chapters, Margin notes or Book cards written** (`::notice::`, naming those the Episode lacked): Claude declined, was unreachable, or the key or the spend limit stopped it. Each is saved as failed, a try gone.
 - **Gave up on a piece and reported it in an issue** (`::error::`): its third try failed (Retries, above). The run fails.
@@ -63,7 +63,7 @@ A build names in its log each Episode without a Recap, Show notes, Chapters, Mar
 
 ## The pieces
 
-Every guard but the cleaned Transcript's refuses the name of the Jesters' church (`neverNamed`).
+Every guard refuses the name of the Jesters' church (`neverNamed`) but two: the cleaned Transcript's, and the Scripture Margin notes', which hold only a reference.
 
 ### Cleaned Transcript
 
@@ -92,7 +92,7 @@ Every guard but the cleaned Transcript's refuses the name of the Jesters' church
 1. As the model wrote them, so a link in a note that the Feed notes don't hold fails them.
 2. After `withConfirmedNotes` (`src/lib/show-notes.ts`) rewrites each note as the kept Transcript note it repeats, or takes it out when there's none or it sits in a link.
 
-The kept notes are the Margin notes piece the page will have: the saved one when it is written or given up, otherwise this run's. When this run's fail, the model's spans stay as written for a later try's notes to match, a build leaves them out until then, and the second reading is without them.
+The kept notes are the Margin notes piece the page will have: the saved one when it is written or given up, otherwise this run's. When that piece is a failed one, step 2 leaves the model's spans in the saved text, for a later try's notes to match if it has one; a build leaves out any with no note to match, so the second reading is without them.
 
 **Try it:** `npm run try-show-notes -- <file>` runs samples against the live Episodes.
 
@@ -127,7 +127,7 @@ The passage's text is compared in code and goes nowhere else: not to the model, 
 
 ### Book cards
 
-**Guard** (`checkBooks` in `src/lib/book-cards.ts`): a card is kept only when its link is one the Show notes keep and no other card has, the Feed notes say its title word for word, and its title isn't what another link says. An author neither the Feed notes nor the Transcript names is left off, and the card kept. The log names each card or author left out, and why. It can't tell a shorter title from the fuller one the Feed notes hold ("Systematic Theology" for "Concise Systematic Theology"), which may be another book with another cover, nor whether a link opens that book, or any book, since a link's words are often just "here"; only the prompt forbids those.
+**Guard** (`checkBooks` in `src/lib/book-cards.ts`): a card is kept only when its link is one the Show notes keep and no other card has, the Feed notes say its title word for word, and its title isn't what only another link says. An author neither the Feed notes nor the Transcript names is left off, and the card kept. The log names each card or author left out, and why. It can't tell a shorter title from the fuller one the Feed notes hold ("Systematic Theology" for "Concise Systematic Theology"), which may be another book with another cover, nor whether a link opens that book, or any book, since a link's words are often just "here"; only the prompt forbids those.
 
 **Try it:** `npm run try-book-cards -- <transcript.vtt> <file>` says what the guard makes of a list, and which cover Open Library has for each book.
 
@@ -157,6 +157,6 @@ Easy to miss, beyond the writer, the feed and the page:
 - **An Episode saved before the piece existed** gets it on the next run that takes the Episode, and keeps the pieces it has: test both.
 - **Transcribe's `paths`** (`.github/workflows/transcribe.yml`) list the modules that guard and save the pieces. Add the new one's, or a PR that changes only that skips Transcribe's trial run.
 - **The fixture** (`src/content/saved-transcripts/`) holds the piece for one Episode, so the fixture preview shows it, and leaves another Episode without, so its absence shows too.
-- **The docs** that name each piece: this file; `docs/spec.md`; and in `docs/architecture.md`, the first two diagrams, the paragraph that opens "No one presses a button", and The Episode writer. Wording the piece makes false goes in `tests/unit/retired-claims.test.ts`.
+- **The docs** that name each piece: this file, with what a run logs and how to fix the piece by hand; `docs/spec.md`; and in `docs/architecture.md`, the first two diagrams, the paragraph that opens "No one presses a button", and The Episode writer. Wording the piece makes false goes in `tests/unit/retired-claims.test.ts`.
 - **A sample** goes to a Jester before the first review: one written by hand as the prompt asks, through the guard, as a PR comment (`docs/merging.md`, Before review: a sample of AI writing).
 - **The launch (#368)** has a Jester read the piece, for whatever only the prompt forbids: comment on #368 with what to read it for and the `try-` command that shows it.

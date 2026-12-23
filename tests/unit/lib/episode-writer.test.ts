@@ -1973,7 +1973,7 @@ describe("runEpisodeWriter", () => {
       }
     );
 
-    const PARAGRAPH = `They read <span data-note="book"><a href="${LINK}" target="_blank" rel="noopener noreferrer">The Abolition of Man</a></span> aloud.`;
+    const LINK_ONLY_IN_NOTE = `They read <span data-note="book"><a href="${LINK}" target="_blank" rel="noopener noreferrer">The Abolition of Man</a></span> aloud.`;
     // The only kept link sits inside a note, so the Show notes pass only when
     // the Margin notes the page will have hold that note. This run's do.
     it.each([
@@ -1994,7 +1994,7 @@ describe("runEpisodeWriter", () => {
             answer(
               PASSING,
               { jesters: ["Dan"] },
-              [PARAGRAPH],
+              [LINK_ONLY_IN_NOTE],
               undefined,
               [],
               [BOOK]
@@ -2004,7 +2004,7 @@ describe("runEpisodeWriter", () => {
         await runEpisodeWriter([linked], io, copy, scheduled);
         expect(showNotes("ep-3")).toEqual(
           status === "written"
-            ? { status, text: `<p>${PARAGRAPH}</p>` }
+            ? { status, text: `<p>${LINK_ONLY_IN_NOTE}</p>` }
             : { status, reason: `they lack the link ${LINK}`, tries: 1 }
         );
       }

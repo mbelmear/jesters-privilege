@@ -124,7 +124,7 @@ Spreaker makes no Transcripts, so the site makes its own ([ADR 0003](adr/0003-si
 
 ### The Episode writer
 
-Claude writes six pieces of an Episode's page: the **cleaned Transcript**, then in one call the **Recap**, the **Show notes**, the **Chapters**, the **Margin notes** and the **Book cards**. Nobody reads them before they publish ([ADR 0006](adr/0006-ai-written-episode-text-publishes-unreviewed.md)), so code guards each one, and a piece that fails its guard leaves the page with a fallback, such as the Feed notes for the Show notes. The writer (`src/lib/episode-writer.ts`) is a step of the Transcribe workflow and saves the pieces on the `transcripts` branch, beside the raw Transcript. A failed piece is tried 3 times in all, then reported in a GitHub issue. A written one is never rewritten, so a hand edit sticks.
+Claude writes six pieces of an Episode's page: the **cleaned Transcript**, then in one call the **Recap**, the **Show notes**, the **Chapters**, the **Margin notes** and the **Book cards**. Nobody reads them before they publish ([ADR 0006](adr/0006-ai-written-episode-text-publishes-unreviewed.md)), so code guards each one, and a piece that fails its guard leaves the page with a fallback, such as the Feed notes for the Show notes. The writer (`src/lib/episode-writer.ts`) is a step of the Transcribe workflow and saves the pieces on the `transcripts` branch, beside the raw Transcript. A failed piece is tried 3 times in all (`MAX_TRIES`), then reported in a GitHub issue (`reportGivenUp`). A written one is never rewritten, so a hand edit sticks.
 
 [`episode-writer.md`](episode-writer.md) has each piece's guard, how the page shows it, how to fix one by hand, and a checklist for adding one.
 

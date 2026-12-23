@@ -35,7 +35,7 @@ Take the row that fits the commits since the last review, passed or with its ser
 | After a review, a merge of main that changes the PR's files, with no commit of the PR's own                                                      | None: review main's change to them, `git diff <reviewed> <head> -- <the PR's files>` | Lighter, as a small fix round: does the PR's change still hold beside main's?                                                                                                     |
 | After a review, any other commits of the PR's own, review fixes included                                                                         | The last reviewed SHA (`origin/main` after a rebase)                                 | As the first review                                                                                                                                                               |
 
-Send a small fix round to the reviewer that raised the finding, resumed with `SendMessage`, to check both axes: it already holds the diff and can rerun its failing case. When findings came from both reviewers, or neither can be resumed, one new subagent checks both axes.
+Unless it's reviewed inline (Who reviews, above), send a small fix round to the reviewer that raised the most serious finding, resumed with `SendMessage`, to check both axes: it already holds the diff and can rerun its failing case. If it can't be resumed, one new subagent checks both. Every other round gets two new reviewers.
 
 A merge of main that leaves the PR's changes as they were needs no review, nor does a commit that changes only the version (`sinceReview` in `scripts/pr-gate-git.ts`; Pushes after a review, below).
 
