@@ -9,7 +9,8 @@
 // TRANSCRIPTS_DIR is the branch's checkout. ANTHROPIC_API_KEY turns the writer
 // on: with it, every Episode written costs money. ESV_API_KEY lets it check
 // each Scripture Margin note with the ESV API. A pull request's run
-// (PULL_REQUEST=true) never asks Claude, nor the ESV API.
+// (PULL_REQUEST=true) never asks Claude, nor the ESV API. GH_TOKEN lets gh open
+// the issue for a piece given up after its third try.
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -22,6 +23,7 @@ import { runEpisodeWriter } from "@/lib/episode-writer";
 import { SPELLINGS } from "@/lib/hard-names";
 import { loadTranscriptText } from "@/lib/transcript";
 import { esvLookup } from "@/worker/adapters";
+import { fileReport } from "./failed-run";
 import { recapRules } from "./recap-rules";
 
 const dir = process.env.TRANSCRIPTS_DIR;
@@ -50,6 +52,8 @@ async function main(): Promise<number> {
       lookUpPassage:
         esvKey && !pullRequest ? esvLookup(esvKey, fetchWithTimeout) : null,
       save: (fileName, text) => writeFile(inBranch(fileName), text),
+      // Adds to the Episode's issue if one is still open.
+      openIssue: async (title, body) => fileReport(title, body, false),
       log: (line) => console.log(line),
     },
     {

@@ -62,7 +62,7 @@ describe("runFeedCheck", () => {
     expect(await runFeedCheck(SITE, env)).toBe(0);
     expect(outputs).toEqual(["rebuild=false", "new-episode=false"]);
     expect(log).toEqual([
-      `::notice::No rebuild: The live site already has the newest Episode (${EPISODE_1}) and every Episode Listen link and Transcript`,
+      `::notice::No rebuild: The live site already has the newest Episode (${EPISODE_1}) and every Episode Listen link, Transcript and AI-written piece`,
     ]);
   });
 
@@ -101,7 +101,7 @@ describe("runFeedCheck", () => {
     expect(await runFeedCheck(SITE, env)).toBe(0);
     expect(outputs).toEqual(["rebuild=false", "new-episode=false"]);
     expect(log).toEqual([
-      `::notice::No rebuild: The live site already has the newest Episode (${EPISODE_1}) and every Episode Listen link and Transcript`,
+      `::notice::No rebuild: The live site already has the newest Episode (${EPISODE_1}) and every Episode Listen link, Transcript and AI-written piece`,
     ]);
   });
 
@@ -115,6 +115,25 @@ describe("runFeedCheck", () => {
     expect(log).toEqual([
       `::notice::Rebuilding: Episodes have gained Transcripts since the live site was built: ${EPISODE_1}`,
     ]);
+  });
+
+  it("tells the workflow to deploy when an Episode's saved pieces have changed", async () => {
+    const { env, outputs, log } = workflow(
+      deployedWith(record(EPISODE_1, { pieces: { [EPISODE_1]: "a1" } })),
+      async () => record(EPISODE_1, { pieces: { [EPISODE_1]: "b2" } })
+    );
+    expect(await runFeedCheck(SITE, env)).toBe(0);
+    expect(outputs).toEqual(["rebuild=true", "new-episode=false"]);
+    expect(log).toEqual([
+      `::notice::Rebuilding: Episodes' AI-written pieces have changed since the live site was built: ${EPISODE_1}`,
+    ]);
+  });
+
+  it("tells the workflow not to deploy when an Episode's saved pieces are unchanged", async () => {
+    const same = record(EPISODE_1, { pieces: { [EPISODE_1]: "a1" } });
+    const { env, outputs } = workflow(deployedWith(same), async () => same);
+    expect(await runFeedCheck(SITE, env)).toBe(0);
+    expect(outputs).toEqual(["rebuild=false", "new-episode=false"]);
   });
 
   it("builds the fresh record once per run", async () => {

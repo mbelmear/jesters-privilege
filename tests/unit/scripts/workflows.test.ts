@@ -597,6 +597,20 @@ ${script}`,
     );
   });
 
+  // It opens the issue for a piece given up after its last try (#367).
+  it("lets the Episode writer's step open an issue, but never on a pull request", () => {
+    expect(stepWith("npm run episode-writer")).toContain(
+      "GH_TOKEN: ${{ github.event_name != 'pull_request' && github.token || '' }}\n"
+    );
+    const [, permissions = ""] =
+      /^ {4}permissions:\n((?: {6}.*\n)+)/m.exec(text) ?? [];
+    expect(permissions.match(/^ {6}[a-z].*$/gm)).toEqual([
+      "      contents: write",
+      "      actions: write",
+      "      issues: write",
+    ]);
+  });
+
   // With nothing to transcribe, the plan ends the Whisper steps but not these;
   // without the branch's checkout there is nowhere to write.
   it("writes and pushes whether or not there was anything to transcribe, if the branch was checked out", () => {

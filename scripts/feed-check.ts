@@ -1,8 +1,9 @@
 // The feed check (#18; hourly from the Worker, ADR 0004): decides whether the
 // Deploy workflow rebuilds, by comparing the record a fresh build would make
-// (the feed's newest Episode, its Episodes' Listen links, and which of them
-// have Transcripts) with the live site's build manifest. The logic is
-// src/lib/feed-check.ts; this wires in the network and the workflow.
+// (the feed's newest Episode, its Episodes' Listen links, which of them have
+// Transcripts, and digests of their AI-written pieces) with the live site's
+// build manifest. The logic is src/lib/feed-check.ts; this wires in the network
+// and the workflow.
 // Usage: npm run feed-check (run by .github/workflows/deploy.yml)
 import { appendFileSync } from "node:fs";
 import { feed } from "@/content/feed";

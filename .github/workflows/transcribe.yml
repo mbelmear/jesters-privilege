@@ -14,9 +14,10 @@ name: Transcribe
 # pieces of each new Episode with a Transcript, saves them beside it (the
 # cleaned Transcript as `<episode-guid>.cleaned.vtt`, the rest in
 # `<episode-guid>.json`), and the same push publishes them; it is off until the
-# secret ANTHROPIC_API_KEY is set. A pull request that changes either runs the
-# transcriber for real against the live feed and uploads what it made, pushing
-# nothing and never calling Claude.
+# secret ANTHROPIC_API_KEY is set. A piece that fails is tried on the next runs,
+# up to 3 times in all, and then an issue is opened (#367). A pull request that
+# changes either runs the transcriber for real against the live feed and uploads
+# what it made, pushing nothing and never calling Claude.
 # See docs/deploy.md.
 
 on:
@@ -41,6 +42,7 @@ on:
       - src/lib/transcribe.ts
       - scripts/episode-writer.ts
       - scripts/recap-rules.ts
+      - scripts/failed-run.ts
       - src/lib/episode-writer.ts
       - src/lib/recap-guard.ts
       - src/lib/show-notes.ts
@@ -73,6 +75,8 @@ jobs:
       contents: write
       # Starts Deploy once something is pushed.
       actions: write
+      # Opens the issue for a piece the Episode writer gave up.
+      issues: write
     # One run writes to the branch at a time; a pull request's run only reads.
     concurrency:
       group: transcribe-${{ github.event_name == 'pull_request' && github.ref || 'transcripts' }}
@@ -89,7 +93,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       # git reads the token through gh, only in a step that sets GH_TOKEN, so
-      # `npm ci` and the Whisper build can't. This one, and the push below, do.
+      # `npm ci` and the Whisper build can't. This one, the Episode writer's, for
+      # its issue, and the push below do.
       - name: Check out the transcripts branch
         id: branch
         env:
@@ -117,7 +122,8 @@ jobs:
           Transcript as AI cleaned it, which the site shows instead, and .json
           the Episode's other AI-written pieces (ADR 0006). A hand fix to either
           sticks too; delete one and the next run started by hand writes it
-          again.
+          again. A piece marked "failed" in .json is tried again until its
+          "tries" reach 3.
           MD
       - id: plan
         run: npm run transcribe -- --plan
@@ -158,6 +164,9 @@ jobs:
           ANTHROPIC_API_KEY: ${{ github.event_name != 'pull_request' && secrets.ANTHROPIC_API_KEY || '' }}
           # Checks each Scripture Margin note's reference (#364).
           ESV_API_KEY: ${{ github.event_name != 'pull_request' && secrets.ESV_API_KEY || '' }}
+          # Opens an issue for a piece that failed its last try (#367). The
+          # job's token, since GitHub grants permissions by job, not by step.
+          GH_TOKEN: ${{ github.event_name != 'pull_request' && github.token || '' }}
           PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
         run: npm run episode-writer
       # Pushes whatever was saved, even when another Episode failed.
@@ -185,8 +194,8 @@ jobs:
       # The push above starts no workflow, since GITHUB_TOKEN's events don't,
       # but a workflow_dispatch does. Not a fallback (CODING_STANDARDS.md,
       # "Failures are loud"): it runs once, only after a run that pushed and
-      # failed nothing, and never retries; a failed run's Transcripts wait for
-      # the feed check (#298), and its pieces for the next deploy (#367).
+      # failed nothing, and never retries; a failed run's Transcripts and pieces
+      # wait for the feed check (#298, #367).
       - name: Start Deploy
         if: >-
           github.event_name != 'pull_request' &&

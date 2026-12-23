@@ -3,7 +3,7 @@
  */
 import { droppedLinks } from "@/content/dropped-links";
 import type { CoverFiles } from "@/lib/book-covers";
-import { buildRecord } from "@/lib/build-manifest";
+import { buildRecord, compareRecords } from "@/lib/build-manifest";
 import type { Fetch } from "@/lib/download";
 import {
   createEpisodeFeed,
@@ -232,7 +232,7 @@ describe("createEpisodeFeed", () => {
       });
       expect(second).toEqual(raw);
       expect(log).toEqual([
-        'Episode "Episode 2" shows its Transcript uncleaned, as the cleanup failed its guard: it has 2 cues, not 3',
+        'Episode "Episode 2" shows its Transcript uncleaned, as the cleanup failed: it has 2 cues, not 3',
       ]);
     });
 
@@ -333,9 +333,10 @@ describe("createEpisodeFeed", () => {
             recap: {
               status: "failed",
               reason: "it has 1 sentence, not 2 or 3",
+              tries: 1,
             },
             showNotes,
-            chapters,
+            chapters: { ...chapters, tries: 1 },
             marginNotes,
             bookCards,
           },
@@ -345,7 +346,7 @@ describe("createEpisodeFeed", () => {
           {
             recap: { status: "written", text: "One. Two." },
             showNotes,
-            chapters,
+            chapters: { ...chapters, tries: 1 },
             marginNotes,
             bookCards,
           },
@@ -363,7 +364,7 @@ describe("createEpisodeFeed", () => {
         'No Book cards saved yet, so these have none: "Episode 3", "Episode 2", "Episode 1"',
       ]);
       expect((await logOf({ ...all, ...pieces(SAVED, failed) })).log).toEqual([
-        'Episode "Episode 2" left without its Recap, which failed its guard: it has 1 sentence, not 2 or 3',
+        'Episode "Episode 2" left without its Recap, which failed: it has 1 sentence, not 2 or 3',
       ]);
     });
 
@@ -600,7 +601,7 @@ describe("createEpisodeFeed", () => {
       });
       await feed.lookUp();
       expect(warn).toHaveBeenCalledWith(
-        'Episode "Episode 2" left without its Show notes, which failed their guard: they have no words'
+        'Episode "Episode 2" left without its Show notes, which failed: they have no words'
       );
     });
 
@@ -697,7 +698,7 @@ describe("createEpisodeFeed", () => {
       });
       expect(transcript).toEqual(whole);
       expect(log).toEqual([
-        'Episode "Episode 2" left without its Chapters, which failed their guard: there are 3, not 4 to 8',
+        'Episode "Episode 2" left without its Chapters, which failed: there are 3, not 4 to 8',
       ]);
     });
 
@@ -1019,7 +1020,7 @@ describe("createEpisodeFeed", () => {
       });
       expect(books).toEqual([]);
       expect(log).toEqual([
-        'Episode "Episode 2" left without its Book cards, marked failed: by hand',
+        'Episode "Episode 2" left without its Book cards, which failed: by hand',
       ]);
     });
 
@@ -1063,6 +1064,47 @@ describe("createEpisodeFeed", () => {
       newestEpisodeGuid: UNTRANSCRIBED,
       episodeListenLinks: { "apple-podcasts": [SAVED] },
       transcripts: [SAVED, CAPTIONED],
+      pieces: {},
+      cleanedTranscripts: {},
+    });
+  });
+
+  describe("what it records of an Episode's saved pieces", () => {
+    const name = encodeURIComponent(SAVED);
+    const recordOf = async (json: object, cleaned?: string) => {
+      const saved = {
+        [`${name}.json`]: JSON.stringify(json),
+        ...(cleaned && { [`${name}.cleaned.vtt`]: vtt(cleaned) }),
+      };
+      const { pieces, cleanedTranscripts } = await (
+        await snapshotted(memorySource({ saved }))
+      ).record();
+      return { pieces: pieces[SAVED], cleaned: cleanedTranscripts[SAVED] };
+    };
+    const recap = (text: string) => ({ recap: { status: "written", text } });
+    const failed = (tries: number) => ({
+      ...recap("Dan ducks."),
+      chapters: { status: "failed", reason: `try ${tries}`, tries },
+    });
+
+    it("changes with a hand edit to a piece or to the cleaned Transcript", async () => {
+      const before = await recordOf(recap("Dan ducks."), "So Stańczyk");
+      expect(await recordOf(recap("Dan ducks."), "So Stańczyk")).toEqual(
+        before
+      );
+      const edited = await recordOf(recap("Dan sings."), "So Stańczyk");
+      expect(edited.pieces).not.toBe(before.pieces);
+      expect(edited.cleaned).toBe(before.cleaned);
+      const recleaned = await recordOf(recap("Dan ducks."), "So, Stańczyk");
+      expect(recleaned.cleaned).not.toBe(before.cleaned);
+    });
+
+    it("changes when a piece is taken out, but not when one fails, which shows no visitor anything new", async () => {
+      const before = await recordOf(recap("Dan ducks."));
+      expect(before.cleaned).toBeUndefined();
+      expect((await recordOf({})).pieces).not.toBe(before.pieces);
+      expect(await recordOf(failed(1))).toEqual(before);
+      expect(await recordOf(failed(2))).toEqual(before);
     });
   });
 
@@ -1088,6 +1130,17 @@ describe("createEpisodeFeed", () => {
     );
   });
 
+  it("rebuilds for no first file that holds only failures", async () => {
+    const recap = { status: "failed", reason: "529 overloaded", tries: 1 };
+    const saved = {
+      [`${encodeURIComponent(SAVED)}.json`]: JSON.stringify({ recap }),
+    };
+    const live = await (await snapshotted()).record();
+    const fresh = await (await snapshotted(memorySource({ saved }))).record();
+    expect(fresh.pieces).toHaveProperty([SAVED]);
+    expect(compareRecords(live, fresh).rebuild).toBe(false);
+  });
+
   it("records no newest Episode for a feed that has none", async () => {
     const empty = FEED.replace(/<item>[\s\S]*<\/item>/, "");
     const feed = await snapshotted(
@@ -1097,6 +1150,8 @@ describe("createEpisodeFeed", () => {
       newestEpisodeGuid: null,
       episodeListenLinks: {},
       transcripts: [],
+      pieces: {},
+      cleanedTranscripts: {},
     });
   });
 

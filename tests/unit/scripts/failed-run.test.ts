@@ -52,6 +52,13 @@ describe("fileReport", () => {
     expect(writes()).toEqual(["issue comment 7 --body=It failed"]);
   });
 
+  it("finds the one open for a title with quotes in it", () => {
+    fileReport('Pieces failed for "A \\ B"', "It failed", false);
+    expect(commands()[0]).toContain(
+      String.raw`select(.title == "Pieces failed for \"A \\ B\"")`
+    );
+  });
+
   it("writes nothing on a dry run", () => {
     const log = jest.spyOn(console, "log").mockImplementation();
     fileReport(TITLE, "It failed", true);
