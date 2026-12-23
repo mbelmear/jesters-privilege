@@ -8,4 +8,5 @@ hand fix to its file sticks. Beside it, .cleaned.vtt holds the
 Transcript as AI cleaned it, which the site shows instead, and .json
 the Episode's other AI-written pieces (ADR 0006). A hand fix to either
 sticks too; delete one and the next run started by hand writes it
-again.
+again. A piece marked "failed" in .json is tried again until its
+"tries" reach 3.
