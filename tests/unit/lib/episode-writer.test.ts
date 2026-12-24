@@ -6,6 +6,7 @@ import {
   type EpisodeWriterIO,
   type WritableEpisode,
 } from "@/lib/episode-writer";
+import type { Spent } from "@/lib/model-prices";
 import type { FoundPassage } from "@/lib/passage";
 import { fakeModel, madeUp, type ModelAnswer } from "../../fake-model";
 
@@ -98,6 +99,7 @@ function branch({
   transcripts = everyEpisode,
   cleaned = everyEpisode,
   passages = {},
+  spent = [],
 }: {
   files?: Record<string, string>;
   answers?: ModelAnswer[];
@@ -107,6 +109,8 @@ function branch({
   // What the ESV lookup finds for each reference asked: a passage, null for
   // none, or an Error, which is thrown. One not listed finds none.
   passages?: Record<string, FoundPassage | null | Error>;
+  // What Claude's calls use for each Episode, in turn.
+  spent?: Spent[][];
 } = {}) {
   const log: string[] = [];
   const { model, asked } = fakeModel({ writing: answers, cleanup: cleanups });
@@ -126,6 +130,7 @@ function branch({
       files[fileName] ?? cleaned[fileName.replace(".cleaned.vtt", "")] ?? null,
     transcript: async ({ guid }) => transcripts[guid] ?? null,
     model,
+    spent: () => spent.shift() ?? [],
     save: async (fileName, text) => {
       files[fileName] = text;
     },
@@ -199,6 +204,28 @@ describe("runEpisodeWriter", () => {
       '::notice::Saved the Chapters of "Mockery and the Prophets" in ep-3.json',
       '::notice::Saved the Margin notes of "Mockery and the Prophets" in ep-3.json',
       '::notice::Saved the Book cards of "Mockery and the Prophets" in ep-3.json',
+    ]);
+  });
+
+  it("says what each Episode cost and who wrote it, and warns of a model tried in another's place", async () => {
+    const asked = "claude-opus-5-6";
+    const tokens = { inputTokens: 100_000, outputTokens: 10_000 };
+    const { io, log } = branch({
+      spent: [
+        [{ asked, model: asked, ...tokens }],
+        [
+          { asked, model: asked, ...tokens },
+          { asked, model: "claude-opus-4-8", ...tokens },
+        ],
+      ],
+    });
+    const second = { ...prophets, guid: "ep-2", title: "Fools for Christ" };
+    await runEpisodeWriter([prophets, second], io, copy, scheduled);
+    // By Anthropic's prices of 2026-12-22: $0.60, and $0.60 + $0.75.
+    expect(log.filter((line) => !line.includes("Saved the"))).toEqual([
+      '::notice::Claude\'s work on "Mockery and the Prophets" cost $0.60, by claude-opus-5-6',
+      '::notice::Claude\'s work on "Fools for Christ" cost $1.35, by claude-opus-5-6 and claude-opus-4-8',
+      '::warning::claude-opus-5-6 declined a request for "Fools for Christ", so claude-opus-4-8 was tried in its place',
     ]);
   });
 

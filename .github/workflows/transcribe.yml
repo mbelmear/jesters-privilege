@@ -52,6 +52,7 @@ on:
       - src/lib/hard-names.ts
       - src/lib/episode-pieces.ts
       - src/lib/claude.ts
+      - src/lib/model-prices.ts
       - src/lib/margin-notes.ts
       - src/lib/book-cards.ts
       - src/lib/passage.ts

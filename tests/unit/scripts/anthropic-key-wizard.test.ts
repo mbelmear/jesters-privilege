@@ -63,3 +63,38 @@ describe("the Anthropic key wizard's check of the key", () => {
     expect(calls).not.toContain("made-up-key");
   });
 });
+
+describe("the Anthropic key wizard's renewal ticket", () => {
+  const ticketFor = (expires: string) => {
+    const wizard = readFileSync(
+      join(scriptsDir, "anthropic-key-wizard.sh"),
+      "utf8"
+    );
+    const body = /^renewal_ticket\(\) \{\n[\s\S]*?^\}\n/m.exec(wizard)?.[0];
+    return spawnSync(
+      "bash",
+      [
+        "-c",
+        `set -euo pipefail\n${body ?? ""}\nrenewal_ticket "$1"`,
+        "-",
+        expires,
+      ],
+      { encoding: "utf8" }
+    );
+  };
+
+  it("opens one due 16 days before the key expires", () => {
+    const { status, stdout } = ticketFor("2027-12-31");
+    expect(status).toBe(0);
+    expect(new URL(stdout.trim()).searchParams.get("title")).toBe(
+      "Renew ANTHROPIC_API_KEY by 2027-12-15 (it expires 2027-12-31)"
+    );
+  });
+
+  it.each(["soon", "2027-02-30", "12/31/2027"])(
+    "refuses %s, which isn't a date",
+    (given) => {
+      expect(ticketFor(given)).toMatchObject({ status: 1, stdout: "" });
+    }
+  );
+});

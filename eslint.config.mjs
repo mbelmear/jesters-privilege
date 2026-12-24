@@ -297,6 +297,26 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  // A script asks for typed input through scripts/typed-input.ts, which refuses
+  // with no keyboard: #368's eval read Claude Code's `!` prefix as "no".
+  {
+    files: ["scripts/**/*.ts"],
+    ignores: ["scripts/typed-input.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["node:readline", "node:readline/*", "readline"],
+              message:
+                "Ask through scripts/typed-input.ts, which says so when there's no keyboard (#368).",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

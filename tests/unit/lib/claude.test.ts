@@ -1,8 +1,9 @@
 /**
  * @jest-environment node
  */
-import { claudeModel, JOBS, type Spent } from "@/lib/claude";
+import { claudeModel, JOBS } from "@/lib/claude";
 import type { ModelJob } from "@/lib/episode-writer";
+import type { Spent } from "@/lib/model-prices";
 import { fakeFetch, madeUpResponse } from "../../fake-fetch";
 
 const KEY = "sk-ant-made-up-key";
@@ -126,7 +127,12 @@ describe("claudeModel", () => {
       max_tokens: 128_000,
     });
     expect(spent).toEqual([
-      { model: "claude-haiku-5-5", inputTokens: 1, outputTokens: 1 },
+      {
+        asked: "claude-haiku-5-5",
+        model: "claude-haiku-5-5",
+        inputTokens: 1,
+        outputTokens: 1,
+      },
     ]);
   });
 
@@ -145,7 +151,7 @@ describe("claudeModel", () => {
           input_tokens: 7,
           output_tokens: 7,
           iterations: [
-            attempt("message", "claude-opus-5-5", 5),
+            attempt("message", JOBS.writing.model, 5),
             attempt("fallback_message", "claude-opus-4-8", 7),
           ],
         },
@@ -158,9 +164,10 @@ describe("claudeModel", () => {
         job: "writing",
       })
     ).rejects.toThrow("Claude declined");
+    const asked = JOBS.writing.model;
     expect(spent).toEqual([
-      { model: "claude-opus-5-5", inputTokens: 5, outputTokens: 5 },
-      { model: "claude-opus-4-8", inputTokens: 7, outputTokens: 7 },
+      { asked, model: asked, inputTokens: 5, outputTokens: 5 },
+      { asked, model: "claude-opus-4-8", inputTokens: 7, outputTokens: 7 },
     ]);
   });
 

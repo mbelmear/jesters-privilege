@@ -5,7 +5,6 @@
 // `transcripts` branch, so the prompts and guards are the ones a real run has.
 // Every run costs money, so it asks first. Run by hand by
 // scripts/writer-eval.ts, never in CI (docs/episode-writer.md, The eval).
-import type { Spent } from "./claude";
 import { errorMessage, type Fetch } from "./download";
 import {
   parseCleanupAnswer,
@@ -25,6 +24,7 @@ import {
 } from "./episode-pieces";
 import { feedNotesText } from "./feed";
 import { formatDuration } from "./format-duration";
+import { costOf, dollars, PRICES, type Spent, type Used } from "./model-prices";
 import { oneLine } from "./one-line";
 import { parseReference, passageIn, type LookUpPassage } from "./passage";
 import { cleanedFileName, parseCues, type Cue } from "./transcript";
@@ -44,9 +44,16 @@ export type EvalEpisode = WritableEpisode & {
   misheard: readonly Misheard[];
 };
 
+// The model named, telling `spent` what each call used.
+export type AskModel = (
+  model: string,
+  spent: (call: Spent) => void
+) => EpisodeModel;
+
 export type WriterEvalIO = {
-  // The model named, telling `spent` what each call used. Null without a key.
-  ask: ((model: string, spent: (call: Spent) => void) => EpisodeModel) | null;
+  // Asks whoever runs it for a key, once they've said yes to the cost, and
+  // gives null when they type none. Null itself with no keyboard to type at.
+  connect: (() => Promise<AskModel | null>) | null;
   lookUpPassage: LookUpPassage;
   // Whether whoever runs it says yes.
   confirm: (question: string) => Promise<boolean>;
@@ -59,46 +66,6 @@ export type WriterEvalIO = {
 // Reads what each model wrote, against its sources, for what no guard can
 // check. The same one for all, so they're held to one standard.
 export const JUDGE = "claude-opus-5-6";
-
-type Price = { input: number; output: number };
-// Dollars for a million tokens: https://platform.claude.com/docs/en/about-claude/pricing,
-// read 2026-12-22. The last three are ones a declined request can fall back to.
-const PRICES: {
-  readonly [model: string]:
-    (Price & { over?: { tokens: number } & Price }) | undefined;
-} = {
-  "claude-haiku-5-5": {
-    input: 0.1,
-    output: 0.5,
-    over: { tokens: 100_000, input: 0.5, output: 2.5 },
-  },
-  "claude-sonnet-5-5": { input: 2, output: 10 },
-  "claude-sonnet-5-6": { input: 2, output: 10 },
-  "claude-opus-5-5": { input: 4, output: 20 },
-  "claude-opus-5-6": { input: 4, output: 20 },
-  "claude-opus-5": { input: 5, output: 25 },
-  "claude-opus-4-8": { input: 5, output: 25 },
-  "claude-sonnet-5": { input: 2, output: 10 },
-};
-
-/**
- * What the calls cost, in dollars; null when one went to a model with no price
- * above, since a run that's been paid for mustn't be lost to that.
- */
-export function costOf(calls: readonly Spent[]): number | null {
-  let cost = 0;
-  for (const { model, inputTokens, outputTokens } of calls) {
-    const price = PRICES[model];
-    if (price === undefined) return null;
-    const { input, output } =
-      price.over && inputTokens > price.over.tokens ? price.over : price;
-    cost += (inputTokens * input + outputTokens * output) / 1_000_000;
-  }
-  return cost;
-}
-
-const dollars = (cost: number | null) =>
-  cost === null ? "unknown" : `$${cost.toFixed(2)}`;
 
 const sum = (numbers: readonly number[]) => numbers.reduce((a, b) => a + b, 0);
 
@@ -130,8 +97,10 @@ export async function runWriterEval(
   io.log(
     `In all, about ${dollars(total)}, guessing at how long each model thinks`
   );
-  if (io.ask === null) {
-    io.log("ANTHROPIC_API_KEY isn't set, so nothing was run");
+  if (io.connect === null) {
+    io.log(
+      "Nothing was run: to go on, run this in your own terminal, since it needs typed input"
+    );
     return 1;
   }
   if (!(await io.confirm(`Spend about ${dollars(total)}?`))) {
@@ -139,7 +108,12 @@ export async function runWriterEval(
     return 1;
   }
 
-  const { ask } = io;
+  const ask = await io.connect();
+  if (ask === null) {
+    io.log("No key was typed, so nothing was run");
+    return 1;
+  }
+
   const results = await Promise.all(
     models.map(async (model) => {
       const scores: EpisodeScore[] = [];
@@ -195,7 +169,7 @@ async function expectedCalls(
   episodes: readonly EvalEpisode[],
   io: WriterEvalIO,
   copy: WriterCopy
-): Promise<(model: string) => Spent[]> {
+): Promise<(model: string) => Used[]> {
   const requests: ModelRequest[] = [];
   const record: EpisodeModel = async (request) => {
     requests.push(request);
@@ -230,6 +204,9 @@ type JobRun = {
   // The cues a cleanup answered with, before any guard: none when it gave no
   // answer, or one that isn't cues.
   answered: CleanedCue[];
+  // Why Claude gave no answer, or null when it gave one. Never a guard's
+  // reason, which can hold a name.
+  unanswered: string | null;
   log: string[];
 };
 
@@ -249,6 +226,7 @@ async function runJob(
   );
   const log: string[] = [];
   let answered: CleanedCue[] = [];
+  let unanswered: string | null = null;
   await runEpisodeWriter(
     [episode],
     {
@@ -256,7 +234,13 @@ async function runJob(
       transcript: async () => episode.raw,
       model: async (request) => {
         if (request.job !== job) throw new Error("Not asked in this run");
-        const answer = await model(request);
+        let answer: unknown;
+        try {
+          answer = await model(request);
+        } catch (error: unknown) {
+          unanswered = oneLine(errorMessage(error));
+          throw error;
+        }
         // Throws as the writer itself would, which is then the piece's reason.
         if (job === "cleanup") answered = parseCleanupAnswer(answer);
         return answer;
@@ -278,6 +262,7 @@ async function runJob(
     pieces: saved === undefined ? {} : parsePieces(piecesFile, saved),
     cleaned: files.get(cleanedFile) ?? null,
     answered,
+    unanswered,
     log,
   };
 }
@@ -296,6 +281,7 @@ type CleanupScore = {
   toRead: { at: number; before: string; after: string }[];
   // Names the prompt gives to spell that this Episode doesn't say there.
   unsaid: string[];
+  unanswered: string | null;
   calls: Spent[];
 };
 
@@ -306,6 +292,8 @@ type WritingScore = {
   showNotesWords: number | null;
   // Null when the judge didn't answer, or had nothing to read.
   findings: Finding[] | null;
+  judgeCalls: Spent[];
+  unanswered: string | null;
   calls: Spent[];
 };
 
@@ -314,7 +302,7 @@ type EpisodeScore = { cleanup: CleanupScore; writing: WritingScore };
 async function evaluate(
   model: string,
   episode: EvalEpisode,
-  ask: NonNullable<WriterEvalIO["ask"]>,
+  ask: AskModel,
   io: WriterEvalIO,
   copy: WriterCopy
 ): Promise<EpisodeScore> {
@@ -333,9 +321,10 @@ async function evaluate(
   ]);
   const cleanup = {
     ...scoreCleanup(episode, cleanupRun, copy.spellings),
+    unanswered: cleanupRun.unanswered,
     calls: calls.cleanup,
   };
-  const findings = await judge(episode, writingRun.pieces, ask, io.log);
+  const judged = await judge(episode, writingRun.pieces, ask, io.log);
   const { showNotes } = writingRun.pieces;
   const writing: WritingScore = {
     failed: WRITING_PIECES.flatMap((name) => {
@@ -354,7 +343,9 @@ async function evaluate(
       showNotes?.status === "written"
         ? feedNotesText(showNotes.text).split(/\s+/).length
         : null,
-    findings,
+    findings: judged.findings,
+    judgeCalls: judged.calls,
+    unanswered: writingRun.unanswered,
     calls: calls.writing,
   };
 
@@ -389,7 +380,7 @@ function scoreCleanup(
   episode: EvalEpisode,
   { pieces, cleaned, answered }: JobRun,
   spellings: readonly string[]
-): Omit<CleanupScore, "calls"> {
+): Omit<CleanupScore, "calls" | "unanswered"> {
   const raw = parseCues(episode.raw);
   const rawText = raw.map(({ text }) => text).join(" ");
   const byStart = new Map(answered.map(({ at, text }) => [at, text]));
@@ -453,16 +444,17 @@ type Finding = {
 const isFindingKind = (kind: string): kind is FindingKind => kind in FINDINGS;
 
 // What the judge finds wrong in the pieces that would publish, or null, with
-// the log saying why, when it gives no answer. Its own cost isn't the model's.
+// the log saying why, when it gives no answer; and what it used, which isn't
+// the model's cost.
 async function judge(
   episode: EvalEpisode,
   pieces: EpisodePieces,
-  ask: NonNullable<WriterEvalIO["ask"]>,
+  ask: AskModel,
   log: (line: string) => void
-): Promise<Finding[] | null> {
+): Promise<{ findings: Finding[] | null; calls: Spent[] }> {
   const written = piecesToRead(pieces, []);
-  if (written === "") return null;
   const calls: Spent[] = [];
+  if (written === "") return { findings: null, calls };
   try {
     const findings = parseFindings(
       await ask(JUDGE, (call) => calls.push(call))(
@@ -473,12 +465,12 @@ async function judge(
     if (other !== null) {
       log(`${other} judged Episode ${episode.number}: ${JUDGE} declined it`);
     }
-    return findings;
+    return { findings, calls };
   } catch (error: unknown) {
     log(
       `The judge gave no answer on Episode ${episode.number}: ${oneLine(errorMessage(error))}`
     );
-    return null;
+    return { findings: null, calls };
   }
 }
 
@@ -705,7 +697,22 @@ function fallbackNote(model: string, scores: readonly EpisodeScore[]): string {
     : `\n${model} declined ${others.length} of its ${scores.length * 2} requests, and ${[...new Set(others)].join(" and ")} was tried in its place, so its scores aren't all its own.\n`;
 }
 
-// Counts alone, so it can be posted: this repo is public.
+// Why a model's requests got no answer, so "failed" doesn't read as bad
+// writing.
+function unansweredNote(
+  model: string,
+  scores: readonly EpisodeScore[]
+): string {
+  const reasons = scores.flatMap(({ cleanup, writing }) =>
+    [cleanup.unanswered, writing.unanswered].flatMap((reason) => reason ?? [])
+  );
+  return reasons.length === 0
+    ? ""
+    : `\n${model} gave no answer to ${reasons.length} of its ${scores.length * 2} requests: ${[...new Set(reasons)].join("; ")}\n`;
+}
+
+// Counts alone, and why Claude gave no answer, so it can be posted: this repo
+// is public.
 function resultsTable(
   results: readonly { model: string; scores: readonly EpisodeScore[] }[]
 ): string {
@@ -736,6 +743,9 @@ function resultsTable(
       dollars(costOf(all.flatMap((s) => s.calls))),
     ];
   });
+  const judging = results.flatMap(({ scores }) =>
+    scores.flatMap(({ writing }) => writing.judgeCalls)
+  );
   return `## Cleaning the Transcript
 
 ${table(
@@ -766,7 +776,9 @@ ${table(
   ],
   writings
 )}
-${results.map(({ model, scores }) => fallbackNote(model, scores)).join("")}`;
+
+The judge cost ${dollars(costOf(judging))} more.
+${results.map(({ model, scores }) => fallbackNote(model, scores) + unansweredNote(model, scores)).join("")}`;
 }
 
 // "2 (1 family, 1 verdict)", naming how many Episodes went unjudged.
