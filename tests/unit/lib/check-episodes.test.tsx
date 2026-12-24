@@ -108,7 +108,7 @@ describe("checkEpisodes", () => {
     const book = books.find(({ title }) => page.includes(title));
     if (!book) throw new Error(`${FULL} has no Book card`);
     const card = new RegExp(`<li[^>]*>(?:(?!</li>).)*${book.title}.*?</li>`);
-    const link = `<p><a href="${book.url}">${book.title}</a></p>`;
+    const link = `<ul><li><a href="${book.url}">${book.title}</a></li></ul>`;
     const { code, log } = await check(change(card, link));
     expect(log).toMatch(/Book cards: 1 of \d+ MISSING/);
     expect(code).toBe(1);
@@ -128,6 +128,32 @@ describe("checkEpisodes", () => {
     const { code, log } = await check(change(paragraph, ""));
     expect(log).toMatch(/Transcript \(\w+\), by cue: \d+ of \d+ MISSING/);
     expect(code).toBe(1);
+  });
+
+  // The page says it once here, then goes on; both cues do.
+  it("fails on a lost cue whose words are said again later", async () => {
+    const said = /<p class="text-lg leading-relaxed">/g;
+    const page = (pages.get(FULL) ?? "").replace(said, "$&Yeah. ");
+    const guid = (await getEpisodes()).find(
+      (e) => episodePath(e) === FULL
+    )?.guid;
+    const saved = snapshot.transcripts.get(guid ?? "");
+    if (!guid || !saved) throw new Error(`${FULL} has no Transcript`);
+    const count = page.split("Yeah. ").length - 1;
+    expect(count).toBeGreaterThan(1);
+    const vtt =
+      "WEBVTT\n\n00:00.000 --> 00:01.000\nYeah.\n\n00:01.000 --> 00:02.000\nYeah.\n";
+    const { log } = await check(
+      { [FULL]: page },
+      {
+        ...snapshot,
+        transcripts: new Map([
+          ...snapshot.transcripts,
+          [guid, { ...saved, vtt }],
+        ]),
+      }
+    );
+    expect(log).toContain('1 of 2 MISSING, first "Yeah."');
   });
 
   it("fails when what the site was built with can't be read", async () => {

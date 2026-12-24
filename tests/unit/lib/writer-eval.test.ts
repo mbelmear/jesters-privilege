@@ -343,7 +343,7 @@ describe("runWriterEval", () => {
     });
     await runWriterEval([OPUS], [episode], io, copy);
     expect(files["results.md"]).toContain(
-      "Anthropic's API gave an error (429)"
+      "the call to Anthropic's API failed (429)"
     );
     expect(files["results.md"]).not.toContain("org-made-up");
   });

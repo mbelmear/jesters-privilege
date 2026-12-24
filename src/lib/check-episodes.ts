@@ -47,8 +47,8 @@ type Page = {
   // Each Margin note's in the Transcript: the name alone is in what's said too,
   // and the Show notes repeat some.
   notes: string[];
-  // Each Book card's link and title: the Show notes can hold both too, though
-  // not in a list.
+  // Each Book card's link and title. The Show notes can hold both, in a list
+  // too, but no `<div>`, as a card's list item does.
   cards: { url: string | undefined; title: string }[];
 };
 
@@ -70,7 +70,8 @@ function readPage(html: string): Page {
       )
     ),
     cards: named("li")
-      .flatMap((item) => named("a", item.children))
+      .flatMap((item) => named("div", item.children))
+      .flatMap((details) => named("a", details.children))
       .map((link) => ({
         url: link.attribs.href,
         title: bare(innerText(link)),
@@ -137,17 +138,16 @@ function partsOf(
   }
 }
 
-// Each cue after the one before it: "Yeah" is said in many places.
+// Each cue right after the last one found: "Yeah" is said in many places.
 function transcriptParts(transcript: TranscriptText | undefined): Part[] {
   if (!transcript) return [];
   let from = 0;
   return parseCues(transcript.vtt).map(({ text }) => ({
     what: text,
     shown: ({ said }) => {
-      const at = said.indexOf(bare(text), from);
-      if (at === -1) return false;
-      from = at + bare(text).length;
-      return true;
+      const found = said.startsWith(bare(text), from);
+      if (found) from += bare(text).length;
+      return found;
     },
   }));
 }
@@ -183,9 +183,9 @@ function standing(parts: readonly Part[], page: Page) {
 
 /**
  * Logs what each Episode's page shows of what's saved, and returns the exit
- * code: 1 when the live site was built from something older, or a page lacks
- * any of it. A piece that failed, or isn't written yet, is only named: its page
- * has its fallback.
+ * code: 1 when the live site was built from something older, or from a file
+ * that can't be read now, or a page lacks any of it. A piece that failed, or
+ * isn't written yet, is only named: its page has its fallback.
  */
 export async function checkEpisodes({
   lookUp,
@@ -211,7 +211,7 @@ export async function checkEpisodes({
   const lost = unread(live, fresh);
   if (lost.length > 0) {
     log(
-      `The live site has a Transcript or AI-written pieces that couldn't be read just now, or were deleted: ${lost.join(", ")}`
+      `The live site has a Transcript or AI-written pieces that couldn't be read just now, or have left the branch or the feed: ${lost.join(", ")}`
     );
   }
   let ok = !rebuild && lost.length === 0;

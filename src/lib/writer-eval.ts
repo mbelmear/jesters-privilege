@@ -273,7 +273,7 @@ function postable(error: unknown): string {
   const message = oneLine(errorMessage(error));
   if (message.startsWith("Claude")) return message;
   const status = /^\d{3}\b/.exec(message)?.[0];
-  return `Anthropic's API gave an error${status ? ` (${status})` : ""}`;
+  return `the call to Anthropic's API failed${status ? ` (${status})` : ""}`;
 }
 
 type CleanupScore = {
@@ -477,7 +477,7 @@ async function judge(
     return { findings, calls };
   } catch (error: unknown) {
     log(
-      `The judge gave no answer on Episode ${episode.number}: ${oneLine(errorMessage(error))}`
+      `The judge gave no answer on Episode ${episode.number}: ${postable(error)}`
     );
     return { findings: null, calls };
   }
