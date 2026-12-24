@@ -288,7 +288,7 @@ export type EpisodePage = EpisodeLabels & {
   // How an Episode's length reads: "43 min", "1 hr 5 min".
   readonly units: TimeUnits;
   // Beside the Recap, the Chapters, the Show notes and the Book cards: that AI
-  // wrote them, from the Episode. Under a Recap that says so, the rest say it
+  // wrote them. Under a Recap that says so, the rest say it
   // in aiNoteAgain's fewer words.
   readonly aiNote: Copy;
   readonly aiNoteAgain: Copy;

@@ -46,9 +46,10 @@ type Props = {
  * One Episode's page: its number (or bonus label), title, date, and length;
  * its Recap, with a note that AI wrote it, or its Feed notes' excerpt without
  * one; Play and Share and the Episode's Listen links; then its Chapters, where
- * it has any, its Show notes, with their Margin notes and a shorter note when
- * AI wrote them, its Book cards, and its Transcript, which the Chapters head
- * too; then the Episodes published just before and after it.
+ * it has any, its Show notes, with their Margin notes, and its Book cards, each
+ * with a note when AI wrote it, shorter under a Recap; then its Transcript,
+ * which the Chapters head too, and the Episodes published just before and
+ * after it.
  */
 export function EpisodeDetails({
   sequence,

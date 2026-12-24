@@ -167,6 +167,27 @@ describe("content", () => {
     expect(copy).toEqual({ text });
   });
 
+  // Michael's approvals of 2026-12-23 (#368), word for word.
+  it.each([
+    [
+      "line under a Recap",
+      content.episodePage.aiNote,
+      "AI wrote this. We only supplied the folly.",
+    ],
+    [
+      "line under the rest AI wrote",
+      content.episodePage.aiNoteAgain,
+      "Also written by AI.",
+    ],
+    [
+      "note on a cleaned Transcript",
+      content.episodePage.transcript.cleanedNote,
+      "Typed by a machine, tidied by AI, foolish by us. Spot a mistake? Tell us on Speak Freely. Tap any timestamp to listen.",
+    ],
+  ])("uses the approved %s", (_, copy: Copy, text) => {
+    expect(copy).toEqual({ text });
+  });
+
   it("uses the approved How to listen", () => {
     const { paragraphs, draft }: Section = content.about.howToListen;
     expect({ paragraphs, draft }).toEqual({
