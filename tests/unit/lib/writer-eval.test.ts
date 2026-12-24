@@ -337,6 +337,17 @@ describe("runWriterEval", () => {
     expect(files["results.md"]).not.toContain("Zebedee");
   });
 
+  it("posts only the status of an API error, whose message can name the account", async () => {
+    const { io, files } = evalOf({
+      writing: madeUp(new Error("429 rate limit for organization org-made-up")),
+    });
+    await runWriterEval([OPUS], [episode], io, copy);
+    expect(files["results.md"]).toContain(
+      "Anthropic's API gave an error (429)"
+    );
+    expect(files["results.md"]).not.toContain("org-made-up");
+  });
+
   it("doesn't ask the judge about a page with nothing written", async () => {
     const { io, files, asked } = evalOf({
       writing: madeUp(new Error("overloaded")),

@@ -1,7 +1,8 @@
 // Claude as the Episode writer's model (src/lib/episode-writer.ts), through
 // Anthropic's API. Every call costs money: only scripts/episode-writer.ts,
 // outside pull requests, and the eval someone runs by hand
-// (scripts/writer-eval.ts) make one, with ANTHROPIC_API_KEY.
+// (scripts/writer-eval.ts) make one: the first with ANTHROPIC_API_KEY, the
+// second with a key typed at its prompt.
 import Anthropic from "@anthropic-ai/sdk";
 import type { EpisodeModel, ModelJob } from "./episode-writer";
 import type { Spent } from "./model-prices";

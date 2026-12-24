@@ -9,6 +9,7 @@ import {
   buildRecord,
   compareRecords,
   parseBuildManifest,
+  type BuildRecord,
 } from "./build-manifest";
 import { errorMessage, type Fetch } from "./download";
 import type { FeedSnapshot } from "./episode-feed";
@@ -37,20 +38,43 @@ const bareHtml = (html: string) =>
 type Page = {
   // All it shows, less its scripts, which repeat the text for React.
   text: string;
+  // What's said, from the Transcript's paragraphs alone.
+  said: string;
+  // Each entry of the Chapters' list, and each heading in the Transcript: a
+  // title can be words someone says.
+  chapterList: string[];
+  headings: string[];
   // Each Margin note's in the Transcript: the name alone is in what's said too,
   // and the Show notes repeat some.
   notes: string[];
+  // Each Book card's link and title: the Show notes can hold both too, though
+  // not in a list.
+  cards: { url: string | undefined; title: string }[];
 };
 
 function readPage(html: string): Page {
   const { children } = parseDocument(html);
+  const named = (name: string, within = children) =>
+    findAll((el) => el.name === name, within);
+  const texts = (elements: typeof children) =>
+    elements.map((el) => bare(innerText(el)));
+  const paragraphs = findAll((el) => "data-paragraph" in el.attribs, children);
   return {
     text: bare(innerText(children)),
-    notes: findAll((el) => "data-paragraph" in el.attribs, children)
-      .flatMap((paragraph) =>
-        findAll((el) => "data-note" in el.attribs, paragraph.children)
+    said: texts(paragraphs.flatMap((el) => named("p", el.children))).join(""),
+    chapterList: texts(named("ol").flatMap((el) => named("li", el.children))),
+    headings: texts(named("h3")),
+    notes: texts(
+      paragraphs.flatMap((el) =>
+        findAll((note) => "data-note" in note.attribs, el.children)
       )
-      .map((note) => bare(innerText(note))),
+    ),
+    cards: named("li")
+      .flatMap((item) => named("a", item.children))
+      .map((link) => ({
+        url: link.attribs.href,
+        title: bare(innerText(link)),
+      })),
   };
 }
 
@@ -80,7 +104,12 @@ function partsOf(
         : [];
     case "chapters":
       return pieces.chapters?.status === "written"
-        ? pieces.chapters.chapters.map(({ title }) => inText(title))
+        ? pieces.chapters.chapters.map(({ title }) => ({
+            what: title,
+            shown: ({ chapterList, headings }) =>
+              chapterList.some((entry) => entry.endsWith(bare(title))) &&
+              headings.includes(bare(title)),
+          }))
         : [];
     case "marginNotes":
       return pieces.marginNotes?.status === "written"
@@ -93,7 +122,13 @@ function partsOf(
         : [];
     case "bookCards":
       return pieces.bookCards?.status === "written"
-        ? pieces.bookCards.books.map(({ title }) => inText(title))
+        ? pieces.bookCards.books.map(({ title, url }) => ({
+            what: title,
+            shown: ({ cards }) =>
+              cards.some(
+                (card) => card.url === url && card.title === bare(title)
+              ),
+          }))
         : [];
     default: {
       const unhandled: never = name;
@@ -102,8 +137,37 @@ function partsOf(
   }
 }
 
-const transcriptParts = (transcript: TranscriptText | undefined) =>
-  transcript ? parseCues(transcript.vtt).map(({ text }) => inText(text)) : [];
+// Each cue after the one before it: "Yeah" is said in many places.
+function transcriptParts(transcript: TranscriptText | undefined): Part[] {
+  if (!transcript) return [];
+  let from = 0;
+  return parseCues(transcript.vtt).map(({ text }) => ({
+    what: text,
+    shown: ({ said }) => {
+      const at = said.indexOf(bare(text), from);
+      if (at === -1) return false;
+      from = at + bare(text).length;
+      return true;
+    },
+  }));
+}
+
+// The Episodes whose saved files the live site was built with and this run
+// can't read. A feed check lets that pass, since the page still has them.
+function unread(live: BuildRecord, fresh: BuildRecord): string[] {
+  const gone = (before: string[], now: string[]) =>
+    before.filter((guid) => !now.includes(guid));
+  return [
+    ...new Set([
+      ...gone(live.transcripts, fresh.transcripts),
+      ...gone(Object.keys(live.pieces), Object.keys(fresh.pieces)),
+      ...gone(
+        Object.keys(live.cleanedTranscripts),
+        Object.keys(fresh.cleanedTranscripts)
+      ),
+    ]),
+  ];
+}
 
 // How a piece stands on the page: "8 shown", or which parts are missing.
 function standing(parts: readonly Part[], page: Page) {
@@ -140,12 +204,17 @@ export async function checkEpisodes({
     read(BUILD_MANIFEST_PATH),
   ]);
   const built: unknown = JSON.parse(manifest);
-  const { rebuild, reason } = compareRecords(
-    parseBuildManifest(built),
-    buildRecord(snapshot)
-  );
+  const live = parseBuildManifest(built);
+  const fresh = buildRecord(snapshot);
+  const { rebuild, reason } = compareRecords(live, fresh);
   log(reason);
-  let ok = !rebuild;
+  const lost = unread(live, fresh);
+  if (lost.length > 0) {
+    log(
+      `The live site has a Transcript or AI-written pieces that couldn't be read just now, or were deleted: ${lost.join(", ")}`
+    );
+  }
+  let ok = !rebuild && lost.length === 0;
 
   const episodes = parseFeed(snapshot.feed);
   const reports = await Promise.all(

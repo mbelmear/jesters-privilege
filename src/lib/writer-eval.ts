@@ -238,7 +238,7 @@ async function runJob(
         try {
           answer = await model(request);
         } catch (error: unknown) {
-          unanswered = oneLine(errorMessage(error));
+          unanswered = postable(error);
           throw error;
         }
         // Throws as the writer itself would, which is then the piece's reason.
@@ -265,6 +265,15 @@ async function runJob(
     unanswered,
     log,
   };
+}
+
+// Why there was no answer, fit to post: src/lib/claude.ts's own words, or the
+// status Anthropic gave, whose message can name the account.
+function postable(error: unknown): string {
+  const message = oneLine(errorMessage(error));
+  if (message.startsWith("Claude")) return message;
+  const status = /^\d{3}\b/.exec(message)?.[0];
+  return `Anthropic's API gave an error${status ? ` (${status})` : ""}`;
 }
 
 type CleanupScore = {

@@ -157,13 +157,13 @@ The feed snapshot carries each Episode's cleaned Transcript in place of the raw 
 
 `npm run writer-eval -- <model> [<model> …]` has each model named do both jobs on Episodes 1 to 3, through the writer's own prompts and guards, and scores them. Run it by hand before changing a job's model (`JOBS` in `src/lib/claude.ts`) or a prompt, never in CI. It saves nothing to the `transcripts` branch.
 
-**It costs money.** It prints an estimate for each model and goes on only at a typed `yes`; with no keyboard, as under Claude Code or its `!` prefix, it stops at the estimate, so a Jester runs it in their own terminal. Check the prices in `src/lib/writer-eval.ts` (`PRICES`) against Anthropic's first. It then asks for the key, hidden, and reads none from the environment: one exported in a terminal reaches every program started there, Claude Code included.
+**It costs money.** It prints an estimate for each model and goes on only at a typed `yes`; with no keyboard, as under Claude Code or its `!` prefix, it stops at the estimate, so a Jester runs it in their own terminal. Check the prices in `src/lib/model-prices.ts` (`PRICES`) against Anthropic's first. It then asks for the key, hidden, and reads none from the environment: one exported in a terminal reaches every program started there, Claude Code included.
 
-**Its key** is one of your own, not the repository's. Make it as the Workspace, Spend limit and Create key stages of `scripts/anthropic-key-wizard.sh` say, which describe the Console's screens, with these differences: a workspace named `Writer eval`, limited to what the estimate says; your own computer as where the code runs; and an expiry of a few days. Delete it after.
+**Its key** is one of your own, not the repository's. Make it as the Workspace, Spend limit and Create key stages of `scripts/anthropic-key-wizard.sh` say, which describe the Console's screens, with these differences: a workspace named `Writer eval`, limited to about twice the estimate, which guesses at how long each model thinks; your own computer as where the code runs; and an expiry of a few days. Delete it after.
 
 **What it's given** (`scripts/writer-eval-episodes.ts`): for the cleanup, each Transcript as Whisper made it, and for the writing the one Michael then corrected by hand, so no model's writing suffers for its cleanup. Both are read from the `transcripts` branch's history (`scripts/fetch.sh origin transcripts`).
 
-**What it prints** is counts alone, safe to post:
+**What it prints** is counts, and why a model gave no answer, safe to post:
 
 - **Misheard fixed**: of the names and terms Whisper got wrong, how many are now right.
 - **Um and uh kept**, **Like and you know kept**: the fillers left of those said. The guard passes a cleanup that drops them; the prompt forbids it.

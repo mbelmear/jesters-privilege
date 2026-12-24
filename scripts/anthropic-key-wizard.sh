@@ -238,7 +238,8 @@ note "  Credits belong to the organization, so anyone else in it can spend them.
 step "Click 'Create workspace', name it:  Jester's Privilege website"
 note "  Renewing? It's there already."
 step "Check the organization has credits (Billing, in the Console's settings)."
-note "  With auto-reload off there, the writer stops when they run out."
+step "Check auto-reload there is as you want it."
+note "  Off, the writer stops when the credits run out. On, it buys more."
 pause "Press Enter once the workspace is listed."
 
 stage "Set a monthly spend limit"
@@ -285,7 +286,7 @@ while true; do
     pause "Press Enter once it's filed."
     break
   fi
-  warn "That isn't a date like 2027-12-31."
+  warn "That isn't a date to come, like 2027-12-31."
 done
 note "Renewing? Delete the old key once a Transcribe run has used the new one."
 
@@ -303,15 +304,18 @@ finish
 }
 
 # renewal_ticket DATE prints the address of a new-issue page, filled in, for a
-# key that expires then. Fails when DATE isn't one.
+# key that expires then. Fails when DATE isn't one to come.
 renewal_ticket() {
   node -e '
     const expires = process.argv[1];
     const day = new Date(`${expires}T00:00:00Z`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(expires) || isNaN(day)) process.exit(1);
     if (day.toISOString().slice(0, 10) !== expires) process.exit(1);
+    const today = new Date().toISOString().slice(0, 10);
+    if (expires <= today) process.exit(1);
     day.setUTCDate(day.getUTCDate() - 16);
-    const by = day.toISOString().slice(0, 10);
+    const due = day.toISOString().slice(0, 10);
+    const by = due > today ? due : today;
     const query = new URLSearchParams({
       labels: "ready-for-human",
       title: `Renew ANTHROPIC_API_KEY by ${by} (it expires ${expires})`,

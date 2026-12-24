@@ -84,15 +84,24 @@ describe("the Anthropic key wizard's renewal ticket", () => {
   };
 
   it("opens one due 16 days before the key expires", () => {
-    const { status, stdout } = ticketFor("2027-12-31");
+    const { status, stdout } = ticketFor("2099-12-31");
     expect(status).toBe(0);
     expect(new URL(stdout.trim()).searchParams.get("title")).toBe(
-      "Renew ANTHROPIC_API_KEY by 2027-12-15 (it expires 2027-12-31)"
+      "Renew ANTHROPIC_API_KEY by 2099-12-15 (it expires 2099-12-31)"
     );
   });
 
-  it.each(["soon", "2027-02-30", "12/31/2027"])(
-    "refuses %s, which isn't a date",
+  it("never opens one already overdue", () => {
+    const day = (from: number) =>
+      new Date(Date.now() + from * 86_400_000).toISOString().slice(0, 10);
+    const { stdout } = ticketFor(day(3));
+    const title = new URL(stdout.trim()).searchParams.get("title") ?? "";
+    // Either day, should midnight pass in between.
+    expect([day(0), day(-1)]).toContain(/by (\S+)/.exec(title)?.[1]);
+  });
+
+  it.each(["soon", "2099-02-30", "12/31/2099", "2026-01-01"])(
+    "refuses %s, which isn't a date to come",
     (given) => {
       expect(ticketFor(given)).toMatchObject({ status: 1, stdout: "" });
     }

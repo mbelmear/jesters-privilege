@@ -43,7 +43,10 @@ beforeAll(async () => {
 });
 
 // The live site, serving those pages but for the ones given.
-async function check(changed: Record<string, string | null> = {}) {
+async function check(
+  changed: Record<string, string | null> = {},
+  read: FeedSnapshot = snapshot
+) {
   const log: string[] = [];
   const manifest = JSON.stringify({
     ...buildRecord(snapshot),
@@ -51,7 +54,7 @@ async function check(changed: Record<string, string | null> = {}) {
     version: "1.0.0",
   });
   const code = await checkEpisodes({
-    lookUp: async () => snapshot,
+    lookUp: async () => read,
     siteUrl: SITE,
     fetch: async (url) => {
       const path = url.slice(SITE.length);
@@ -94,6 +97,45 @@ describe("checkEpisodes", () => {
     const note = /<button[^>]*data-note="scripture"[^>]*>.*?<\/button>/;
     const { code, log } = await check(change(note, ""));
     expect(log).toMatch(/Margin notes: 1 of \d+ MISSING/);
+    expect(code).toBe(1);
+  });
+
+  it("fails on a Book card gone, though the Show notes still link the book", async () => {
+    const books = [...snapshot.pieces.values()].flatMap(({ bookCards }) =>
+      bookCards?.status === "written" ? bookCards.books : []
+    );
+    const page = pages.get(FULL) ?? "";
+    const book = books.find(({ title }) => page.includes(title));
+    if (!book) throw new Error(`${FULL} has no Book card`);
+    const card = new RegExp(`<li[^>]*>(?:(?!</li>).)*${book.title}.*?</li>`);
+    const link = `<p><a href="${book.url}">${book.title}</a></p>`;
+    const { code, log } = await check(change(card, link));
+    expect(log).toMatch(/Book cards: 1 of \d+ MISSING/);
+    expect(code).toBe(1);
+  });
+
+  it.each([
+    ["list", /<ol[^>]*>.*?<\/ol>/],
+    ["headings", /<h3.*?<\/h3>/g],
+  ])("fails on the Chapters' %s gone", async (_, part) => {
+    const { code, log } = await check(change(part, ""));
+    expect(log).toMatch(/Chapters: (\d+) of \1 MISSING/);
+    expect(code).toBe(1);
+  });
+
+  it("fails on a paragraph of the Transcript gone", async () => {
+    const paragraph = /<p class="text-lg leading-relaxed">.*?<\/p>/;
+    const { code, log } = await check(change(paragraph, ""));
+    expect(log).toMatch(/Transcript \(\w+\), by cue: \d+ of \d+ MISSING/);
+    expect(code).toBe(1);
+  });
+
+  it("fails when what the site was built with can't be read", async () => {
+    const { code, log } = await check(
+      {},
+      { ...snapshot, transcripts: new Map(), pieces: new Map() }
+    );
+    expect(log).toContain("couldn't be read just now");
     expect(code).toBe(1);
   });
 
