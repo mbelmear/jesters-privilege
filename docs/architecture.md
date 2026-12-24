@@ -4,7 +4,7 @@ How the Jester's Privilege site is built and how it works, for an engineer new t
 
 ## The shape of it
 
-The site is a **static export**: Next.js renders every page to HTML at build time, and one Cloudflare Worker serves those files. Nothing renders on request. New Episodes reach the site because a GitHub Actions workflow checks the podcast feed every hour and rebuilds when something has changed ([ADR 0001](adr/0001-static-site-rebuilt-on-schedule.md)); the Worker starts that check ([ADR 0004](adr/0004-feed-check-started-by-cloudflare-cron.md)). The Worker's only jobs beyond serving files (the build manifest uncached) and starting the feed check are redirecting `www` and accepting listener Submissions.
+The site is a **static export**: Next.js renders every page to HTML at build time, and one Cloudflare Worker serves those files. Nothing renders on request. New Episodes reach the site because a GitHub Actions workflow checks the podcast feed every hour and rebuilds when something has changed ([ADR 0001](adr/0001-static-site-rebuilt-on-schedule.md)); the Worker starts that check ([ADR 0004](adr/0004-feed-check-started-by-cloudflare-cron.md)). The Worker's only jobs beyond serving files (the build manifest uncached) and starting the feed check are redirecting `www`, accepting listener Submissions, and looking up Bible passages.
 
 ```mermaid
 flowchart LR

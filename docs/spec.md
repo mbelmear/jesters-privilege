@@ -53,13 +53,13 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
 
 ### Episode archive and Episode pages
 
-22. As a visitor, I want every Episode listed newest first with its number, title, date, length, and a short excerpt, so that I can choose what to hear.
+22. As a visitor, I want every Episode listed newest first with its number, title, date, length, and its Recap (or a short excerpt of its Feed notes without one), so that I can choose what to hear.
 23. As a visitor, I want the latest Episode featured at the top of the archive, so that the newest one stands out.
 24. As a visitor scrolling a long archive, I want Episodes grouped under year headings, so that I have landmarks.
 25. As a visitor, I want bonus and trailer Episodes clearly labeled and kept out of the numbering, so that the numbering stays clear.
 26. As a listener, I want each Episode to have a short, permanent address like `/episodes/1`, so that the Jesters can say it on the show and links never break.
-27. As a visitor on an Episode page, I want the title, date, length, player, and Show notes, so that I know what the Episode covers.
-28. As a visitor, I want Show notes displayed cleanly with their links and line breaks intact, so that they read well.
+27. As a visitor on an Episode page, I want the title, date, length, player, Recap, and Show notes, with a note where AI wrote them, so that I know what the Episode covers.
+28. As a visitor, I want Show notes that tell me what happens in the Episode and keep every link the Jesters gave, so that they're worth reading.
 29. As a visitor, I want to read the Transcript of an Episode, so that I can skim, quote, or follow along.
 30. As a visitor, I want the Transcript collapsed to a preview at first, so that the page isn't overwhelming.
 31. As a listener, I want to tap a Transcript timestamp and have the player jump there, so that I can find a moment.

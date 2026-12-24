@@ -239,7 +239,7 @@ const lacksCleanup = ({ cleaned, pieces }: SavedWork) =>
   cleaned === null && isLacking(pieces.transcript);
 
 // The pieces the writing call makes, and what each one's failure means.
-const WRITING_PIECES = [
+export const WRITING_PIECES = [
   "recap",
   "showNotes",
   "chapters",
@@ -248,7 +248,7 @@ const WRITING_PIECES = [
 ] as const;
 type WritingPiece = (typeof WRITING_PIECES)[number];
 type PieceName = keyof EpisodePieces;
-const PIECE_WORDS: {
+export const PIECE_WORDS: {
   [P in PieceName]: { name: string; fallback: string };
 } = {
   transcript: {
@@ -728,7 +728,7 @@ Answer with all ${cues.length} cues in the same order, each with its "at" copied
   };
 }
 
-function parseCleanupAnswer(value: unknown): CleanedCue[] {
+export function parseCleanupAnswer(value: unknown): CleanedCue[] {
   const problem = "the model's answer isn't a list of cues";
   if (
     typeof value !== "object" ||

@@ -147,6 +147,28 @@ The feed snapshot carries each Episode's cleaned Transcript in place of the raw 
 - **The Margin notes** come with it too, a Scripture one with its passage's page on esv.org (`esvUrl`), and are held again one by one to the cues, the passage route and, for a book or person note's link, a web address (`noteProblem` in `src/lib/margin-notes.ts`, by `fittingNotes`). The page sets each under the paragraph holding its cue.
 - **The Book cards** (`bookCards`) are held again only to a web address each, and one to a link (`fittingBooks` in `src/lib/book-cards.ts`).
 
+## The eval
+
+`npm run writer-eval -- <model> [<model> …]` has each model named do both jobs on Episodes 1 to 3, through the writer's own prompts and guards, and scores them. Run it by hand before changing a job's model (`JOBS` in `src/lib/claude.ts`) or a prompt, never in CI. It saves nothing to the `transcripts` branch.
+
+**It costs money.** It prints an estimate for each model and goes on only at a typed `yes`; without `ANTHROPIC_API_KEY` in its environment it stops at the estimate. Check the prices in `src/lib/writer-eval.ts` (`PRICES`) against Anthropic's first. Use a key of your own, not the repository's: saving that one turns the writer on. To keep it out of your shell's history and files, type it at a prompt: `read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY`, and `unset ANTHROPIC_API_KEY` after.
+
+**What it's given** (`scripts/writer-eval-episodes.ts`): for the cleanup, each Transcript as Whisper made it, and for the writing the one Michael then corrected by hand, so no model's writing suffers for its cleanup. Both are read from the `transcripts` branch's history (`scripts/fetch.sh origin transcripts`).
+
+**What it prints** is counts alone, safe to post:
+
+- **Misheard fixed**: of the names and terms Whisper got wrong, how many are now right.
+- **Um and uh kept**, **Like and you know kept**: the fillers left of those said. The guard passes a cleanup that drops them; the prompt forbids it.
+- **Cues to read**: those with 4 words or more changed, where an invented sentence would be. A good fix of a badly misheard line lands here too.
+- **Names not said**: names from `SPELLINGS` put where nobody said them. Nobody says Stańczyk in these Episodes, so this is all the eval can check of that name.
+- **Judge's findings**: what another model, the same one for all, says the writing holds against the prompt's rules: an invented fact, quotation or verse, a verdict, a view nobody states, a wrong credit, a family name, someone's health. It can be wrong both ways, and it is the model that now does both jobs (Opus 5.6), so there it reads its own work: it points a reader at places and doesn't replace one. Its own cost is in the estimate, not in the table.
+
+A line under the tables says when a model declined and another was tried in its place (`fallbackNote`): those scores aren't its own.
+
+**What it saves**, in `.writer-eval/<when>/`: the counts (`results.md`) and, in a folder for each model, a page for each Episode with every piece, what was refused and why, the judge's findings, and the cues to read; the pieces as JSON; and the cleaned Transcript when it passed. Read the Show notes against [the Episode 3 sample](https://github.com/mbelmear/jesters-privilege/pull/380#issuecomment-7850701261) and the Chapters against [the Episode 2 one](https://github.com/mbelmear/jesters-privilege/pull/382#issuecomment-7855985888), whose voice Michael approved. All but `results.md` can name the Jesters' families, so git ignores the folder: never commit or post those.
+
+Scripture Margin notes are checked through the live site's Passage endpoint, so it needs no `ESV_API_KEY`.
+
 ## Adding an AI-written piece
 
 Easy to miss, beyond the writer, the feed and the page:
@@ -159,4 +181,5 @@ Easy to miss, beyond the writer, the feed and the page:
 - **The fixture** (`src/content/saved-transcripts/`) holds the piece for one Episode, so the fixture preview shows it, and leaves another Episode without, so its absence shows too.
 - **The docs** that name each piece: this file, with what a run logs and how to fix the piece by hand; `docs/spec.md`; and in `docs/architecture.md`, the first two diagrams, the paragraph that opens "No one presses a button", and The Episode writer. Wording the piece makes false goes in `tests/unit/retired-claims.test.ts`.
 - **A sample** goes to a Jester before the first review: one written by hand as the prompt asks, through the guard, as a PR comment (`docs/merging.md`, Before review: a sample of AI writing).
+- **The eval** (above) prints the piece in `piecesToRead`, and its judge knows what the prompt forbids it (`FINDINGS`, in `src/lib/writer-eval.ts`).
 - **The launch (#368)** has a Jester read the piece, for whatever only the prompt forbids: comment on #368 with what to read it for and the `try-` command that shows it.
