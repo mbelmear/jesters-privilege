@@ -94,7 +94,7 @@ describe("claudeModel", () => {
       "server-side-fallback-2026-07-01"
     );
     expect(JSON.parse(String(init?.body))).toMatchObject({
-      model: "claude-opus-5-5",
+      model: "claude-opus-5-6",
       stream: true,
       system: request.system,
       messages: [{ role: "user", content: request.prompt }],
@@ -109,7 +109,7 @@ describe("claudeModel", () => {
     const fetch = fakeFetch(() => message());
     await ask("cleanup");
     expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toMatchObject({
-      model: "claude-sonnet-5-5",
+      model: "claude-opus-5-6",
       max_tokens: 128_000,
     });
   });

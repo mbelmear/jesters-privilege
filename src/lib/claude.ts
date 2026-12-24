@@ -7,12 +7,12 @@ import type { EpisodeModel, ModelJob } from "./episode-writer";
 
 // The model for each job; change it here alone. maxTokens is room for the
 // thinking as well as the answer: a cleanup answers with the whole Transcript,
-// so it gets the most Sonnet 5.5 gives (Anthropic's models page, 2026-12-18).
+// so it gets the most Opus 5.6 gives. Chosen by the eval of 2026-12-23 (#357).
 // scripts/anthropic-key-wizard.sh searches this file for the models' names, so
 // each stays written out beside its job.
 export const JOBS = {
-  cleanup: { model: "claude-sonnet-5-5", effort: "medium", maxTokens: 128_000 },
-  writing: { model: "claude-opus-5-5", effort: "high", maxTokens: 16_000 },
+  cleanup: { model: "claude-opus-5-6", effort: "medium", maxTokens: 128_000 },
+  writing: { model: "claude-opus-5-6", effort: "high", maxTokens: 16_000 },
 } as const satisfies {
   [J in ModelJob]: {
     model: string;

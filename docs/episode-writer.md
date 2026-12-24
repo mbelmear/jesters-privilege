@@ -161,7 +161,7 @@ The feed snapshot carries each Episode's cleaned Transcript in place of the raw 
 - **Um and uh kept**, **Like and you know kept**: the fillers left of those said. The guard passes a cleanup that drops them; the prompt forbids it.
 - **Cues to read**: those with 4 words or more changed, where an invented sentence would be. A good fix of a badly misheard line lands here too.
 - **Names not said**: names from `SPELLINGS` put where nobody said them. Nobody says Stańczyk in these Episodes, so this is all the eval can check of that name.
-- **Judge's findings**: what another model, the same one for all, says the writing holds against the prompt's rules: an invented fact, quotation or verse, a verdict, a view nobody states, a wrong credit, a family name, someone's health. It can be wrong both ways, so it points a reader at places and doesn't replace one. Its own cost is in the estimate, not in the table.
+- **Judge's findings**: what another model, the same one for all, says the writing holds against the prompt's rules: an invented fact, quotation or verse, a verdict, a view nobody states, a wrong credit, a family name, someone's health. It can be wrong both ways, and it is the model that now does both jobs (Opus 5.6), so there it reads its own work: it points a reader at places and doesn't replace one. Its own cost is in the estimate, not in the table.
 
 A line under the tables says when a model declined and another was tried in its place (`fallbackNote`): those scores aren't its own.
 
