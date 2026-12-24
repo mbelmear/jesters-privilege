@@ -1,0 +1,136 @@
+{
+  "recap": {
+    "status": "written",
+    "text": "Dan Collins wants to be a celebrity pastor and admits he has no good intentions about it. Michael Belmear asks him what one is anyway, and they work through social media, itching ears, and church by phone. His answers keep coming back to the local church, where a pastor is supposed to know the people he's feeding."
+  },
+  "showNotes": {
+    "status": "written",
+    "text": "<p>The first Episode takes on celebrity pastors, partly to set the record straight on what the show is about and partly so the Jesters can critique themselves. That second part comes easily, since Dan calls the podcast his vehicle to fame and says he's out if it fails. His working definition is a pastor who is <em>actively</em> trying to be known, which he sets apart from someone like John Piper, who preached at one church for decades and got known along the way.</p><p>The trouble, as Dan sees it, is what gets put out there: catchy, pithy, and tame enough to offend nobody. He borrows from Martyn Lloyd-Jones <span data-note=\"book\">Preaching and Preachers</span> to argue that preaching can't be packaged up apart from the gathered church. So why can't John Piper be your pastor? He doesn't know you from Adam's house cat, and playing his sermons isn't submitting to him. The pews get their share of the blame too, for gathering teachers who say what they want to hear.</p><p>Nobody claims online sermons are useless. Dan listened to radio preachers on his way back to the faith, but not in place of a local church, and he calls that sort of thing milk before solid food. He'd be fine if none of his own sermons were on the internet, a view he shares on a podcast. They end by asking pastors to be content with the flock they have <span data-note=\"scripture\">1 Peter 5:1–2</span>, agree that Christ must increase and they must decrease, and then hope out loud to get famous.</p>"
+  },
+  "chapters": {
+    "status": "written",
+    "chapters": [
+      {
+        "startSeconds": 48.06,
+        "title": "Meet Michael and Dan"
+      },
+      {
+        "startSeconds": 167.3,
+        "title": "What makes a celebrity pastor"
+      },
+      {
+        "startSeconds": 611.7,
+        "title": "Good intentions and church through a screen"
+      },
+      {
+        "startSeconds": 964.58,
+        "title": "Why John Piper can't be your pastor"
+      },
+      {
+        "startSeconds": 1175.42,
+        "title": "Why people put pastors on pedestals"
+      },
+      {
+        "startSeconds": 1380.98,
+        "title": "Preaching to the pew, not the internet"
+      },
+      {
+        "startSeconds": 1477.14,
+        "title": "What if online sermons helped you?"
+      },
+      {
+        "startSeconds": 1626.5,
+        "title": "Why Dan cares about the local church"
+      }
+    ]
+  },
+  "marginNotes": {
+    "status": "written",
+    "notes": [
+      {
+        "kind": "person",
+        "startSeconds": 268.74,
+        "name": "John Piper"
+      },
+      {
+        "kind": "person",
+        "startSeconds": 268.74,
+        "name": "John MacArthur"
+      },
+      {
+        "kind": "person",
+        "startSeconds": 268.74,
+        "name": "Driscoll"
+      },
+      {
+        "kind": "person",
+        "startSeconds": 288.94,
+        "name": "Keller"
+      },
+      {
+        "kind": "person",
+        "startSeconds": 318.74,
+        "name": "Steven Furtick"
+      },
+      {
+        "kind": "person",
+        "startSeconds": 347.58,
+        "name": "Tullian Tchividjian"
+      },
+      {
+        "kind": "person",
+        "startSeconds": 725.7,
+        "name": "Martyn Lloyd-Jones"
+      },
+      {
+        "kind": "book",
+        "startSeconds": 736.54,
+        "name": "Preaching and Preachers"
+      },
+      {
+        "kind": "person",
+        "startSeconds": 883.06,
+        "name": "Martyn Lloyd-Jones"
+      },
+      {
+        "kind": "scripture",
+        "startSeconds": 895.28,
+        "reference": "Matthew 18:20"
+      },
+      {
+        "kind": "scripture",
+        "startSeconds": 1128.7,
+        "reference": "Ephesians 4:1"
+      },
+      {
+        "kind": "person",
+        "startSeconds": 1213.42,
+        "name": "Osteen"
+      },
+      {
+        "kind": "person",
+        "startSeconds": 1513.82,
+        "name": "Gregory Wills"
+      },
+      {
+        "kind": "person",
+        "startSeconds": 1532.2,
+        "name": "Billy Graham"
+      },
+      {
+        "kind": "scripture",
+        "startSeconds": 1668.5,
+        "reference": "1 Peter 5:1–2"
+      },
+      {
+        "kind": "scripture",
+        "startSeconds": 1716.38,
+        "reference": "John 3:30"
+      }
+    ]
+  },
+  "bookCards": {
+    "status": "written",
+    "books": []
+  }
+}
