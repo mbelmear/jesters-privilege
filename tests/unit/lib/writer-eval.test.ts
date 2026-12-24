@@ -292,16 +292,25 @@ describe("runWriterEval", () => {
   });
 
   it.each([
-    ["can't be reached", madeUp(new Error("overloaded"))],
-    ["answers in another shape", madeUp({ findings: "none" })],
+    [
+      "can't be reached",
+      madeUp(new Error("529 overloaded for org-made-up")),
+      "the call to Anthropic's API failed (529)",
+    ],
+    [
+      "answers in another shape",
+      madeUp({ findings: "none" }),
+      "Claude's answer isn't a list of findings",
+    ],
   ])(
     "says so when the judge %s, not that it found nothing",
-    async (_, findings) => {
-      const { io, files } = evalOf({ findings });
+    async (_, findings, why) => {
+      const { io, files, log } = evalOf({ findings });
       expect(await runWriterEval([OPUS], [episode], io, copy)).toBe(0);
       expect(tables(files["results.md"])[2]).toMatchObject({
         "Judge's findings": "0, with 1 Episode not judged",
       });
+      expect(log).toContain(`The judge gave no answer on Episode 1: ${why}`);
     }
   );
 

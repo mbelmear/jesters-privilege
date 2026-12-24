@@ -138,7 +138,8 @@ function partsOf(
   }
 }
 
-// Each cue right after the last one found: "Yeah" is said in many places.
+// Each cue right after the last one found: "Yeah" is said in many places. A
+// word the page changes loses every cue after it too, so read the first.
 function transcriptParts(transcript: TranscriptText | undefined): Part[] {
   if (!transcript) return [];
   let from = 0;
