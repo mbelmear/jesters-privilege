@@ -26,5 +26,4 @@ export const voiceGuide = {
     speakFreely.sent.text.text,
     ...jesters.map(({ summary }) => summary.text),
   ],
-  draft: true,
 } as const satisfies VoiceGuide;
