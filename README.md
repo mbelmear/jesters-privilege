@@ -24,7 +24,7 @@ The show's website: a fast, static, mobile-first site built with Next.js and ser
 You’re welcome to run, fork, and reuse the [MIT-licensed code](LICENSE). The Jesters maintain the upstream project in-house.
 
 <p align="center">
-  <img src="docs/readme/episode-desktop.png" alt="Episode 1, Celebrity Pastors, on a desktop: Play and Share buttons, links to the podcast apps, the Show notes, and the start of the Transcript" width="68%">
+  <img src="docs/readme/episode-desktop.png" alt="Episode 1, Celebrity Pastors, on a desktop: its Recap with a note that AI wrote it, Play and Share buttons, links to the podcast apps, and the first Chapters" width="68%">
   &nbsp;
   <img src="docs/readme/gallery-phone.jpg" alt="The Fools' Gallery on a phone: its title, introduction, and a painting of a holy fool in a Russian winter crowd" width="22%">
 </p>
@@ -32,7 +32,7 @@ You’re welcome to run, fork, and reuse the [MIT-licensed code](LICENSE). The J
 ## What's on the site
 
 - **Home**: the jester story, the latest Episode, a glimpse of the Fools' Gallery, and the Jesters
-- **Episodes**: every Episode, playable in place, each with its Show notes and, once transcribed, its Transcript
+- **Episodes**: every Episode, playable in place. Each gets a page with a Recap, Chapters to jump to, Show notes, cards for the books it links, and a Transcript with Margin notes for the Scripture, books and people mentioned. AI writes these from the Episode itself and cleans up the Transcript, and the page says so ([how](docs/episode-writer.md))
 - **Fools' Gallery**: the history of court jesters and holy fools as a timeline, each Fool with a public-domain painting
 - **About**: why the show is called "Jester's Privilege", and who the Jesters are
 - **Speak Freely**: where listeners send Questions, Confessions, and Topic ideas

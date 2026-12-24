@@ -185,7 +185,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
 
 - Spreaker makes no Transcripts, so the site makes its own (ADR 0003). The podcast host's WebVTT Transcript is used when the feed links one; otherwise the site's own.
 - **Making one**: when an Episode has neither, a workflow transcribes its audio once with Whisper (whisper.cpp) on GitHub's runners, free for this public repo, with a prompt of the show's hard names (Stańczyk, Triboulet, Redeemer, Bozeman, the Jesters' names). It writes WebVTT.
-- **Keeping them**: each one is saved as `<episode-guid>.vtt` on a `transcripts` branch that only the workflow writes to, outside `main`'s protection. Builds read from it. An Episode with a saved Transcript is never transcribed again, so a hand fix to its file sticks (ADR 0003).
+- **Keeping them**: each one is saved as `<episode-guid>.vtt` on a `transcripts` branch, outside `main`'s protection, that only the workflow and hand fixes write to. Builds read from it. An Episode with a saved Transcript is never transcribed again, so a hand fix to its file sticks (ADR 0003).
 - **Cleaning them**: the Episode writer asks Claude to fix misheard words, names and punctuation, keeping every spoken word and every cue's time (ADR 0006). One that keeps the raw one's cues and times, and at least 90% of its words, is saved once as `<episode-guid>.cleaned.vtt` beside it, and the page shows that one. Without one the page shows the raw Transcript, which is kept forever.
 - **Timing**: a new Episode deploys first; its Transcript follows. The feed check also rebuilds when an Episode has gained a Transcript or an Episode Listen link, or its AI-written pieces have changed, since the last deploy.
 - A **Transcript module** turns the caption cues into readable paragraphs, each with a start timestamp. It groups cues on pauses and sentence ends, within a target paragraph length.
@@ -227,7 +227,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
   - The latest Episode is featured as the only large card.
   - Each other Episode is a row: a large Episode number in the display face, then the title, date and length, two lines of its Recap (or of its Feed notes without one), and play-in-place.
   - Rows are grouped by year. Bonus and trailer Episodes get an orange label and no number. Finished Episodes show a check.
-  - The archive stays a single page; search and filters are in `LATER.md`.
+  - The archive stays a single page, with no search; browsing by subject is in `LATER.md`.
 - **Episode**: title, number, date and length; the Recap, with a note that AI wrote it, or an excerpt of the Feed notes without one; play, with its Episode Listen links as small icons under the player, in alphabetical order as in the footer; Chapters, Show notes and Book cards, each with a shorter note when AI wrote it, or the Recap's when there's no Recap above; Transcript, with its Margin notes, which the Show notes also hold in parentheses; previous/next; Share.
 - Episode Listen links appear only on the home page's latest Episode and on Episode pages: not on the Episodes page's featured card or archive rows.
 - **Fools' Gallery**
@@ -296,7 +296,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
   - a slim top header, transparent over hero paintings and solid and compact on scroll
   - a mobile menu
   - the docked player at the bottom
-- **Logo**: the draft PNG for now. In dark mode, and wherever its baked-in white background would show, it sits on a parchment shield-cut plate. Final SVG, transparent, square-mark, and dark-background versions are pending inputs.
+- **Logo**: Aaron's set of transparent PNGs in `public/brand/`, with a version for dark mode; the theme decides which one shows (`src/components/themed-logo.tsx`). An SVG is a pending input (Further Notes, below).
 - **Jesters**: headshots in arched (cathedral-window) frames. A missing photo shows a teal shield with an orange initial, and a missing bio shows the name and role only.
 
 ### Paintings
@@ -386,7 +386,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
 
 ## Out of Scope
 
-- Site-only Episode extras (Scripture passages, books mentioned), the Scripture index, the Jester's Library, topic and series browsing, site search.
+- The Scripture index, the Jester's Library, topic and series browsing, site search.
 - Player queue, autoplay, sleep timer, downloads, and chapters in the player.
 - Proofreading every Transcript.
 - Newsletter, merch, blog, comments, accounts, a CMS, and a database.
@@ -397,14 +397,5 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
 
 ## Further Notes
 
-- **Pending input** (doesn't block anything): final logo files (SVG, transparent background, square mark, dark-background version)
-- **Human-only setup**: a Cloudflare account and domain purchase; the account prerequisites in `docs/deploy.md`: the workers.dev subdomain `jestersprivilege`, Always Use HTTPS on, `thejestersprivilegepodcast@gmail.com` verified as an Email Routing destination, a routing rule forwarding `hello@` to that Gmail and no other inbox, and the API token's permissions; that token and the account ID as GitHub secrets; Turnstile keys; the Spotify key (`scripts/spotify-key-wizard.sh`, done 2026-11-05); and the GitHub token the Worker starts the feed check with (`scripts/deploy-dispatch-token-wizard.sh`, renewed yearly on #304).
-- **Build phases**:
-
-  0. Human setup.
-  1. Foundation, built serially: tooling and CI, tokens and theming, the shell, the content model, feed ingestion, the image pipeline, and deploy.
-  2. The home page mockup gate. Logic work continues in parallel.
-  3. Fan-out: pages built in parallel.
-  4. Hardening and launch.
-
+- **Pending input** (doesn't block anything): the logo as an SVG
 - **Next 16 note**: this version of Next.js differs from older training data. Agents read the bundled docs inside the installed `next` package before writing framework code, as `AGENTS.md` instructs.
