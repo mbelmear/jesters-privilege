@@ -1,9 +1,11 @@
 // Claude as the Episode writer's model (src/lib/episode-writer.ts), through
 // Anthropic's API. Every call costs money: only scripts/episode-writer.ts,
 // outside pull requests, and the eval someone runs by hand
-// (scripts/writer-eval.ts) make one, with ANTHROPIC_API_KEY.
+// (scripts/writer-eval.ts) make one: the first with ANTHROPIC_API_KEY, the
+// second with a key typed at its prompt.
 import Anthropic from "@anthropic-ai/sdk";
 import type { EpisodeModel, ModelJob } from "./episode-writer";
+import type { Spent } from "./model-prices";
 
 // The model for each job; change it here alone. maxTokens is room for the
 // thinking as well as the answer: a cleanup answers with the whole Transcript,
@@ -21,15 +23,8 @@ export const JOBS = {
   };
 };
 
-// What one model used of a call.
-export type Spent = {
-  model: string;
-  inputTokens: number;
-  outputTokens: number;
-};
-
 // The eval (src/lib/writer-eval.ts) asks one `model` for every job, with that
-// job's settings, and hears what each call `spent`, a declined one's too.
+// job's settings. `spent` hears what each call used, a declined one's too.
 export function claudeModel(
   apiKey: string,
   { model: only, spent }: { model?: string; spent?: (call: Spent) => void } = {}
@@ -64,6 +59,7 @@ export function claudeModel(
       ? attempts
       : [{ ...usage, model }]) {
       spent?.({
+        asked: model,
         model: attempt.model ?? model,
         inputTokens: attempt.input_tokens,
         outputTokens: attempt.output_tokens,

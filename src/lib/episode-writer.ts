@@ -41,6 +41,7 @@ import {
   scriptureNotesAnswered,
   type ScriptureAnswer,
 } from "./margin-notes";
+import { costOf, dollars, type Spent } from "./model-prices";
 import type { LookUpPassage } from "./passage";
 import { isNew, NEW_FOR_DAYS, type TranscribeRun } from "./transcribe";
 import { oneLine } from "./one-line";
@@ -105,6 +106,9 @@ export type EpisodeWriterIO = {
   // Opens a GitHub issue, or adds to the open one of that title. Throws when it
   // can't.
   openIssue: (title: string, body: string) => Promise<void>;
+  // What Claude's calls have used since this was last asked. Left out by the
+  // eval, which counts its own.
+  spent?: () => readonly Spent[];
   // Workflow-command log lines (::notice::, ::warning::, ::error::).
   log: (line: string) => void;
 };
@@ -198,9 +202,27 @@ export async function runEpisodeWriter(
         io.log(`::error::${error.message}`);
       }
     }
+    logSpent(episode, io);
     if (gaveUp.length > 0) failed = true;
   }
   return failed ? 1 : 0;
+}
+
+// Says what the Episode cost and which models wrote it, the only record of
+// either: its files don't hold them.
+function logSpent({ title }: WritableEpisode, io: EpisodeWriterIO): void {
+  const calls = io.spent?.() ?? [];
+  if (calls.length === 0) return;
+  const models = [...new Set(calls.map(({ model }) => model))];
+  io.log(
+    `::notice::Claude's work on "${title}" cost ${dollars(costOf(calls))}, by ${models.join(" and ")}`
+  );
+  for (const { asked, model } of calls) {
+    if (model === asked) continue;
+    io.log(
+      `::warning::${asked} declined a request for "${title}", so ${model} was tried in its place`
+    );
+  }
 }
 
 // What the branch holds for an Episode.

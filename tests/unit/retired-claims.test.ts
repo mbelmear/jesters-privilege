@@ -116,6 +116,14 @@ const RETIRED: [RegExp, string][] = [
     /\b(?:Chapters|Show notes),? with the same note\b/i,
     "under a Recap, the rest of the page has a shorter note that AI wrote it (#368)",
   ],
+  [
+    /export ANTHROPIC_API_KEY/,
+    "the eval asks for its key, and nothing exports one (retro of #368)",
+  ],
+  [
+    /(at|from|step of|before) (the )?launch \(#368\)/,
+    "the Episode writer launched on 2026-12-23 (#368)",
+  ],
 ];
 
 const LEFT_AS_WRITTEN = [
@@ -200,6 +208,8 @@ describe("retired claims", () => {
     "A new piece has a checklist: `docs/architecture.md`, Adding an AI-written piece.",
     "The Transcript is shown as-is, with a note that a machine wrote it",
     "Chapters, with the same note; Show notes, with the same note when AI wrote them",
+    "type it at a prompt: `read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY`",
+    "saving it turns the writer on, so run it at the launch (#368)",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });

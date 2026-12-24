@@ -6,7 +6,6 @@ import { droppedLinks } from "@/content/dropped-links";
 import type { ModelRequest } from "@/lib/episode-writer";
 import { isWhatWasAsked, parseReference } from "@/lib/passage";
 import {
-  costOf,
   JUDGE,
   runWriterEval,
   siteLookup,
@@ -81,13 +80,16 @@ function evalOf({
   findings = madeUp({ findings: [] }),
   confirmed = true,
   key = true,
+  keyboard = true,
   fallback,
 }: {
   cleanup?: ModelAnswer;
   writing?: ModelAnswer;
   findings?: ModelAnswer;
   confirmed?: boolean;
+  // Whether one is typed.
   key?: boolean;
+  keyboard?: boolean;
   // Answers the writing in the place of the model asked, as fallbacks do.
   fallback?: string;
 } = {}) {
@@ -96,23 +98,29 @@ function evalOf({
   const asked: { model: string; request: ModelRequest }[] = [];
   const questions: string[] = [];
   const io: WriterEvalIO = {
-    ask: key
-      ? (model, spent) => async (request) => {
-          asked.push({ model, request });
-          const tokens = { inputTokens: 1_000_000, outputTokens: 100_000 };
-          spent({ model, ...tokens });
-          if (fallback && request.job === "writing") {
-            spent({ model: fallback, ...tokens });
-          }
-          const { answer } =
-            model === JUDGE && request.system.includes("You check")
-              ? findings
-              : request.job === "cleanup"
-                ? cleanup
-                : writing;
-          if (answer instanceof Error) throw answer;
-          return answer;
-        }
+    connect: keyboard
+      ? async () =>
+          key
+            ? (model, spent) => async (request) => {
+                asked.push({ model, request });
+                const tokens = {
+                  inputTokens: 1_000_000,
+                  outputTokens: 100_000,
+                };
+                spent({ asked: model, model, ...tokens });
+                if (fallback && request.job === "writing") {
+                  spent({ asked: model, model: fallback, ...tokens });
+                }
+                const { answer } =
+                  model === JUDGE && request.system.includes("You check")
+                    ? findings
+                    : request.job === "cleanup"
+                      ? cleanup
+                      : writing;
+                if (answer instanceof Error) throw answer;
+                return answer;
+              }
+            : null
       : null,
     lookUpPassage: async () => null,
     confirm: async (question) => {
@@ -139,11 +147,19 @@ describe("runWriterEval", () => {
     expect(files).toEqual({});
   });
 
-  it("gives the estimate without a key, and stops there", async () => {
-    const { io, log, questions } = evalOf({ key: false });
+  it("runs nothing when no key is typed", async () => {
+    const { io, log, asked, files } = evalOf({ key: false });
+    expect(await runWriterEval([OPUS], [episode], io, copy)).toBe(1);
+    expect(log.at(-1)).toMatch(/No key was typed/);
+    expect(asked).toEqual([]);
+    expect(files).toEqual({});
+  });
+
+  it("gives the estimate with no keyboard, and says where to go on", async () => {
+    const { io, log, questions } = evalOf({ keyboard: false });
     expect(await runWriterEval([OPUS], [episode], io, copy)).toBe(1);
     expect(log.join("\n")).toMatch(/In all, about \$\d+\.\d\d/);
-    expect(log.at(-1)).toMatch(/ANTHROPIC_API_KEY isn't set/);
+    expect(log.at(-1)).toMatch(/your own terminal/);
     expect(questions).toEqual([]);
   });
 
@@ -276,16 +292,25 @@ describe("runWriterEval", () => {
   });
 
   it.each([
-    ["can't be reached", madeUp(new Error("overloaded"))],
-    ["answers in another shape", madeUp({ findings: "none" })],
+    [
+      "can't be reached",
+      madeUp(new Error("529 overloaded for org-made-up")),
+      "the call to Anthropic's API failed (529)",
+    ],
+    [
+      "answers in another shape",
+      madeUp({ findings: "none" }),
+      "Claude's answer isn't a list of findings",
+    ],
   ])(
     "says so when the judge %s, not that it found nothing",
-    async (_, findings) => {
-      const { io, files } = evalOf({ findings });
+    async (_, findings, why) => {
+      const { io, files, log } = evalOf({ findings });
       expect(await runWriterEval([OPUS], [episode], io, copy)).toBe(0);
       expect(tables(files["results.md"])[2]).toMatchObject({
         "Judge's findings": "0, with 1 Episode not judged",
       });
+      expect(log).toContain(`The judge gave no answer on Episode 1: ${why}`);
     }
   );
 
@@ -301,6 +326,35 @@ describe("runWriterEval", () => {
     expect(log).toContain(
       `claude-opus-4-8 judged Episode 1: ${JUDGE} declined it`
     );
+  });
+
+  it("gives the judge's cost apart from the models'", async () => {
+    const { io, files } = evalOf();
+    await runWriterEval([HAIKU, OPUS], [episode], io, copy);
+    expect(files["results.md"]).toContain("The judge cost $12.00 more.");
+  });
+
+  it("says why a model gave no answer, but not why a guard refused one, which can hold a name", async () => {
+    const { io, files } = evalOf({
+      cleanup: madeUp(cues(["Zebedee", ...RAW.slice(1)])),
+      writing: madeUp(new Error("Claude stopped before finishing")),
+    });
+    await runWriterEval([OPUS], [episode], io, copy);
+    expect(files["results.md"]).toContain(
+      `${OPUS} gave no answer to 1 of its 2 requests: Claude stopped before finishing`
+    );
+    expect(files["results.md"]).not.toContain("Zebedee");
+  });
+
+  it("posts only the status of an API error, whose message can name the account", async () => {
+    const { io, files } = evalOf({
+      writing: madeUp(new Error("429 rate limit for organization org-made-up")),
+    });
+    await runWriterEval([OPUS], [episode], io, copy);
+    expect(files["results.md"]).toContain(
+      "the call to Anthropic's API failed (429)"
+    );
+    expect(files["results.md"]).not.toContain("org-made-up");
   });
 
   it("doesn't ask the judge about a page with nothing written", async () => {
@@ -325,21 +379,6 @@ describe("runWriterEval", () => {
       runWriterEval([OPUS], [{ ...episode, misheard: [wrong] }], io, copy)
     ).rejects.toThrow(`Episode 1's misheard "${wrong.right[0]}"`);
     expect(questions).toEqual([]);
-  });
-});
-
-describe("costOf", () => {
-  // Worked by hand from Anthropic's prices of 2026-12-22.
-  it("prices Haiku by the length of its prompt", () => {
-    const call = { model: HAIKU, outputTokens: 1_000_000 };
-    expect(costOf([{ ...call, inputTokens: 100_000 }])).toBeCloseTo(0.51);
-    expect(costOf([{ ...call, inputTokens: 200_000 }])).toBeCloseTo(2.6);
-  });
-
-  it("prices an answer from a model it falls back to, and guesses at no other's", () => {
-    const call = { inputTokens: 1_000_000, outputTokens: 0 };
-    expect(costOf([{ ...call, model: "claude-opus-4-8" }])).toBeCloseTo(5);
-    expect(costOf([{ ...call, model: "claude-9" }])).toBeNull();
   });
 });
 

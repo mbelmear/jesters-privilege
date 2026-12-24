@@ -21,6 +21,7 @@ import { claudeModel } from "@/lib/claude";
 import { fetchWithTimeout } from "@/lib/download";
 import { runEpisodeWriter } from "@/lib/episode-writer";
 import { SPELLINGS } from "@/lib/hard-names";
+import type { Spent } from "@/lib/model-prices";
 import { loadTranscriptText } from "@/lib/transcript";
 import { esvLookup } from "@/worker/adapters";
 import { fileReport } from "./failed-run";
@@ -34,6 +35,7 @@ const saved = async (fileName: string) =>
 const key = process.env.ANTHROPIC_API_KEY;
 const esvKey = process.env.ESV_API_KEY;
 const pullRequest = process.env.PULL_REQUEST === "true";
+const spent: Spent[] = [];
 
 async function main(): Promise<number> {
   return runEpisodeWriter(
@@ -48,7 +50,11 @@ async function main(): Promise<number> {
         }),
       // runEpisodeWriter never asks on a pull request either; with no model to
       // ask, a bug there can't spend money.
-      model: key && !pullRequest ? claudeModel(key) : null,
+      model:
+        key && !pullRequest
+          ? claudeModel(key, { spent: (call) => spent.push(call) })
+          : null,
+      spent: () => spent.splice(0),
       lookUpPassage:
         esvKey && !pullRequest ? esvLookup(esvKey, fetchWithTimeout) : null,
       save: (fileName, text) => writeFile(inBranch(fileName), text),

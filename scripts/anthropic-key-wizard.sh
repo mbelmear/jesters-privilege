@@ -214,18 +214,16 @@ TOTAL_STAGES=5
 top=$(git rev-parse --show-toplevel)
 cd "$top"
 
-banner "Anthropic key for the Episode writer (#359)"
+banner "Anthropic key for the Episode writer"
 
 stage "Saving this key turns the writer on"
 say "The Episode writer has Claude clean each new Episode's Transcript and write"
-say "the page's other AI-written pieces. It is off until this repository has the"
+say "the page's other AI-written pieces. It is off while this repository lacks the"
 say "secret ANTHROPIC_API_KEY. From the moment you save it, the next Transcribe run"
 say "writes for any Episode in its first week, and the site publishes that with"
 say "no one reading it first (ADR 0006)."
-say "So save it as a step of the launch (#368), after a Jester approves the"
-say "voice guide, the line that says AI wrote a piece,"
-say "and the note that says AI cleaned the Transcript."
-if ! confirm "Are you ready to turn it on?"; then
+say "To renew the key, go through this again: the new one replaces the old."
+if ! confirm "Are you ready to save a key?"; then
   warn "Nothing saved. Re-run when it's time."
   exit 1
 fi
@@ -235,9 +233,13 @@ say "API use is billed to a Claude Console organization, apart from any"
 say "claude.ai plan. A workspace for this site gets its own spend limit."
 open_url "https://platform.claude.com/settings/workspaces"
 step "Sign in, or create a Console account."
+step "Check the organization is the show's own: click your initials, bottom left."
+note "  Credits belong to the organization, so anyone else in it can spend them."
 step "Click 'Create workspace', name it:  Jester's Privilege website"
-step "Click 'Create workspace' to finish."
+note "  Renewing? It's there already."
 step "Check the organization has credits (Billing, in the Console's settings)."
+step "Check auto-reload there is as you want it."
+note "  Off, the writer stops when the credits run out. On, it buys more."
 pause "Press Enter once the workspace is listed."
 
 stage "Set a monthly spend limit"
@@ -256,10 +258,10 @@ fi
 stage "Create the key and save it"
 open_url "https://platform.claude.com/keys/api-keys"
 step "Click 'Create key'. If it offers other ways to connect first, click"
-note "  'Continue with an API key'."
+note "  'Continue with an API key'. If it asks where your code runs, pick CI."
 step "Fill it in:"
 note "  Name:            jesters-privilege Transcribe workflow"
-note "  Expires:         Never (GitHub keeps it; delete it here if it leaks)"
+note "  Expires:         Never, or a date you'll renew it by"
 note "  Linked account:  your name, marked (you)"
 note "  Scope:           Jester's Privilege website"
 step "Copy the key. The Console shows it only once."
@@ -275,6 +277,18 @@ else
   fi
 fi
 set_secret ANTHROPIC_API_KEY "$ANTHROPIC_API_KEY"
+while true; do
+  ask KEY_EXPIRES "When does it expire? YYYY-MM-DD, or Enter for never:"
+  [[ -z "$KEY_EXPIRES" ]] && break
+  if renewal=$(renewal_ticket "$KEY_EXPIRES"); then
+    say "Nothing warns you before it does, so file the ticket this opens:"
+    open_url "$renewal"
+    pause "Press Enter once it's filed."
+    break
+  fi
+  warn "That isn't a date to come, like 2027-12-31."
+done
+note "Renewing? Delete the old key once a Transcribe run has used the new one."
 
 stage "Write the Episodes already out"
 say "A scheduled run writes only for Episodes in their first week. To write for"
@@ -287,6 +301,28 @@ note "To turn the writer off again: gh secret delete ANTHROPIC_API_KEY"
 pause "Press Enter to finish."
 
 finish
+}
+
+# renewal_ticket DATE prints the address of a new-issue page, filled in, for a
+# key that expires then. Fails when DATE isn't one to come.
+renewal_ticket() {
+  node -e '
+    const expires = process.argv[1];
+    const day = new Date(`${expires}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(expires) || isNaN(day)) process.exit(1);
+    if (day.toISOString().slice(0, 10) !== expires) process.exit(1);
+    const today = new Date().toISOString().slice(0, 10);
+    if (expires <= today) process.exit(1);
+    day.setUTCDate(day.getUTCDate() - 16);
+    const due = day.toISOString().slice(0, 10);
+    const by = due > today ? due : today;
+    const query = new URLSearchParams({
+      labels: "ready-for-human",
+      title: `Renew ANTHROPIC_API_KEY by ${by} (it expires ${expires})`,
+      body: "Run `scripts/anthropic-key-wizard.sh`, then delete the old key in the Claude Console once a Transcribe run has used the new one. Once it expires, new Episodes get no AI-written pieces (docs/episode-writer.md, The switch).",
+    });
+    console.log(`https://github.com/mbelmear/jesters-privilege/issues/new?${query}`);
+  ' "$1"
 }
 
 # check_key asks Anthropic about each model the writer uses (JOBS in

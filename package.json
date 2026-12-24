@@ -1,6 +1,6 @@
 {
   "name": "jesters-privilege",
-  "version": "1.13.5",
+  "version": "1.14.0",
   "private": true,
   "scripts": {
     "dev": "npm run images && npm run snapshot && next dev",
@@ -67,6 +67,7 @@
     "dropped-tests": "tsx scripts/dropped-tests.ts",
     "vulnerable-copies": "tsx scripts/vulnerable-copies.ts",
     "email-routing-check": "tsx scripts/email-routing-check.ts",
+    "check-episodes": "FEED=live tsx scripts/check-episodes.ts",
     "passage-check": "tsx scripts/passage-check.ts"
   },
   "dependencies": {
