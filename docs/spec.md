@@ -228,7 +228,7 @@ Episodes come from the Spreaker podcast feed and appear automatically. The visua
   - Each other Episode is a row: a large Episode number in the display face, then the title, date and length, two lines of its Recap (or of its Feed notes without one), and play-in-place.
   - Rows are grouped by year. Bonus and trailer Episodes get an orange label and no number. Finished Episodes show a check.
   - The archive stays a single page; search and filters are in `LATER.md`.
-- **Episode**: title, number, date and length; the Recap, with a note that AI wrote it, or an excerpt of the Feed notes without one; play, with its Episode Listen links as small icons under the player, in alphabetical order as in the footer; Chapters, with the same note; Show notes, with the same note when AI wrote them; Book cards; Transcript, with its Margin notes, which the Show notes also hold in parentheses; previous/next; Share.
+- **Episode**: title, number, date and length; the Recap, with a note that AI wrote it, or an excerpt of the Feed notes without one; play, with its Episode Listen links as small icons under the player, in alphabetical order as in the footer; Chapters, Show notes and Book cards, each with a shorter note when AI wrote it, or the Recap's when there's no Recap above; Transcript, with its Margin notes, which the Show notes also hold in parentheses; previous/next; Share.
 - Episode Listen links appear only on the home page's latest Episode and on Episode pages: not on the Episodes page's featured card or archive rows.
 - **Fools' Gallery**
   - A timeline in eras: Holy Fools, the Medieval Court, the Renaissance, the Reformation.

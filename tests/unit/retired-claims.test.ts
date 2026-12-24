@@ -112,6 +112,10 @@ const RETIRED: [RegExp, string][] = [
     /\bshown as[- ]is\b/i,
     "AI cleans the Transcript, and the page says so (ADR 0006)",
   ],
+  [
+    /\b(?:Chapters|Show notes),? with the same note\b/i,
+    "under a Recap, the rest of the page has a shorter note that AI wrote it (#368)",
+  ],
 ];
 
 const LEFT_AS_WRITTEN = [
@@ -195,6 +199,7 @@ describe("retired claims", () => {
     'through the "Try the Margin notes guard" workflow: `docs/deploy.md`, Episode writer)',
     "A new piece has a checklist: `docs/architecture.md`, Adding an AI-written piece.",
     "The Transcript is shown as-is, with a note that a machine wrote it",
+    "Chapters, with the same note; Show notes, with the same note when AI wrote them",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });

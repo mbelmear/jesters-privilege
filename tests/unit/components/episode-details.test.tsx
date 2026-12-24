@@ -83,6 +83,7 @@ describe("EpisodeDetails", () => {
   });
 
   const aiNote = content.episodePage.aiNote.text;
+  const aiNoteAgain = content.episodePage.aiNoteAgain.text;
 
   it("opens with the Episode's Recap, saying beside it that AI wrote it", () => {
     renderEpisode(["2"]);
@@ -143,7 +144,35 @@ describe("EpisodeDetails", () => {
       within(notes).getByRole("link", { name: /Summa Theologiae$/ })
     ).toHaveAttribute("href", "https://www.newadvent.org/summa/3168.htm");
     expect(notes.querySelectorAll("a[target=_blank]")).toHaveLength(3);
-    expect(notes.lastElementChild).toHaveTextContent(aiNote);
+    expect(notes.lastElementChild).toHaveTextContent(aiNoteAgain);
+  });
+
+  it("says in full that AI wrote the Recap, and in fewer words the rest", async () => {
+    const humor = findEpisode(episodes, ["4"])?.episode;
+    if (!humor) throw new Error("The fixture has no Episode 4");
+    renderEpisode(["4"], {
+      books: await getBookCards(humor),
+      transcript: await getTranscript(humor),
+    });
+    expect(screen.getAllByText(aiNote)).toHaveLength(1);
+    for (const name of ["Chapters", "Show notes", "Books"])
+      expect(screen.getByRole("region", { name })).toHaveTextContent(
+        aiNoteAgain
+      );
+  });
+
+  it("says in full that AI wrote the rest when there's no Recap to say it first", async () => {
+    const humor = findEpisode(episodes, ["4"])?.episode;
+    const notes = showNotes.get(humor?.guid ?? "");
+    if (!humor || !notes) throw new Error("The fixture has no Episode 4");
+    renderEpisode(["bonus", "listener-confessions-christmas-edition"], {
+      notes,
+      books: await getBookCards(humor),
+      transcript: await getTranscript(humor),
+    });
+    for (const name of ["Chapters", "Show notes", "Books"])
+      expect(screen.getByRole("region", { name })).toHaveTextContent(aiNote);
+    expect(screen.queryByText(aiNoteAgain)).not.toBeInTheDocument();
   });
 
   it("shows the Episode's Book cards under its Show notes, and no section without any", async () => {
@@ -178,6 +207,7 @@ describe("EpisodeDetails", () => {
     expect(notes).not.toHaveTextContent("Instagram");
     expect(notes.querySelectorAll("br")).toHaveLength(2);
     expect(notes).not.toHaveTextContent(aiNote);
+    expect(notes).not.toHaveTextContent(aiNoteAgain);
   });
 
   describe("Margin notes in the Show notes", () => {
@@ -306,7 +336,7 @@ describe("EpisodeDetails", () => {
       transcript: await getTranscript(humor),
     });
     const chapters = screen.getByRole("region", { name: "Chapters" });
-    expect(chapters).toHaveTextContent(aiNote);
+    expect(chapters).toHaveTextContent(aiNoteAgain);
     const [first, ...rest] = within(chapters).getAllByRole("link");
     expect(first).toHaveAttribute("href", "/episodes/4?t=0");
     expect(rest.length).toBeGreaterThan(2);

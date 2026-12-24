@@ -46,9 +46,10 @@ type Props = {
  * One Episode's page: its number (or bonus label), title, date, and length;
  * its Recap, with a note that AI wrote it, or its Feed notes' excerpt without
  * one; Play and Share and the Episode's Listen links; then its Chapters, where
- * it has any, its Show notes, with their Margin notes and the same note when
- * AI wrote them, its Book cards, and its Transcript, which the Chapters head
- * too; then the Episodes published just before and after it.
+ * it has any, its Show notes, with their Margin notes, and its Book cards, each
+ * with a note when AI wrote it, shorter under a Recap; then its Transcript,
+ * which the Chapters head too, and the Episodes published just before and
+ * after it.
  */
 export function EpisodeDetails({
   sequence,
@@ -64,6 +65,8 @@ export function EpisodeDetails({
   const label = episodeLabel(episode, copy);
   const playable = playableEpisode(episode);
   const notesId = useId();
+  // The Recap says in full that AI wrote it, so what follows needn't.
+  const aiNote = episode.opening.byAi ? copy.aiNoteAgain : copy.aiNote;
   return (
     <article className="mx-auto flex w-full max-w-3xl flex-col gap-10 px-4 py-12 sm:px-6 sm:py-16">
       <header className="flex flex-col gap-4">
@@ -117,7 +120,7 @@ export function EpisodeDetails({
           episode={playable}
           path={episodePath(episode)}
           chapters={transcript.chapters}
-          copy={copy}
+          copy={{ ...copy, aiNote }}
         />
       )}
 
@@ -132,11 +135,13 @@ export function EpisodeDetails({
           <div className="text-lg [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-3 [&_a:hover]:decoration-2 [&_li]:mt-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&>ol]:my-4 [&>p]:my-4 [&>ul]:my-4">
             <ShowNotesText showNotes={showNotes} copy={copy.transcript} />
           </div>
-          {showNotes.byAi && <AiNote copy={copy.aiNote} />}
+          {showNotes.byAi && <AiNote copy={aiNote} />}
         </section>
       )}
 
-      {books.length > 0 && <BookCards books={books} copy={copy} />}
+      {books.length > 0 && (
+        <BookCards books={books} copy={{ ...copy, aiNote }} />
+      )}
 
       {transcript && (
         <EpisodeTranscript
