@@ -10,6 +10,7 @@ export const episodePage = {
   aiNote: {
     text: "AI wrote this. We only supplied the folly.",
   },
+  aiNoteAgain: { text: "Also written by AI." },
   chapters: "Chapters",
   showNotes: "Show notes",
   bookCards: {
