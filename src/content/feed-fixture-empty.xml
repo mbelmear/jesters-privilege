@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  The Jester's Privilege feed before Episode 1 is published: the channel of
+  The Jester's Privilege feed with nothing published: the channel of
   feed-fixture.xml with no Episodes. `FEED=empty npm run build` builds the
   site from it, to test the coming-soon state (docs/testing.md).
 -->

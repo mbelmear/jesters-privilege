@@ -280,7 +280,7 @@ describe("the names scripts read", () => {
 });
 
 // A Jester reviews a change on the live feed's Episodes, and on the fixture's
-// when the live ones don't have what it shows yet (#371's Recap).
+// when no live one has what it shows (#371).
 describe("the preview job", () => {
   const job =
     /^ {2}preview:\n(?:(?: {4}.*)?\n)+/m.exec(

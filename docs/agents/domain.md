@@ -17,8 +17,8 @@ This repo has a single context:
 /
 ├── GLOSSARY.md
 ├── docs/adr/
-│   ├── 0001-event-sourced-orders.md
-│   └── 0002-postgres-for-write-model.md
+│   ├── 0001-static-site-rebuilt-on-schedule.md
+│   └── … (one file per decision, numbered in order)
 └── src/
 ```
 

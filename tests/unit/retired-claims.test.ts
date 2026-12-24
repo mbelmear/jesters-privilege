@@ -129,7 +129,7 @@ const RETIRED: [RegExp, string][] = [
     "main's ruleset requires a branch to be up to date before it merges (#405)",
   ],
   [
-    /\bmust pass before launch\b/i,
+    /\b(?:must pass|run) before launch\b/i,
     "the site launched on 2026-11-11 (#30); launch-check still lists drafts",
   ],
   [
@@ -141,7 +141,7 @@ const RETIRED: [RegExp, string][] = [
     "hand fixes go to the transcripts branch too (docs/episode-writer.md)",
   ],
   [
-    /\bhave what the live ones don't yet\b/i,
+    /\b(?:live|real) ones don't(?: have)?(?: yet)?,? such as a Recap\b|#371's Recap\b/i,
     "every live Episode has a Recap (#368)",
   ],
 ];
@@ -234,7 +234,10 @@ describe("retired claims", () => {
     "exits 1 while any remain. It must pass before launch (#30).",
     "**Logo**: the draft PNG for now.",
     "on a `transcripts` branch that only the workflow writes to, outside",
-    "whose made-up Episodes have what the live ones don't yet, such as a",
+    "whose made-up Episodes have what the live ones don't yet, such as a Recap",
+    "which have what the real ones don't have yet, such as a Recap (#371).",
+    "when the live ones don't have what it shows yet (#371's Recap).",
+    "Fails when draft content would go live: run before launch (#30), and",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });

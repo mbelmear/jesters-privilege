@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Stand-in for the Jester's Privilege Spreaker feed until Episode 1 is
-  published. Shaped exactly like the Polemical with Dan Collins feed, which the
+  Stand-in for the Jester's Privilege Spreaker feed, which tests read in its
+  place (docs/deploy.md). Shaped exactly like the Polemical with Dan Collins feed, which the
   same producer publishes. The Episodes and Feed notes are draft copy.
 
   For real Spreaker files (Feed notes, WebVTT Transcripts), read Polemical's

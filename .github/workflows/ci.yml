@@ -164,7 +164,7 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
 
-  # The site before Episode 1: a full build from the empty feed, which fails
+  # The site with no Episodes: a full build from the empty feed, which fails
   # if any route can't export with no Episodes, then the coming-soon journey.
   e2e-empty-feed:
     name: Playwright, empty feed (Chromium, WebKit)
