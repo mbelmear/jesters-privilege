@@ -69,6 +69,8 @@ Try a new or changed guard, or a change to what it reads (the Feed notes, the Tr
 
 ### Before review: a sample of AI writing
 
+A PR that changes a prompt or a job's model also needs the eval's counts in its body, and it costs money, so ask Michael to run it (`docs/episode-writer.md`, The eval).
+
 A PR that changes what the AI is asked to write (a new piece, its length, its tone) shows a Jester a sample before its first review, while a change is still cheap. Write it by hand, following the PR's own prompt, from a live Episode's real Feed notes and Transcript (`git ls-tree --name-only origin/transcripts` lists the Transcripts; `git show "origin/transcripts:<file>"` prints one), and pass it through the piece's guard. Post it as a PR comment of its own, with a link to it in your reply to Michael, labelled as a hand-written sample that won't publish, and ask whether its length and tone are what they want.
 
 A fixture's made-up text shows the layout, not what the AI will write.

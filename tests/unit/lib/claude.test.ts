@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-import { claudeModel, JOBS } from "@/lib/claude";
+import { claudeModel, JOBS, type Spent } from "@/lib/claude";
 import type { ModelJob } from "@/lib/episode-writer";
 import { fakeFetch, madeUpResponse } from "../../fake-fetch";
 
@@ -20,12 +20,13 @@ const message = ({
   content = [{ type: "text", text: '{"recap":"One. Two."}' }],
   stop_reason = "end_turn",
   stop_details = null,
+  usage = { input_tokens: 1, output_tokens: 1 },
 }: {
   content?: Block[];
   stop_reason?: string;
   stop_details?: object | null;
+  usage?: object;
 } = {}) => {
-  const usage = { input_tokens: 1, output_tokens: 1 };
   const events = [
     {
       type: "message_start",
@@ -93,7 +94,7 @@ describe("claudeModel", () => {
       "server-side-fallback-2026-07-01"
     );
     expect(JSON.parse(String(init?.body))).toMatchObject({
-      model: "claude-opus-5-5",
+      model: "claude-opus-5-6",
       stream: true,
       system: request.system,
       messages: [{ role: "user", content: request.prompt }],
@@ -108,9 +109,59 @@ describe("claudeModel", () => {
     const fetch = fakeFetch(() => message());
     await ask("cleanup");
     expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toMatchObject({
-      model: "claude-sonnet-5-5",
+      model: "claude-opus-5-6",
       max_tokens: 128_000,
     });
+  });
+
+  it("asks the model an eval names with the job's own settings, and says what the call used", async () => {
+    const fetch = fakeFetch(() => message());
+    const spent: Spent[] = [];
+    await claudeModel(KEY, {
+      model: "claude-haiku-5-5",
+      spent: (call) => spent.push(call),
+    })({ ...request, job: "cleanup" });
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toMatchObject({
+      model: "claude-haiku-5-5",
+      max_tokens: 128_000,
+    });
+    expect(spent).toEqual([
+      { model: "claude-haiku-5-5", inputTokens: 1, outputTokens: 1 },
+    ]);
+  });
+
+  it("says what each model used when one declined and another answered, even if that one declines too", async () => {
+    const attempt = (type: string, model: string, tokens: number) => ({
+      type,
+      model,
+      input_tokens: tokens,
+      output_tokens: tokens,
+    });
+    fakeFetch(() =>
+      message({
+        stop_reason: "refusal",
+        content: [],
+        usage: {
+          input_tokens: 7,
+          output_tokens: 7,
+          iterations: [
+            attempt("message", "claude-opus-5-5", 5),
+            attempt("fallback_message", "claude-opus-4-8", 7),
+          ],
+        },
+      })
+    );
+    const spent: Spent[] = [];
+    await expect(
+      claudeModel(KEY, { spent: (call) => spent.push(call) })({
+        ...request,
+        job: "writing",
+      })
+    ).rejects.toThrow("Claude declined");
+    expect(spent).toEqual([
+      { model: "claude-opus-5-5", inputTokens: 5, outputTokens: 5 },
+      { model: "claude-opus-4-8", inputTokens: 7, outputTokens: 7 },
+    ]);
   });
 
   it("reads past the thinking and the mark a fallback leaves", async () => {
