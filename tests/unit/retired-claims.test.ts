@@ -124,6 +124,26 @@ const RETIRED: [RegExp, string][] = [
     /(at|from|step of|before) (the )?launch \(#368\)/,
     "the Episode writer launched on 2026-12-23 (#368)",
   ],
+  [
+    /\bturns it on once #338 merges\b/,
+    "main's ruleset requires a branch to be up to date before it merges (#405)",
+  ],
+  [
+    /\b(?:must pass|run) before launch\b/i,
+    "the site launched on 2026-11-11 (#30); launch-check still lists drafts",
+  ],
+  [
+    /\bthe draft PNG for now\b/i,
+    "the logo is Aaron's set in public/brand/, light and dark (#55)",
+  ],
+  [
+    /\btranscripts`? branch that only the workflow writes to\b/i,
+    "hand fixes go to the transcripts branch too (docs/episode-writer.md)",
+  ],
+  [
+    /\b(?:live|real) ones don't(?: have)?(?: yet)?,? such as a Recap\b|#371's Recap\b/i,
+    "every live Episode has a Recap (#368)",
+  ],
 ];
 
 const LEFT_AS_WRITTEN = [
@@ -210,6 +230,14 @@ describe("retired claims", () => {
     "Chapters, with the same note; Show notes, with the same note when AI wrote them",
     "type it at a prompt: `read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY`",
     "saving it turns the writer on, so run it at the launch (#368)",
+    "(Michael turns it on once #338 merges), the second must merge",
+    "exits 1 while any remain. It must pass before launch (#30).",
+    "**Logo**: the draft PNG for now.",
+    "on a `transcripts` branch that only the workflow writes to, outside",
+    "whose made-up Episodes have what the live ones don't yet, such as a Recap",
+    "which have what the real ones don't have yet, such as a Recap (#371).",
+    "when the live ones don't have what it shows yet (#371's Recap).",
+    "Fails when draft content would go live: run before launch (#30), and",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });

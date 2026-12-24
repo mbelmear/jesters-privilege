@@ -60,7 +60,7 @@ Before pointing the live feed at a new address, run `npm run try-feed -- <feed u
 
 Copy awaiting the Jesters' words is marked `draft: true` in `src/content/`. Preview builds set `SITE_ENV=preview`, so a page that uses draft content shows a DRAFT ribbon there (and under `next dev`); production builds never show it.
 
-`npm run launch-check` lists every draft that would go live (it reads the live feed, as production does) and exits 1 while any remain. It lists the drafts of the checkout it runs from, and warns first if that checkout is behind `origin/main`. It must pass before launch (#30).
+`npm run launch-check` lists every draft that would go live (it reads the live feed, as production does) and exits 1 while any remain. It lists the drafts of the checkout it runs from, and warns first if that checkout is behind `origin/main`.
 
 `scripts/smoke-check.sh` lists what the smoke check confirms on production after each deploy. It compares the whole live `/build-manifest.json` with the `out/build-manifest.json` just built, because a deploy the feed check started rebuilds the commit already live.
 
@@ -145,11 +145,6 @@ Create a GitHub deployment environment named `production` with a deployment bran
 
 Create the preview Worker once with a maintainer credential that can create Workers, using a local build and `npx wrangler deploy --config wrangler.preview.jsonc`. Configure a separate Turnstile widget for the preview hostnames. Give the preview account-owned API token the Workers Editor role scoped specifically to `jesters-privilege-preview`. Verify the token cannot list deployments for the production Worker and can upload preview versions. Both Workers deliver test or real Submissions to the show's verified inbox, so identify test Submissions when testing the preview.
 
-### Credential cutover
-
-1. Populate the new secrets and confirm the preview build and Speak Freely on the PR before merging. Use a fresh production Cloudflare token for the new environment. Keep its value only in that environment.
-2. Merge through the normal PR gate during a monitored deployment window. Confirm the automatic production deploy and smoke check succeed, then remove the old repository-level `CLOUDFLARE_API_TOKEN`, `TURNSTILE_SITE_KEY`, and `TURNSTILE_SECRET_KEY`. Keep the repository-level `CLOUDFLARE_ACCOUNT_ID` for Nightly’s Email Routing check. Revoke the old shared Cloudflare token and rotate the production Turnstile secret if it was previously shared with previews. Verify a production deploy and a test Submission after rotation.
-
 The site key goes into the Speak Freely page at build time. CI and local builds use Turnstile's always-pass test key (`src/lib/turnstile.ts`). Each workflow uploads its matching secret key to its Worker. Only production uses the repository variable `WEB_ANALYTICS_TOKEN` to load the analytics beacon (`src/lib/analytics.ts`).
 
 ## Rolling back
@@ -181,7 +176,7 @@ npm version <major|minor|patch> --no-git-tag-version   # updates both files
 
 The `PR gate` refuses a PR whose `package.json` version isn't exactly one step above main's (`x.y.z+1`, `x.y+1.0` or `x+1.0.0`), or whose `package-lock.json` version differs from it, naming what it found and the command that sets a right one (`src/lib/pr-gate/version-step.ts`; `docs/merging.md`, What the gate refuses). The bump is one per PR, not one per commit: the pre-commit hook refuses a staged version that isn't `x.y.z`, or is more than one step, or a step down, from both the version where the branch began (its merge-base with `origin/main`) and `origin/main`'s, so taking main's version in a merge of main passes. It also refuses a `package.json` it can't read, staged or at either of those commits, a version there that isn't `x.y.z`, and a branch that shares no commit with `origin/main` (`scripts/version-step.ts`). Before a first commit, or with no `origin/main`, it passes and the gate still checks the PR; after merging a main newer than your `origin/main`, run `git fetch` before committing.
 
-Two PRs opened at the same version collide: once one merges, the other is no step above main. With **Require branches to be up to date before merging** on in the `Protect main` ruleset (Michael turns it on once #338 merges), the second must merge `origin/main` first, taking main's version where the two conflict, and the gate then has it bump again. Without it, both can merge, and only the release job (below) catches it. A commit that changes only the version in those two files keeps the review, as a clean merge of main does (`docs/merging.md`, Pushes after a review).
+Two PRs opened at the same version collide: once one merges, the other is no step above main. **Require branches to be up to date before merging** is on in the `Protect main` ruleset, so the second must merge `origin/main` first, taking main's version where the two conflict, and the gate then has it bump again. A commit that changes only the version in those two files keeps the review, as a clean merge of main does (`docs/merging.md`, Pushes after a review).
 
 Dependabot can't bump the version itself, so before its PR merges, the session that reviews it adds the patch bump on its branch, with the command above, and pushes. That commit keeps the review too.
 

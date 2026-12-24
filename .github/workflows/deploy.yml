@@ -92,7 +92,7 @@ jobs:
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/image-cache
       # One build for each preview: the real Episodes, then the fixture's,
-      # which have what the real ones don't have yet, such as a Recap (#371).
+      # which have what the real ones may not, such as a bonus (#371).
       - run: |
           npm run build
           mv out out-live

@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { microcopy } from "@/content/microcopy";
 import { scrollThrough } from "./hero-story";
 
-// The site before Episode 1 is published. These run only against a build
+// The site with no Episodes. These run only against a build
 // from the empty feed (`npm run test:e2e:empty-feed`, docs/testing.md);
 // that build succeeding is itself the check that every route exports with
 // no Episodes.

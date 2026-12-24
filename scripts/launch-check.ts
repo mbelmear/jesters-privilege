@@ -1,5 +1,5 @@
-// Fails when draft content would go live: run before launch (#30), and before
-// any deploy once the Jesters' words are all in. Usage: npm run launch-check
+// Fails when draft content would go live: run before any
+// deploy. Usage: npm run launch-check
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { content } from "@/content";
