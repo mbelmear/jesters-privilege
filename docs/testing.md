@@ -163,7 +163,7 @@ CI retries a failed test twice, so a flaky test leaves its run green. Three repo
 | `tests/e2e/flaky-reporter.ts`        | passed only on a retry, with its error | fails      |
 | `tests/e2e/unchecked-reporter.ts`    | passed with an `unchecked` annotation  | warns      |
 
-On other CI runs all three warn: `nightly.yml` sets `NEAR_TIMEOUT_FAILS` and `FLAKY_FAILS`. `npm run dropped-tests` also warns on a pull request, naming any browser test the base has and the head doesn't; a rename shows as a drop too. It needs `out/`.
+Nightly fails because `nightly.yml` sets `NEAR_TIMEOUT_FAILS` and `FLAKY_FAILS`; on other CI runs all three warn. `npm run dropped-tests` also warns on a pull request, naming any browser test the base has and the head doesn't; a rename shows as a drop too. It needs `out/`.
 
 When a run fails, or a test passes only on a retry, the run keeps its HTML report as `playwright-report` (`playwright-report-empty-feed` from the empty-feed job). A failure that won't reproduce locally is usually timing, so read its trace:
 
@@ -207,7 +207,7 @@ npm run lighthouse -- /styleguide/paintings.html   # only the pages named
 
 ### The budget
 
-The budget lives in `lighthouserc.json`. Each figure is asserted on its median across the three runs (`aggregationMethod: "median"`), so give a new assertion that too: Lighthouse CI's default asserts on the best run.
+The budget lives in `lighthouserc.json`. Each figure is asserted on its median across the three runs (`aggregationMethod: "median"`), so give a new `assertMatrix` entry that too: Lighthouse CI's default asserts on the best run.
 
 | Measure                  | Budget                                    |
 | ------------------------ | ----------------------------------------- |
@@ -330,7 +330,7 @@ npm run lint:zizmor         # zizmor on .github: template injection, permissions
 The pre-commit hook does this, then runs `npm run check`:
 
 - it refills `//` comment paragraphs past 80 columns anywhere in a staged `.ts`, `.tsx` or `.mjs` file (`scripts/rewrap-comments.ts`), and formats staged files with Prettier;
-- it refuses staged conflict markers (`scripts/no-conflict-markers.sh`), a comment too wide in any tracked file (`tests/unit/comment-width.test.ts`), and a version that isn't `x.y.z`, or is a step down or more than one step up from both where the branch began and `origin/main` (`scripts/version-step.ts`; `docs/deploy.md`, Versions);
+- it refuses staged conflict markers (`scripts/no-conflict-markers.sh`), a comment too wide in any tracked `.ts`, `.tsx` or `.mjs` file (`tests/unit/comment-width.test.ts`), and a version that isn't `x.y.z`, or is a step down or more than one step up from both where the branch began and `origin/main` (`scripts/version-step.ts`; `docs/deploy.md`, Versions);
 - it runs the workflow, shell, actions and zizmor linters on the staged files each covers (`.lintstagedrc`).
 
 ## Dependency advisories
