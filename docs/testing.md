@@ -360,7 +360,7 @@ A session opens with the repo's open Dependabot alerts, and apart from them thos
 5. **Lighthouse** with the mobile budget
 6. **Dropped browser tests**, on pull requests only, which warns without failing
 
-**Docs-only pull requests.** One changing only `docs/**` or top-level `*.md` (`scripts/docs-only.sh`) runs jobs 1 and 2 and skips the rest, along with its preview; main's required checks count a skipped job as passed. The whole PR is judged on each push. A push to `main` always runs every job but the last. If a test or build step starts reading a file under `docs/` or top-level Markdown, change the script's patterns with it; until then, a docs-only PR that breaks it fails only after merging.
+**Docs-only pull requests.** One changing only `docs/**`, top-level `*.md` or the site's version (`scripts/docs-only.sh`) runs jobs 1 and 2 and skips the rest, along with its preview; main's required checks count a skipped job as passed. The whole PR is judged on each push. A push to `main` always runs every job but the last. If a test or build step starts reading a file under `docs/` or top-level Markdown, change the script's patterns with it; until then, a docs-only PR that breaks it fails only after merging.
 
 **The Actions allowlist.** GitHub refuses a run that uses any action but its own and those matching the patterns in Settings → Actions, copied in `.github/allowed-actions.json`. The run ends in `startup_failure` before any job starts, with no logs; its web page gives the reason, under Annotations.
 

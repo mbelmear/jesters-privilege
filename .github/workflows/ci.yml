@@ -52,8 +52,8 @@ jobs:
       - if: github.event_name == 'pull_request'
         run: npm run vulnerable-copies -- HEAD^1
 
-  # Is this pull request only docs/** and top-level Markdown, which nothing built
-  # or browser-tested reads? The jobs below skip if so. They skip by `if:`,
+  # Does this pull request change nothing the build or browser tests need to run
+  # for (scripts/docs-only.sh)? The jobs below skip if so. They skip by `if:`,
   # not the workflow's `paths-ignore`, because main's required checks count a
   # skipped job as passed and wait forever for one that never starts.
   #

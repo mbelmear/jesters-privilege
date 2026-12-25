@@ -16,6 +16,10 @@ import { phraseHits } from "../phrase-hits";
 // history, so they're left as written.
 const RETIRED: [RegExp, string][] = [
   [
+    /\bonly `?docs\/\*\*`? (?:or|and) top-level\b/i,
+    "a docs-only PR may bump the site's version too (scripts/docs-only.sh)",
+  ],
+  [
     /\bfeed (?:check )?every 2 hours|every 2 hours,? the feed check|checks the (?:podcast )?feed every 2 hours/i,
     "the Worker starts the feed check hourly; GitHub's 2-hourly schedule is its backstop (ADR 0004)",
   ],
@@ -176,6 +180,8 @@ describe("retired claims", () => {
   // Written as #302's reviews found them, and as the hooks' headers were.
   it.each([
     "checks the podcast feed every 2 hours and rebuilds",
+    "one that changes only `docs/**` or top-level Markdown skips the build",
+    "Is this pull request only docs/** and top-level Markdown, which nothing built",
     "Every 2 hours the feed check deploys only when",
     "so release day means pressing Run workflow",
     "Half an hour after each feed check, Transcribe finds",

@@ -81,7 +81,7 @@ describe("docs-only", () => {
     ["Markdown below the top level", ["src/content/notes.md"]],
     ["a workflow", [".github/workflows/ci.yml"]],
     ["a folder whose name starts with docs", ["docs-site/index.html"]],
-    ["a top-level file that isn't Markdown", ["package.json"]],
+    ["a top-level file that isn't Markdown", ["next.config.ts"]],
     ["a name git quotes, which is simply a full run", ["docs/café.md"]],
   ])("says false for %s", (_, files) => {
     const head = r.commit(...files);
@@ -90,6 +90,72 @@ describe("docs-only", () => {
 
     expect(result.status).toBe(0);
     expect(result.stdout).toBe("false\n");
+  });
+
+  describe("with package.json and its lockfile", () => {
+    const save = (file: string, value: unknown) =>
+      writeFileSync(join(r.dir, file), JSON.stringify(value, null, 2));
+    // `more` is spread over package.json, `lodash` is the locked dependency's
+    // version, as npm version leaves both files.
+    const saveVersion = (version: string, more = {}, lodash = "4.17.21") => {
+      save("package.json", { name: "site", version, ...more });
+      save("package-lock.json", {
+        name: "site",
+        version,
+        packages: {
+          "": { name: "site", version },
+          "node_modules/lodash": { version: lodash },
+        },
+      });
+    };
+    beforeEach(() => {
+      saveVersion("1.0.0");
+      base = r.commit();
+    });
+
+    it("says true for docs and the version bump every PR makes", () => {
+      saveVersion("1.0.1");
+      const head = r.commit("docs/plan.md");
+
+      const result = r.docsOnly(base, head);
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toBe("true\n");
+    });
+
+    it.each([
+      [
+        "package.json changes more than its version",
+        () => saveVersion("1.0.1", { scripts: { build: "next build" } }),
+      ],
+      [
+        "the lockfile changes a dependency's version",
+        () => saveVersion("1.0.1", {}, "4.17.22"),
+      ],
+      [
+        "a version file is deleted",
+        () => rmSync(join(r.dir, "package-lock.json")),
+      ],
+      [
+        "a version file stops being JSON",
+        () => writeFileSync(join(r.dir, "package.json"), "{"),
+      ],
+      [
+        "code changes beside the version",
+        () => {
+          saveVersion("1.0.1");
+          writeFileSync(join(r.dir, "next.config.ts"), "");
+        },
+      ],
+    ])("says false when %s", (_, change) => {
+      change();
+      const head = r.commit("docs/plan.md");
+
+      const result = r.docsOnly(base, head);
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toBe("false\n");
+    });
   });
 
   it("says false for a file moved from elsewhere into docs/", () => {
