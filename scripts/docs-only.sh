@@ -2,8 +2,10 @@
 # Print "true" if the only files that differ between two commits are under
 # docs/ or top-level Markdown, which nothing built or browser-tested reads, or
 # are package.json and its lockfile with only the site's version changed, which
-# every PR bumps (docs/deploy.md, Versions), and "false" otherwise. CI and the
-# preview skip their build and browser jobs on true (docs/testing.md, In CI).
+# every PR bumps (docs/deploy.md, Versions), and "false" otherwise. The build
+# only copies the version into build-manifest.json, and the PR gate checks it.
+# CI and the preview skip their build and browser jobs on true
+# (docs/testing.md, In CI).
 # Usage: scripts/docs-only.sh <base> <head>
 set -euo pipefail
 
@@ -12,7 +14,8 @@ if (($# != 2)); then
   exit 2
 fi
 
-# A version file at a commit, without the site's version.
+# A version file at a commit, without the site's version, as withoutVersion in
+# scripts/pr-gate-git.ts reads it; jq, since the CI job installs no packages.
 without_version() {
   git show "$1:$2" | jq 'del(.version, .packages[""]?.version)'
 }
