@@ -80,8 +80,9 @@ Specs live in `tests/e2e/`. Projects are named `<browser>-<size>`, so `--project
 
 ### The page sweep
 
-`tests/e2e/sweep.spec.ts` checks what must be true everywhere, on the 404 page and each page in `out/` that search engines may list, so a new public page is swept without being listed: axe in both themes, nothing animating without end under reduced motion, and no overflow at 320 px. It also scans the style guide's buttons while hovered (desktop projects only, since the emulated phones report no hover) and each state of the player (phone projects only, as is the 320 px check).
+`tests/e2e/sweep.spec.ts` checks what must be true everywhere, on the 404 page and each page in `out/` that search engines may list, so a new public page is swept without being listed: axe in both themes, nothing animating without end under reduced motion, and no overflow at 320 px. It also scans the style guide's buttons while hovered (desktop projects only, since the emulated phones report no hover, and Firefox's phone project would only copy its desktop one) and each state of the player (phone projects only, as is the 320 px check).
 
+- **A page the sweep doesn't reach** (a `noindex` one, or the empty-feed build's) gets its own axe scan and phone-width overflow check in its spec.
 - **While building something a page shows, scan that page as soon as it builds**, before looking at screenshots: `npx playwright test tests/e2e/sweep.spec.ts --project=chromium-phone -g '/episodes/4 '` takes a few seconds.
 - **To show an axe check can still fail**, force poor contrast on an element with text: set `color`, `background` and `transition: none`, each `!important`, on it and its descendants (`[data-hovered], [data-hovered] *`). axe's contrast rule skips an element with no text, and a child's own color or a running transition hides the forced one.
 - **To sweep the real content**, run `FEED=live npm run build` first. One check then fails: the one that the fixture's Bonus and Trailer pages exist.
@@ -104,7 +105,7 @@ That build is the only check that every route still exports with no Episodes, si
 
 ### Timing and motion
 
-CI's runners are slower than a laptop, and its WebKit sometimes renders no frames for most of a second, so a test of motion reads frames, never milliseconds or a fixed count of frames.
+CI's runners are slower than a laptop, and its WebKit sometimes renders no frames for most of a second, so a test that an animation finishes at once reads every frame, never a number of milliseconds or a fixed count of frames.
 
 **To test that an animation finishes at once**, as "Motion animations finish at once" in `tests/e2e/styleguide.spec.ts` and the mobile menu's reduced-motion test in `tests/e2e/shell.spec.ts` do:
 
@@ -114,7 +115,7 @@ CI's runners are slower than a laptop, and its WebKit sometimes renders no frame
 4. A move seen across a frame gap of half the animation's length or more proves nothing: replay and read again, up to three tries.
 5. If the animation is so short that no try may be quick enough, as the menu's 200 ms slide is, pass with an `unchecked` annotation, which `tests/e2e/unchecked-reporter.ts` names.
 
-`npm run under-load` doesn't reproduce those frame gaps, so a timing test whose animation is under about 400 ms, twice CI WebKit's gap of about 200 ms, waits for its PR's CI before review.
+`npm run under-load` doesn't reproduce those frame gaps, so a timing test whose animation is under about 400 ms, twice the gap of about 200 ms CI's WebKit shows as the menu opens, waits for its PR's CI before review.
 
 **To show an element moves in**, read its position as it enters the page, before any frame is drawn, with the same `MutationObserver`, then `expect.poll` until it comes to rest, as "slides in with Motion" in `tests/e2e/shell.spec.ts` does. Don't wait for a frame partway through: a busy browser can draw none until the slide ends.
 
@@ -162,7 +163,7 @@ CI retries a failed test twice, so a flaky test leaves its run green. Three repo
 | `tests/e2e/flaky-reporter.ts`        | passed only on a retry, with its error | fails      |
 | `tests/e2e/unchecked-reporter.ts`    | passed with an `unchecked` annotation  | warns      |
 
-On other CI runs all three warn. `npm run dropped-tests` also warns on a pull request, naming any browser test the base has and the head doesn't; a rename shows as a drop too. It needs `out/`.
+On other CI runs all three warn: `nightly.yml` sets `NEAR_TIMEOUT_FAILS` and `FLAKY_FAILS`. `npm run dropped-tests` also warns on a pull request, naming any browser test the base has and the head doesn't; a rename shows as a drop too. It needs `out/`.
 
 When a run fails, or a test passes only on a retry, the run keeps its HTML report as `playwright-report` (`playwright-report-empty-feed` from the empty-feed job). A failure that won't reproduce locally is usually timing, so read its trace:
 
@@ -173,7 +174,7 @@ npm run trace -- playwright-report/<run-id>/data/<hash>.zip   # one zip per fail
 
 `npm run trace` names the test, then prints one timeline of steps, actions, console messages, page errors, failed requests and screencast frames. Each frame row gives its image's path: open the frames around the failing step.
 
-For a test that passed on a retry, the report's only trace is of the first retry (`trace: "on-first-retry"`), which usually passed. For a trace of the failure, rerun the test locally with `--repeat-each=20 --trace=retain-on-failure`, then `npm run trace -- test-results/<folder>/trace.zip`.
+For a test that passed on a retry, the report's only trace is of the first retry (`trace: "on-first-retry"` in `playwright.config.ts`), which usually passed. For a trace of the failure, rerun the test locally with `--repeat-each=20 --trace=retain-on-failure`, then `npm run trace -- test-results/<folder>/trace.zip`.
 
 A scheduled Nightly that fails opens an issue titled "Nightly is failing", or comments on the open one. `npm run report-nightly -- --dry-run` prints what it would say for the newest failed run. To preview a change to one job's advice, add `--failed-job "<job name>"` (repeatable), which doesn't ask GitHub.
 
@@ -189,7 +190,7 @@ npm run site:compare -- <before> out
 
 Use the same `FEED` on both sides, and run it for each feed the change could affect. It exits 0 only if both builds hold the same things, and otherwise names each file and the part of the page that changed. What it can't judge:
 
-- **It ignores** the build ID, the version and commit in `build-manifest.json`, and how Next and React order a page's code, head tags and streamed data (`src/lib/site-diff.ts`). So a change that only moves values around in that data passes unless the page's HTML shows it.
+- **It ignores** the build ID, the version and commit in `build-manifest.json`, and how Next and React order a page's code, head tags and streamed data (`src/lib/site-diff.ts`). So a change that only moves values around in that data, or drops a repeat of a whole object, passes unless the page's HTML shows it.
 - **A refactor of client code** always changes `_next/` chunks: use the browser tests and `npm run screenshots:compare` instead.
 
 If the branch has already changed, run `npm run build-main` from the ticket's worktree with the same `FEED`. It builds main's side in a worktree beside it (`../jp-355-main` for `jp-355`), and prints where, the screenshots command to run there, and the command that removes it (`scripts/build-main.sh`).
@@ -206,7 +207,7 @@ npm run lighthouse -- /styleguide/paintings.html   # only the pages named
 
 ### The budget
 
-The budget lives in `lighthouserc.json`. Each figure is asserted on its median across the three runs.
+The budget lives in `lighthouserc.json`. Each figure is asserted on its median across the three runs (`aggregationMethod: "median"`), so give a new assertion that too: Lighthouse CI's default asserts on the best run.
 
 | Measure                  | Budget                                    |
 | ------------------------ | ----------------------------------------- |
@@ -225,7 +226,7 @@ The four pages on 3.6 s are `/`, `/gallery.html`, `/styleguide/paintings.html`, 
 
 - **Before changing a budget**, read `docs/lighthouse-history.md`, which has the measurements behind each one.
 - **When a page is added**, add its URL to `ci.collect.url`. It takes 3.2 s. If CI's runs of it then swing across 3.2 s on unchanged bytes, add its path to the pattern in both LCP entries of `assertMatrix`, and its budget to `tests/unit/lib/lighthouse.test.ts`, which fails if a page matches both entries or neither.
-- **A blocking-time failure on `/` that falls run by run** points to the runner warming up. `scripts/lighthouse.sh` runs `/` once first, unmeasured, for that, so such a failure means the warm-up didn't cover it.
+- **A blocking-time failure on `/` that falls run by run** points to the runner warming up, though nothing has tested it. `scripts/lighthouse.sh` runs `/` once first, unmeasured, for that, so such a failure means the warm-up didn't cover it.
 
 ### Comparing a change with main
 
@@ -252,7 +253,7 @@ A page the base doesn't have shows "–" on its side.
 
 ### Finding where the bytes come from
 
-- **Markup drawn by a Server Component is paid for twice**: in the HTML, and in the data React reads to take the page over. So the header and footer draw a large outline from a symbol in `public/icons/` with `<use>`, and `tests/unit/components/mark.test.ts` fails on one drawn inline past 2,500 characters.
+- **Markup drawn by a Server Component is paid for twice**: in the HTML, and in the data React reads to take the page over. So a large outline in the header or footer, such as the Amazon Music wordmark's, is a symbol in `public/icons/` drawn with `<use>`; `tests/unit/components/mark.test.ts` fails on a Listen or social mark drawn inline past 2,500 characters.
 - **To estimate a page's document** before a full comparison, gzip it from the build on each side: `gzip -c out/404.html | wc -c`.
 - **To see which modules make up a page's early script**, run `npx next analyze --output`, then `npx next analyze export --route /styleguide/home/simple` for JSON Lines. Each `part` record gives one source file's `compressed_size` in one output file. A `group` of kind `bootstrap` or `render_dependent` lists the outputs loaded up front, `async` those loaded later. Sizes are gzipped per module, so they add up to more than the transfer.
 - **Most early script is React and Next.js** (about 131 KB of 164 KB on #94's build), a floor no app change moves. `.out-of-scope/early-bytes-floor.md` lists what else was tried and left alone.
@@ -282,7 +283,7 @@ It prints the range of each page's early bytes beside its times: a page whose by
 Every image the content shows is a file under `public/` with its pixel size in the content record. `npm run images` (run by `build` and `dev`, `scripts/images.ts`) makes its responsive set in `public/images/`: AVIF and WebP at each width next/image asks for, plus a portrait crop around a painting's focal point for phones. The build fails if:
 
 - a file is missing or its size doesn't match the content;
-- a painting's AVIF that a phone would fetch passes 180 KB (`src/lib/phone-budget.ts`). "Phone" means one held upright, up to 430 CSS px wide; the larger files one gets turned sideways aren't checked.
+- a painting's AVIF that a phone would fetch passes 180 KB (`src/lib/phone-budget.ts`). "Phone" means one held upright, up to 430 CSS px wide; the larger files one gets turned sideways aren't checked. The encoding settings there aim for about 150 KB at most on a 3× screen.
 
 Making them all takes about 13 minutes on a CI runner, so a job that builds restores them first (`.github/actions/image-cache`). `scripts/images.ts` stamps each folder with what made it and remakes any that differ, so an old cache can't ship a stale image.
 
@@ -326,11 +327,11 @@ npm run lint:zizmor         # zizmor on .github: template injection, permissions
 - **`lint:actions`** refuses a `run:` block in any shell but bash or sh. CI runs it from the unit tests (`tests/unit/scripts/shellcheck-actions.test.ts`), since the **Lint workflows** job installs no packages.
 - **`lint:zizmor`** runs offline in CI and the commit hook. Nightly's **zizmor (online)** job also checks each action against GitHub's security advisories, and a hash-pinned action's commit against its repository. When it reports a finding, update the action, or judge it safe: an inline `# zizmor: ignore[rule]` with its reason alongside. `.github/zizmor.yml` holds this repo's rules. zizmor doesn't flag a secret in a workflow's or job's `env`; `tests/unit/scripts/workflows.test.ts` does.
 
-The pre-commit hook works on staged files, then runs `npm run check`:
+The pre-commit hook does this, then runs `npm run check`:
 
-- it refills `//` comment paragraphs past 80 columns anywhere in a staged `.ts`, `.tsx` or `.mjs` file (`scripts/rewrap-comments.ts`), and formats with Prettier;
-- it refuses conflict markers (`scripts/no-conflict-markers.sh`), a comment too wide (`tests/unit/comment-width.test.ts`), and a version that is a step down, or more than one step up (`scripts/version-step.ts`; `docs/deploy.md`, Versions);
-- it runs each linter above on the files it covers (`.lintstagedrc`).
+- it refills `//` comment paragraphs past 80 columns anywhere in a staged `.ts`, `.tsx` or `.mjs` file (`scripts/rewrap-comments.ts`), and formats staged files with Prettier;
+- it refuses staged conflict markers (`scripts/no-conflict-markers.sh`), a comment too wide in any tracked file (`tests/unit/comment-width.test.ts`), and a version that isn't `x.y.z`, or is a step down or more than one step up from both where the branch began and `origin/main` (`scripts/version-step.ts`; `docs/deploy.md`, Versions);
+- it runs the workflow, shell, actions and zizmor linters on the staged files each covers (`.lintstagedrc`).
 
 ## Dependency advisories
 
@@ -369,7 +370,7 @@ A session opens with the repo's open Dependabot alerts, and apart from them thos
 **Nightly** (`.github/workflows/nightly.yml`) can also be started by hand from the Actions tab. It runs:
 
 - the Playwright suite on Firefox;
-- zizmor online, which also runs on a pull request that changes anything under `.github`;
+- zizmor online, which also runs on a pull request that changes anything under `.github`, where a finding shows red without blocking the merge, as it isn't a required check;
 - the Email Routing check (`npm run email-routing-check`; `docs/deploy.md`, Account prerequisites) and the Passage check (`npm run passage-check`; `docs/deploy.md`, Passage endpoint), which also run on a pull request that changes either's files or `wrangler.jsonc`.
 
 A pull request that changes its failure report previews it against the newest failed run.
@@ -382,7 +383,7 @@ A pull request that changes its failure report previews it against the newest fa
 **Where CI's time goes.** Measure before and after a change meant to speed CI up:
 
 - `npm run ci-times` prints recent runs with each job's minutes and every step over 60 s (`--limit`, `--branch`, `--job`, `--slow <seconds>`, `--workflow nightly.yml`). A re-run's total spans the wait before it, so compare first attempts.
-- `npm run test-times -- [--slow <seconds>] <spec or Playwright args>` runs browser tests at CI's 2 workers and prints each project's run and skipped tests and worker-seconds, then every test over 5 s with its time in each project. Size a speed-up from it, not from one project's time.
+- `npm run test-times -- [--slow <seconds>] <spec or Playwright args>` runs browser tests (Chromium and WebKit at CI's 2 workers, unless the args name projects or workers) and prints each project's run and skipped tests and worker-seconds, then every test over 5 s with its time in each project. Size a speed-up from it, not from one project's time.
 
 ## Diagrams
 
