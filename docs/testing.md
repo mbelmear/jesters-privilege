@@ -23,7 +23,7 @@ npm test -- tests/unit/lib  # one folder or file
 npm run check               # ESLint, the type check, and the whole Jest suite
 ```
 
-The pre-commit and pre-merge-commit hooks run `npm run check`, and the pre-push hook refuses a branch missing commits from `origin/main`. Each hook in `.husky/` says why.
+The pre-commit and pre-merge-commit hooks run `npm run check`, so before a commit run only the test files the change touches; the commit runs the rest. The pre-push hook refuses a branch missing commits from `origin/main`. Each hook in `.husky/` says why.
 
 A suite run that takes many minutes, with tests failing on `Exceeded timeout`, may be the Mac sleeping partway. If `pmset -g log | grep "Entering Sleep"` shows a sleep during the run, commit again with the Mac awake. `caffeinate -i` stops idle sleep only, not a closed lid's.
 
