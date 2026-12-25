@@ -224,7 +224,7 @@ flowchart LR
   Main --> Deploy[Deploy to production<br/>+ smoke check]
 ```
 
-Every change is a ticket on GitHub Issues, built test-first in its own git worktree and branch ([`../AGENTS.md`](../AGENTS.md)). A pull request runs the following; one that changes only `docs/**` or top-level Markdown skips the build, Playwright and Lighthouse, and gets no preview:
+Every change is a ticket on GitHub Issues, built test-first in its own git worktree and branch ([`../AGENTS.md`](../AGENTS.md)). A pull request runs the following; one that changes only `docs/**`, top-level Markdown and the site's version skips the build, Playwright and Lighthouse, and gets no preview:
 
 - **CI** (`.github/workflows/ci.yml`): format, lint, typecheck and Jest; the static build; Playwright on Chromium and WebKit at phone and desktop sizes, with axe scans, against both the fixture and an empty feed; a Lighthouse CI mobile performance budget; and actionlint, zizmor and shellcheck on the workflows and scripts. Firefox runs nightly.
 - **Two previews** (`deploy.yml`): the PR's build reading the live feed, and one reading the fixture, whose made-up Episodes include what the live feed may not have, such as a bonus Episode or a trailer. Each is uploaded as a preview version of the Worker at its own URL, and both are posted on the PR.

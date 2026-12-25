@@ -53,7 +53,7 @@ jobs:
         run: npm run vulnerable-copies -- HEAD^1
 
   # Is this pull request only docs/** and top-level Markdown, which nothing built
-  # or browser-tested reads? The jobs below skip if so. They skip by `if:`,
+  # or browser-tested reads, and its version bump? The jobs below skip if so. They skip by `if:`,
   # not the workflow's `paths-ignore`, because main's required checks count a
   # skipped job as passed and wait forever for one that never starts.
   #
