@@ -20,9 +20,10 @@ import { downloadText, errorMessage, type Fetch } from "./download";
 export type FeedCheckEnv = {
   // Reads the live site's build manifest.
   fetch: Fetch;
-  // The record a build would make now. Throws when the feed can't be read or
-  // breaks a rule; a Transcript, saved piece or lookup that fails never does,
-  // it only leaves that Episode unlisted, which never triggers a rebuild.
+  // The record a build would make now. Throws when the feed or a file on the
+  // `transcripts` branch can't be read or is invalid. A host's Transcript or a
+  // lookup that fails never does, it only leaves that Episode unlisted, which
+  // never triggers a rebuild.
   freshRecord: () => Promise<BuildRecord>;
   setOutput: (name: string, value: string) => void;
   log: (line: string) => void;
@@ -30,10 +31,10 @@ export type FeedCheckEnv = {
 
 // Sets the step outputs `rebuild` and `new-episode` (the feed's newest Episode
 // is one the live site lacks) to "true" or "false" and returns the exit code. A
-// feed or live manifest that can't be read fails the run (1) with no output, so
-// the deploy is skipped, the live site stays as it is, and the Deploy report
-// opens "Feed check is failing" (docs/deploy.md, Triggers, says whom GitHub
-// emails).
+// feed, saved file or live manifest that can't be read fails the run (1) with
+// no output, so the deploy is skipped, the live site stays as it is, and the
+// Deploy report opens "Feed check is failing" (docs/deploy.md, Triggers, says
+// whom GitHub emails).
 export async function runFeedCheck(
   site: string,
   env: FeedCheckEnv

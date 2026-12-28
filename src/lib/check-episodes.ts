@@ -153,16 +153,16 @@ function transcriptParts(transcript: TranscriptText | undefined): Part[] {
   }));
 }
 
-// The Episodes whose saved files the live site was built with and this run
-// can't read. A feed check lets that pass, since the page still has them.
-function unread(live: BuildRecord, fresh: BuildRecord): string[] {
-  const gone = (before: string[], now: string[]) =>
+// The Episodes whose Transcript or pieces the live site was built with and this
+// run finds none of. A feed check lets that pass: the page still has them.
+function gone(live: BuildRecord, fresh: BuildRecord): string[] {
+  const missing = (before: string[], now: string[]) =>
     before.filter((guid) => !now.includes(guid));
   return [
     ...new Set([
-      ...gone(live.transcripts, fresh.transcripts),
-      ...gone(Object.keys(live.pieces), Object.keys(fresh.pieces)),
-      ...gone(
+      ...missing(live.transcripts, fresh.transcripts),
+      ...missing(Object.keys(live.pieces), Object.keys(fresh.pieces)),
+      ...missing(
         Object.keys(live.cleanedTranscripts),
         Object.keys(fresh.cleanedTranscripts)
       ),
@@ -185,7 +185,8 @@ function standing(parts: readonly Part[], page: Page) {
 /**
  * Logs what each Episode's page shows of what's saved, and returns the exit
  * code: 1 when the live site was built from something older, or from a file
- * that can't be read now, or a page lacks any of it. A piece that failed, or
+ * that's gone or a host's Transcript that can't be had now, or a page lacks any
+ * of it. A piece that failed, or
  * isn't written yet, is only named: its page has its fallback.
  */
 export async function checkEpisodes({
@@ -209,10 +210,10 @@ export async function checkEpisodes({
   const fresh = buildRecord(snapshot);
   const { rebuild, reason } = compareRecords(live, fresh);
   log(reason);
-  const lost = unread(live, fresh);
+  const lost = gone(live, fresh);
   if (lost.length > 0) {
     log(
-      `The live site has a Transcript or AI-written pieces that couldn't be read just now, or have left the branch or the feed: ${lost.join(", ")}`
+      `The live site has a Transcript or AI-written pieces that have left the branch or the feed, or a host's Transcript that couldn't be had just now: ${lost.join(", ")}`
     );
   }
   let ok = !rebuild && lost.length === 0;

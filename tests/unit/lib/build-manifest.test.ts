@@ -246,7 +246,7 @@ describe("compareRecords", () => {
     );
   });
 
-  it("leaves the site alone when an Episode's pieces are unchanged, or couldn't be read", () => {
+  it("leaves the site alone when an Episode's pieces are unchanged, or were deleted", () => {
     const live = record(EPISODE_2, {
       pieces: { [EPISODE_2]: "a1", [EPISODE_1]: "b2" },
       cleanedTranscripts: { [EPISODE_1]: "c3" },

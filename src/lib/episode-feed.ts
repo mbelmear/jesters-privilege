@@ -46,6 +46,7 @@ import {
   type ShownNote,
 } from "./margin-notes";
 import { esvUrl } from "./passage";
+import type { SavedFile } from "./saved-file";
 import { placedNotes, withoutDroppedLinks, type ShowNotes } from "./show-notes";
 import { lookUpSpotify, type SpotifyKey } from "./spotify-lookup";
 import {
@@ -73,8 +74,9 @@ export type FeedSourceAdapter = {
   hostTranscript: Fetch;
   // The file of this name on the `transcripts` branch, which holds the site's
   // own Transcripts (ADR 0003) and the AI-written pieces (ADR 0006), or null
-  // when there is none. Throws when the branch can't be read.
-  savedFile(fileName: string): Promise<string | null>;
+  // when there is none. Throws when the branch can't be read, failing the
+  // build as `feedText` does.
+  savedFile: SavedFile;
   // Answers Apple's lookup of the show's Episodes.
   appleLookup: Fetch;
   // Answers Open Library's search and gives its covers, for the Book cards.
@@ -127,9 +129,10 @@ export type EpisodeFeed = {
   ): Promise<EpisodeListenLink[]>;
   // The build record of the snapshot, which the build manifest publishes.
   record(): Promise<BuildRecord>;
-  // Asks the source afresh for everything a build reads. Throws when the
-  // feed can't be read or breaks a rule; a Transcript, saved piece or lookup
-  // that fails never does, and `warn` names each Episode left without its
+  // Asks the source afresh for everything a build reads. Throws when the feed
+  // or a saved file can't be read or breaks a rule (#412). A saved file that's
+  // missing, a piece marked failed, a host's Transcript that can't be had and a
+  // failed lookup never throw: `warn` names each Episode left without its
   // Transcript, Recap, Show notes, Chapters, Margin notes or Book cards, each
   // note that doesn't fit its Transcript, each book without a cover, each
   // whose cleaned Transcript failed, each whose Feed notes keep their footer,

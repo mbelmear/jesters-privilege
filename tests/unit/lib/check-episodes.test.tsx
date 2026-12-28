@@ -156,12 +156,12 @@ describe("checkEpisodes", () => {
     expect(log).toContain('1 of 2 MISSING, first "Yeah."');
   });
 
-  it("fails when what the site was built with can't be read", async () => {
+  it("fails when what the site was built with is gone", async () => {
     const { code, log } = await check(
       {},
       { ...snapshot, transcripts: new Map(), pieces: new Map() }
     );
-    expect(log).toContain("couldn't be read just now");
+    expect(log).toContain("have left the branch or the feed");
     expect(code).toBe(1);
   });
 

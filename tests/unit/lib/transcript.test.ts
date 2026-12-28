@@ -1,3 +1,6 @@
+/**
+ * @jest-environment node
+ */
 import {
   currentParagraph,
   loadTranscriptText,
@@ -8,6 +11,7 @@ import {
   transcriptFileName,
   type TranscriptIO,
 } from "@/lib/transcript";
+import { madeUpResponse } from "../../fake-fetch";
 
 // Builds WebVTT shaped like Spreaker's: numbered cues, hh:mm:ss.mmm timings,
 // and a voice span naming the speaker.
@@ -212,14 +216,8 @@ describe("loadTranscriptText", () => {
 
   const noFetch = () => Promise.reject(new Error("fetch not expected"));
 
-  function response(status: number, statusText: string, body = "") {
-    return Promise.resolve({
-      ok: status >= 200 && status < 300,
-      status,
-      statusText,
-      text: () => Promise.resolve(body),
-    });
-  }
+  const response = async (status: number, statusText: string, body = "") =>
+    madeUpResponse(body, { status, statusText }).response();
 
   it("downloads the Transcript the feed links", async () => {
     const { io: fake, warnings } = io((u) =>
@@ -256,24 +254,19 @@ describe("loadTranscriptText", () => {
     ]);
   });
 
-  it("leaves the Episode without one when its saved Transcript can't be had", async () => {
-    const { io: fake, warnings } = io(noFetch);
-    fake.saved = () =>
-      Promise.reject(new Error("Saved Transcript x answered 500 Server Error"));
-    expect(await loadTranscriptText(unlinked, fake)).toBeNull();
-    expect(warnings).toEqual([
-      `Episode "Celebrity Pastors" left without its Transcript: Saved Transcript x answered 500 Server Error`,
-    ]);
+  it("throws, naming the Episode and file, when its saved Transcript can't be had", async () => {
+    const { io: fake } = io(noFetch);
+    fake.saved = () => Promise.reject(new Error("no copy of the branch"));
+    await expect(loadTranscriptText(unlinked, fake)).rejects.toThrow(
+      `Episode "Celebrity Pastors" can't use its saved file ${transcriptFileName(guid)}: no copy of the branch`
+    );
   });
 
-  it("leaves the Episode without one when its saved Transcript can't be read", async () => {
-    const { io: fake, warnings } = io(noFetch, {
-      [transcriptFileName(guid)]: "",
-    });
-    expect(await loadTranscriptText(unlinked, fake)).toBeNull();
-    expect(warnings).toEqual([
-      `Episode "Celebrity Pastors" left without its Transcript: Transcript isn't WebVTT: it doesn't start with WEBVTT`,
-    ]);
+  it("throws, naming the Episode and file, when its saved Transcript is invalid", async () => {
+    const { io: fake } = io(noFetch, { [transcriptFileName(guid)]: "" });
+    await expect(loadTranscriptText(unlinked, fake)).rejects.toThrow(
+      `Episode "Celebrity Pastors" can't use its saved file ${transcriptFileName(guid)}: Transcript isn't WebVTT: it doesn't start with WEBVTT`
+    );
   });
 
   it("leaves the Episode without one when the Transcript is missing", async () => {
@@ -285,10 +278,9 @@ describe("loadTranscriptText", () => {
   });
 
   it("leaves the Episode without one when the Transcript can't be reached", async () => {
+    // Made up: only its text matters here.
     const { io: fake, warnings } = io(() =>
-      Promise.reject(
-        new DOMException("The operation timed out.", "TimeoutError")
-      )
+      Promise.reject(new Error("The operation timed out."))
     );
     expect(await loadTranscriptText(episode, fake)).toBeNull();
     expect(warnings).toEqual([
@@ -326,6 +318,27 @@ describe("loadTranscriptTexts", () => {
       ["ep-1", { vtt: savedTranscript, cleaned: false }],
     ]);
     expect(warnings).toHaveLength(1);
+  });
+
+  it("leaves out one whose host's Transcript can't be had, and says only that", async () => {
+    const warnings: string[] = [];
+    const url = "https://transcription.spreaker.com/starship/abc/abc.vtt";
+    const texts = await loadTranscriptTexts(
+      [{ guid: "ep-1", title: "Celebrity Pastors", transcriptUrl: url }],
+      {
+        fetch: async () =>
+          madeUpResponse("", {
+            status: 403,
+            statusText: "Forbidden",
+          }).response(),
+        saved: async () => null,
+        warn: (m) => warnings.push(m),
+      }
+    );
+    expect(texts.size).toBe(0);
+    expect(warnings).toEqual([
+      `Episode "Celebrity Pastors" left without its Transcript: Transcript ${url} answered 403 Forbidden`,
+    ]);
   });
 });
 

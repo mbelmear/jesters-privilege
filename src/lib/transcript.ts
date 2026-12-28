@@ -5,6 +5,7 @@ import type { ShownNote } from "./margin-notes";
 import { downloadText, errorMessage, type Fetch } from "./download";
 import type { Episode } from "./feed";
 import { oneLine } from "./one-line";
+import { readSavedFile, type SavedFile } from "./saved-file";
 
 // An Episode's Transcript as readers see it: paragraphs, each with the time
 // its first words are spoken, so a timestamp can seek the player.
@@ -177,10 +178,8 @@ function timestamp(total: number): string {
 export type TranscriptIO = {
   // Downloads the Transcript the feed links to.
   fetch: Fetch;
-  // The site's own Transcript, saved under this file name on the
-  // `transcripts` branch (ADR 0003), or null when none is saved. Throws
-  // when the branch can't be read.
-  saved: (fileName: string) => Promise<string | null>;
+  // Reads the site's own Transcripts (ADR 0003).
+  saved: SavedFile;
   // Where the build log notes an Episode left without its Transcript.
   warn: (message: string) => void;
 };
@@ -199,60 +198,77 @@ export function cleanedFileName(guid: string): string {
 
 // An Episode's raw Transcript as WebVTT that reads, or null when it has none.
 // The host's Transcript is used when the feed links one; otherwise the site's
-// own (docs/spec.md, Transcripts). A Transcript that is missing, unreachable
-// or unreadable leaves the Episode without one rather than failing the
-// build, since the Episode is worth publishing without it; the build log
-// names the Episode and why.
+// own (docs/spec.md, Transcripts). One the host's link can't give, or that
+// isn't saved yet, leaves the Episode without one, since it's worth publishing
+// without it, and the build log names the Episode and why. A saved one that
+// can't be read throws.
 export async function loadTranscriptText(
   episode: Pick<Episode, "guid" | "title" | "transcriptUrl">,
   io: TranscriptIO
 ): Promise<string | null> {
   const url = episode.transcriptUrl;
-  const fileName = transcriptFileName(episode.guid);
+  if (url) return loadHostText(episode, url, io);
+  const text = await loadSavedText(episode, transcriptFileName, io);
+  if (text === null) warnOfNone(episode, io);
+  return text;
+}
+
+const loadSavedText = (
+  episode: Pick<Episode, "guid" | "title">,
+  fileNameOf: (guid: string) => string,
+  io: TranscriptIO
+) => readSavedFile(episode, fileNameOf(episode.guid), io.saved, readable);
+
+function warnOfNone(
+  { guid, title }: Pick<Episode, "guid" | "title">,
+  io: TranscriptIO
+): void {
+  io.warn(
+    `Episode "${title}" has no Transcript yet: the feed links none, and the transcripts branch has no ${transcriptFileName(guid)}`
+  );
+}
+
+async function loadHostText(
+  { title }: Pick<Episode, "title">,
+  url: string,
+  io: TranscriptIO
+): Promise<string | null> {
   try {
-    const text = url
-      ? await downloadText("Transcript", url, io.fetch)
-      : await io.saved(fileName);
-    if (text === null) {
-      io.warn(
-        `Episode "${episode.title}" has no Transcript yet: the feed links none, and the transcripts branch has no ${fileName}`
-      );
-      return null;
-    }
-    parseTranscript(text);
-    return text;
+    return readable(await downloadText("Transcript", url, io.fetch));
   } catch (error: unknown) {
     io.warn(
-      `Episode "${episode.title}" left without its Transcript: ${errorMessage(error)}`
+      `Episode "${title}" left without its Transcript: ${errorMessage(error)}`
     );
     return null;
   }
+}
+
+// The text as it came, once it parses as a Transcript.
+function readable(vtt: string): string {
+  parseTranscript(vtt);
+  return vtt;
 }
 
 // A Transcript as WebVTT, and whether it's the cleaned one.
 export type TranscriptText = { vtt: string; cleaned: boolean };
 
 // The Transcript an Episode's page shows: the cleaned one once the Episode
-// writer has saved it, otherwise the raw one, or null when it has neither. One
-// with no cleaned Transcript yet isn't logged here, since that's every Episode
-// while the writer is off.
+// writer has saved it, otherwise the raw one, or null when it has neither. Both
+// saved ones are read even where only one is shown, since an invalid file fails
+// the build wherever it is. One with no cleaned Transcript yet isn't logged
+// here, since that's every Episode while the writer is off.
 async function loadShownText(
   episode: Pick<Episode, "guid" | "title" | "transcriptUrl">,
   io: TranscriptIO
 ): Promise<TranscriptText | null> {
-  const fileName = cleanedFileName(episode.guid);
-  try {
-    const vtt = await io.saved(fileName);
-    if (vtt !== null) {
-      parseTranscript(vtt);
-      return { vtt, cleaned: true };
-    }
-  } catch (error: unknown) {
-    io.warn(
-      `Episode "${episode.title}" shows its Transcript uncleaned: ${fileName} can't be used: ${errorMessage(error)}`
-    );
-  }
-  const vtt = await loadTranscriptText(episode, io);
+  const [cleaned, raw] = await Promise.all([
+    loadSavedText(episode, cleanedFileName, io),
+    loadSavedText(episode, transcriptFileName, io),
+  ]);
+  if (cleaned !== null) return { vtt: cleaned, cleaned: true };
+  const url = episode.transcriptUrl;
+  const vtt = url ? await loadHostText(episode, url, io) : raw;
+  if (vtt === null && !url) warnOfNone(episode, io);
   return vtt === null ? null : { vtt, cleaned: false };
 }
 

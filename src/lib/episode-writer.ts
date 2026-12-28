@@ -59,6 +59,7 @@ import {
   withConfirmedNotes,
   type KeptLink,
 } from "./show-notes";
+import type { SavedFile } from "./saved-file";
 import {
   cleanedFileName,
   parseCues,
@@ -90,9 +91,10 @@ export type ModelRequest = {
 export type EpisodeModel = (request: ModelRequest) => Promise<unknown>;
 
 export type EpisodeWriterIO = {
-  // A file on the transcripts branch, or null when there is none.
-  saved: (fileName: string) => Promise<string | null>;
+  saved: SavedFile;
   // The Episode's raw Transcript as WebVTT, or null when it has none yet.
+  // Throws when the saved one can't be used, which costs only that Episode its
+  // turn.
   transcript: (episode: WritableEpisode) => Promise<string | null>;
   // Claude in the workflow (src/lib/claude.ts); a fake in tests. Null while
   // ANTHROPIC_API_KEY isn't set, which keeps the writer off.
@@ -347,7 +349,15 @@ async function writePieces(
   copy: WriterCopy
 ): Promise<void> {
   const { title } = episode;
-  const raw = await io.transcript(episode);
+  let raw: string | null;
+  try {
+    raw = await io.transcript(episode);
+  } catch (error: unknown) {
+    io.log(
+      `::warning::No AI-written pieces for "${title}", whose Transcript can't be used: ${errorMessage(error)}`
+    );
+    return;
+  }
   if (raw === null) {
     io.log(`::notice::"${title}" has no Transcript to write from yet`);
     return;

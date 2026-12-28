@@ -16,6 +16,14 @@ import { phraseHits } from "../phrase-hits";
 // history, so they're left as written.
 const RETIRED: [RegExp, string][] = [
   [
+    /\b(?:unreachable,? or unreadable|missing, failed or unreadable)\b.{0,40}\b(?:Transcript|leaves|never fails)\b|\bcan't be reached or read, is left without one\b|\b(?:Transcript|saved piece),? (?:saved piece )?or lookup that fails never\b|\bcleaned Transcript (?:failed or can't be read|can't be had this time)\b|\bEpisode whose Transcript can't be had this time\b|\bone can fail to be read alone\b|\bfile of pieces lost\b|\bpieces that couldn't be read just now\b/i,
+    "a saved file that can't be read or is invalid fails the build (src/lib/saved-file.ts, #412)",
+  ],
+  [
+    /\b(?:read|reads)\b.{0,30}\bbranch (?:over|at its raw|from raw)\b|\bread at its raw address\b/i,
+    "builds read the transcripts branch from a clone, at one commit (src/lib/transcripts-branch.ts, #412)",
+  ],
+  [
     /\bonly `?docs\/\*\*`? (?:or|and) top-level\b/i,
     "a docs-only PR may bump the site's version too (scripts/docs-only.sh)",
   ],
@@ -244,6 +252,18 @@ describe("retired claims", () => {
     "which have what the real ones don't have yet, such as a Recap (#371).",
     "when the live ones don't have what it shows yet (#371's Recap).",
     "Fails when draft content would go live: run before launch (#30), and",
+    "- A missing, unreachable, or unreadable Transcript leaves that Episode without one",
+    "One that's missing, failed or unreadable never fails the build",
+    "or one that can't be reached or read, is left without one and the build log names it",
+    "breaks a rule; a Transcript, saved piece or lookup that fails never does",
+    "each whose cleaned Transcript failed or can't be read, and never fails for one",
+    "An Episode whose pieces file or cleaned Transcript can't be had this time",
+    "An Episode whose Transcript can't be had this time doesn't rebuild",
+    "each apart since one can fail to be read alone",
+    "A link, a Transcript or a file of pieces lost, as when a lookup or",
+    "a Transcript or AI-written pieces that couldn't be read just now",
+    "Builds read that branch over `raw.githubusercontent.com`",
+    "the `transcripts` branch, read at its raw address.",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });

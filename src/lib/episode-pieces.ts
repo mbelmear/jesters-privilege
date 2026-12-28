@@ -1,9 +1,9 @@
 import { booksSaved, type SavedBook } from "./book-cards";
 import { chaptersSaved, type Chapter } from "./chapters";
-import { errorMessage } from "./download";
 import type { Episode } from "./feed";
 import { marginNotesSaved, type MarginNote } from "./margin-notes";
 import { oneLine } from "./one-line";
+import { readSavedFile, type SavedFile } from "./saved-file";
 
 // The pieces of an Episode's page that AI writes, as the Episode writer
 // (src/lib/episode-writer.ts) saves them: one JSON file per Episode on the
@@ -88,15 +88,14 @@ const PIECES: { [P in ShownPiece]: { failed: string; missing: string } } = {
   },
 };
 
-// Reads every Episode's saved pieces. One that's missing, failed or unreadable
-// never fails the build, since each piece has a fallback; the log names the
-// Episode and why. Those with nothing saved share one line, since that's every
-// Episode while the writer is off.
+// Reads every Episode's saved pieces. One that's missing or failed never fails
+// the build, since each piece has a fallback; the log names the Episode and
+// why. Those with nothing saved share one line, since that's every Episode
+// while the writer is off. A file that can't be read, or is invalid, throws.
 export async function loadPieces(
   episodes: readonly Pick<Episode, "guid" | "title">[],
   io: {
-    // A file on the `transcripts` branch, or null when there is none.
-    saved: (fileName: string) => Promise<string | null>;
+    saved: SavedFile;
     warn: (message: string) => void;
   }
 ): Promise<SavedPieces> {
@@ -111,21 +110,16 @@ export async function loadPieces(
   const files = await Promise.all(
     episodes.map(async ({ guid, title }) => {
       const fileName = piecesFileName(guid);
-      try {
-        const text = await io.saved(fileName);
-        const pieces = text === null ? null : parsePieces(fileName, text);
-        return { guid, title, pieces };
-      } catch (error: unknown) {
-        io.warn(
-          `Episode "${title}" left without its AI-written pieces: ${errorMessage(error)}`
-        );
-        return undefined;
-      }
+      const pieces = await readSavedFile(
+        { title },
+        fileName,
+        io.saved,
+        (text) => parsePieces(fileName, text)
+      );
+      return { guid, title, pieces };
     })
   );
-  for (const file of files) {
-    if (file === undefined) continue;
-    const { guid, title, pieces } = file;
+  for (const { guid, title, pieces } of files) {
     if (pieces !== null) found.set(guid, pieces);
     for (const name of SHOWN_PIECES) {
       const piece = pieces?.[name];
