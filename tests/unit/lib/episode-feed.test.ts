@@ -12,6 +12,7 @@ import {
   type SnapshotStore,
 } from "@/lib/episode-feed";
 import type { SpotifyKey } from "@/lib/spotify-lookup";
+import { madeUpResponse } from "../../fake-fetch";
 
 const SHOW = {
   "apple-podcasts":
@@ -65,14 +66,11 @@ const APPLE_ANSWER = JSON.stringify({
   ],
 });
 
-function answer(body: string, status = 200): ReturnType<Fetch> {
-  return Promise.resolve({
-    ok: status >= 200 && status < 300,
+const answer = async (body: string, status = 200) =>
+  madeUpResponse(body, {
     status,
     statusText: status === 200 ? "OK" : "Not Found",
-    text: () => Promise.resolve(body),
-  });
-}
+  }).response();
 
 // A source held in memory: the feed above, the host's Transcript of Episode
 // 1, what the transcripts branch holds (the site's own Transcript of Episode

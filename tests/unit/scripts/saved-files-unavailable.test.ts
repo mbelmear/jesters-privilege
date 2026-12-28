@@ -8,6 +8,7 @@ import type { FeedSnapshot, SnapshotStore } from "@/lib/episode-feed";
 import { createEpisodeFeed } from "@/lib/episode-feed";
 import { liveSource } from "@/lib/feed-source";
 import { transcriptsBranch } from "@/lib/transcripts-branch";
+import { madeUpResponse } from "../../fake-fetch";
 import { startMaxedOutGitHub } from "../../maxed-out-github";
 import { srcDir } from "../../paths";
 
@@ -42,12 +43,11 @@ beforeEach(() => {
       spotifyKey: () => ({ kind: "incomplete", reason: "no key" }),
       openLibrary: () => Promise.reject(new Error("fetch not expected")),
     },
-    async (address) => ({
-      ok: address === url,
-      status: address === url ? 200 : 404,
-      statusText: address === url ? "OK" : "Not Found",
-      text: async () => feedText.toString(),
-    })
+    async (address) =>
+      (address === url
+        ? madeUpResponse(feedText.toString())
+        : madeUpResponse("", { status: 404, statusText: "Not Found" })
+      ).response()
   );
   const store: SnapshotStore = {
     read: () => Promise.reject(new Error("read not expected")),

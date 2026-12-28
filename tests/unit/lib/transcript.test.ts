@@ -1,3 +1,6 @@
+/**
+ * @jest-environment node
+ */
 import {
   currentParagraph,
   loadTranscriptText,
@@ -8,6 +11,7 @@ import {
   transcriptFileName,
   type TranscriptIO,
 } from "@/lib/transcript";
+import { madeUpResponse } from "../../fake-fetch";
 
 // Builds WebVTT shaped like Spreaker's: numbered cues, hh:mm:ss.mmm timings,
 // and a voice span naming the speaker.
@@ -212,14 +216,8 @@ describe("loadTranscriptText", () => {
 
   const noFetch = () => Promise.reject(new Error("fetch not expected"));
 
-  function response(status: number, statusText: string, body = "") {
-    return Promise.resolve({
-      ok: status >= 200 && status < 300,
-      status,
-      statusText,
-      text: () => Promise.resolve(body),
-    });
-  }
+  const response = async (status: number, statusText: string, body = "") =>
+    madeUpResponse(body, { status, statusText }).response();
 
   it("downloads the Transcript the feed links", async () => {
     const { io: fake, warnings } = io((u) =>
@@ -280,10 +278,9 @@ describe("loadTranscriptText", () => {
   });
 
   it("leaves the Episode without one when the Transcript can't be reached", async () => {
+    // Made up: only its text matters here.
     const { io: fake, warnings } = io(() =>
-      Promise.reject(
-        new DOMException("The operation timed out.", "TimeoutError")
-      )
+      Promise.reject(new Error("The operation timed out."))
     );
     expect(await loadTranscriptText(episode, fake)).toBeNull();
     expect(warnings).toEqual([

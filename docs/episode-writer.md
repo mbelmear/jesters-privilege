@@ -56,7 +56,7 @@ A `::notice::` says each piece saved, and each that failed, with the reason and 
 
 - **No cleaned Transcript written**, or **No Recap, Show notes, Chapters, Margin notes or Book cards written** (`::notice::`, naming those the Episode lacked): Claude declined, was unreachable, or the key or the spend limit stopped it. Each is saved as failed, a try gone.
 - **Gave up on a piece and reported it in an issue** (`::error::`): its third try failed (Retries, above). The run fails.
-- **Pieces left as they are** (`::warning::`): the Episode's `.json` can't be read, after a slip in a hand edit. Mend it; the writer never writes over one, and no build passes until then.
+- **Pieces left as they are** (`::warning::`): the Episode's `.json` can't be read, after a slip in a hand edit. Mend it; the writer never writes over one, and no build of the live feed passes until then.
 - **No AI-written pieces, as the Transcript can't be used** (`::warning::`): the Episode's saved `.vtt` is invalid. Mend it too.
 - **A piece that couldn't be saved** (`::error::`) fails the run.
 

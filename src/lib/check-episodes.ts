@@ -155,14 +155,14 @@ function transcriptParts(transcript: TranscriptText | undefined): Part[] {
 
 // The Episodes whose Transcript or pieces the live site was built with and this
 // run finds none of. A feed check lets that pass: the page still has them.
-function unread(live: BuildRecord, fresh: BuildRecord): string[] {
-  const gone = (before: string[], now: string[]) =>
+function gone(live: BuildRecord, fresh: BuildRecord): string[] {
+  const missing = (before: string[], now: string[]) =>
     before.filter((guid) => !now.includes(guid));
   return [
     ...new Set([
-      ...gone(live.transcripts, fresh.transcripts),
-      ...gone(Object.keys(live.pieces), Object.keys(fresh.pieces)),
-      ...gone(
+      ...missing(live.transcripts, fresh.transcripts),
+      ...missing(Object.keys(live.pieces), Object.keys(fresh.pieces)),
+      ...missing(
         Object.keys(live.cleanedTranscripts),
         Object.keys(fresh.cleanedTranscripts)
       ),
@@ -209,10 +209,10 @@ export async function checkEpisodes({
   const fresh = buildRecord(snapshot);
   const { rebuild, reason } = compareRecords(live, fresh);
   log(reason);
-  const lost = unread(live, fresh);
+  const lost = gone(live, fresh);
   if (lost.length > 0) {
     log(
-      `The live site has a Transcript or AI-written pieces that couldn't be read just now, or have left the branch or the feed: ${lost.join(", ")}`
+      `The live site has a Transcript or AI-written pieces that have left the branch or the feed, or whose host's Transcript couldn't be had just now: ${lost.join(", ")}`
     );
   }
   let ok = !rebuild && lost.length === 0;

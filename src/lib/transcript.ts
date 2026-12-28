@@ -208,14 +208,24 @@ export async function loadTranscriptText(
 ): Promise<string | null> {
   const url = episode.transcriptUrl;
   if (url) return loadHostText(episode, url, io);
-  const fileName = transcriptFileName(episode.guid);
-  const text = await readSavedFile(episode, fileName, io.saved, readable);
-  if (text === null) {
-    io.warn(
-      `Episode "${episode.title}" has no Transcript yet: the feed links none, and the transcripts branch has no ${fileName}`
-    );
-  }
+  const text = await loadSavedText(episode, transcriptFileName, io);
+  if (text === null) warnOfNone(episode, io);
   return text;
+}
+
+const loadSavedText = (
+  episode: Pick<Episode, "guid" | "title">,
+  fileNameOf: (guid: string) => string,
+  io: TranscriptIO
+) => readSavedFile(episode, fileNameOf(episode.guid), io.saved, readable);
+
+function warnOfNone(
+  { guid, title }: Pick<Episode, "guid" | "title">,
+  io: TranscriptIO
+): void {
+  io.warn(
+    `Episode "${title}" has no Transcript yet: the feed links none, and the transcripts branch has no ${transcriptFileName(guid)}`
+  );
 }
 
 async function loadHostText(
@@ -251,13 +261,14 @@ async function loadShownText(
   episode: Pick<Episode, "guid" | "title" | "transcriptUrl">,
   io: TranscriptIO
 ): Promise<TranscriptText | null> {
-  const [cleaned] = await Promise.all(
-    [cleanedFileName(episode.guid), transcriptFileName(episode.guid)].map(
-      (fileName) => readSavedFile(episode, fileName, io.saved, readable)
-    )
-  );
-  if (cleaned) return { vtt: cleaned, cleaned: true };
-  const vtt = await loadTranscriptText(episode, io);
+  const [cleaned, raw] = await Promise.all([
+    loadSavedText(episode, cleanedFileName, io),
+    loadSavedText(episode, transcriptFileName, io),
+  ]);
+  if (cleaned !== null) return { vtt: cleaned, cleaned: true };
+  const url = episode.transcriptUrl;
+  const vtt = url ? await loadHostText(episode, url, io) : raw;
+  if (vtt === null && !url) warnOfNone(episode, io);
   return vtt === null ? null : { vtt, cleaned: false };
 }
 

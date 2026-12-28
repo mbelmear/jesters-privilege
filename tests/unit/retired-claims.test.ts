@@ -16,7 +16,7 @@ import { phraseHits } from "../phrase-hits";
 // history, so they're left as written.
 const RETIRED: [RegExp, string][] = [
   [
-    /\b(?:unreachable,? or unreadable|missing, failed or unreadable)\b.{0,40}\b(?:Transcript|leaves|never fails)\b|\bcan't be reached or read, is left without one\b|\b(?:Transcript|saved piece),? (?:saved piece )?or lookup that fails never\b|\bcleaned Transcript (?:failed or can't be read|can't be had this time)\b|\bEpisode whose Transcript can't be had this time\b/i,
+    /\b(?:unreachable,? or unreadable|missing, failed or unreadable)\b.{0,40}\b(?:Transcript|leaves|never fails)\b|\bcan't be reached or read, is left without one\b|\b(?:Transcript|saved piece),? (?:saved piece )?or lookup that fails never\b|\bcleaned Transcript (?:failed or can't be read|can't be had this time)\b|\bEpisode whose Transcript can't be had this time\b|\bone can fail to be read alone\b|\bfile of pieces lost\b|\bpieces that couldn't be read just now\b/i,
     "a saved file that can't be read or is invalid fails the build (src/lib/saved-file.ts, #412)",
   ],
   [
@@ -259,6 +259,9 @@ describe("retired claims", () => {
     "each whose cleaned Transcript failed or can't be read, and never fails for one",
     "An Episode whose pieces file or cleaned Transcript can't be had this time",
     "An Episode whose Transcript can't be had this time doesn't rebuild",
+    "each apart since one can fail to be read alone",
+    "A link, a Transcript or a file of pieces lost, as when a lookup or",
+    "a Transcript or AI-written pieces that couldn't be read just now",
     "Builds read that branch over `raw.githubusercontent.com`",
     "the `transcripts` branch, read at its raw address.",
   ])("catches %p", (stale) => {

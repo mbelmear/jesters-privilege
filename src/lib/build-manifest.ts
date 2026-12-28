@@ -30,7 +30,7 @@ export type BuildRecord = {
   // The Episodes the deploy had Transcripts for, by feed GUID, newest first.
   transcripts: string[];
   // What the deploy read of each Episode's saved pieces file, and of its
-  // cleaned Transcript, each apart since one can fail to be read alone.
+  // cleaned Transcript, each apart since either can be deleted alone.
   pieces: Digests;
   cleanedTranscripts: Digests;
 };
@@ -100,8 +100,8 @@ export type FeedCheck =
 // Compares the live site's record with a fresh one: rebuild when the feed's
 // newest Episode differs (ADR 0001), when an Episode has gained an Episode
 // Listen link or a Transcript (ADR 0003), or when its saved pieces have changed
-// (#367). A link, a Transcript or a file of pieces lost, as when a lookup or
-// download failed this time, never rebuilds.
+// (#367). A link or a Transcript lost, as when a lookup or a host's download
+// failed this time, never rebuilds, nor does a saved file deleted since.
 export function compareRecords(
   live: BuildRecord,
   fresh: BuildRecord

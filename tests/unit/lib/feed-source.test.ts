@@ -1,16 +1,14 @@
+/**
+ * @jest-environment node
+ */
 import type { Fetch } from "@/lib/download";
 import { chooseFeedSource, fixtureSource, liveSource } from "@/lib/feed-source";
+import { madeUpResponse } from "../../fake-fetch";
 
 const url = "https://www.spreaker.com/show/6900001/episodes/feed";
 
-function response(status: number, statusText: string, body = "") {
-  return Promise.resolve({
-    ok: status >= 200 && status < 300,
-    status,
-    statusText,
-    text: () => Promise.resolve(body),
-  });
-}
+const response = async (status: number, statusText: string, body = "") =>
+  madeUpResponse(body, { status, statusText }).response();
 
 const notFetched: Fetch = () => Promise.reject(new Error("fetch not expected"));
 
