@@ -23,8 +23,8 @@ const respond = (body: unknown, init?: ResponseInit) => () =>
     : Response.json(body, init);
 
 /**
- * What the service answered on that day, copied as it was. Say where from
- * beside it.
+ * What the service answered on that day, copied as it was, or cut to the fields
+ * the code reads. Say where from beside it, and that it's cut.
  */
 export const recordedResponse = (on: Day, body: unknown, init?: ResponseInit) =>
   ({ response: respond(body, init), source: `recorded ${on}` }) as FetchAnswer;

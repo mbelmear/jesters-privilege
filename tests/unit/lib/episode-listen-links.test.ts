@@ -43,6 +43,7 @@ const lookupAnswer = {
   ],
 };
 
+// Cut as said above; every value left is Apple's.
 const APPLE = recordedResponse("2026-11-04", lookupAnswer);
 
 function answering(answer: FetchAnswer) {

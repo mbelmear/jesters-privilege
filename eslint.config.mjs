@@ -233,8 +233,8 @@ const eslintConfig = defineConfig([
         })),
         // A web answer says whether its service gave it or it is made up, as
         // a gh answer does: #412's and #302's unlabelled ones took review
-        // rounds. A Response stand-in needs both of these to pass as one
-        // (TextResponse, src/lib/download.ts).
+        // rounds. An uncast stand-in needs both of these to pass as a
+        // TextResponse (src/lib/download.ts).
         {
           selector:
             "ObjectExpression:has(> Property[key.name='ok']):has(> Property[key.name='statusText'])",
