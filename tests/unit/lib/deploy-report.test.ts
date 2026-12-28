@@ -2,12 +2,14 @@ import { readFileSync } from "node:fs";
 import {
   DEPLOY_JOB,
   FEED_CHECK_JOB,
+  RELEASE_JOB,
   REPORTED_JOBS,
   START_TRANSCRIBE_JOB,
   deployFailures,
   deployReport,
   feedCheckPassed,
   feedCheckReport,
+  releaseReport,
   startTranscribeReport,
 } from "@/lib/deploy-report";
 
@@ -110,6 +112,20 @@ describe("startTranscribeReport", () => {
   });
 });
 
+describe("releaseReport", () => {
+  it("links the run, names the cause, and says how to release the version", () => {
+    // The step's error is made up, in the shape src/lib/release.ts prints.
+    const report = releaseReport(
+      RUN,
+      "2026-12-28T23:38:31.0000000Z ##[error]Couldn't release v1.14.5 at 8501932: Command failed: gh release create v1.14.5 HTTP 502: Bad Gateway"
+    );
+    expect(report).toContain(`A merged version wasn't released: ${RUN}`);
+    expect(report).toContain("- Couldn't release v1.14.5 at 8501932");
+    expect(report).toContain("HTTP 502: Bad Gateway");
+    expect(report).toContain('Rerun the run\'s "Release the version" job');
+  });
+});
+
 describe("feedCheckPassed", () => {
   it("links the run that passed", () => {
     expect(feedCheckPassed(RUN)).toBe(`A feed check passed: ${RUN}`);
@@ -129,6 +145,11 @@ describe("REPORTED_JOBS", () => {
       "Transcribe wasn't started for a new Episode",
       "Deploy shipped a new Episode but couldn't start Transcribe",
     ],
+    [
+      "Release the version",
+      "A version wasn't released",
+      "A merged version wasn't released",
+    ],
   ])("gives %s its own title and report", (job, title, headline) => {
     const reported = REPORTED_JOBS.find((entry) => entry.job === job);
     expect(reported?.title).toBe(title);
@@ -143,6 +164,7 @@ describe("the workflows it reads", () => {
     expect(deploy).toContain(`name: ${DEPLOY_JOB}\n`);
     expect(deploy).toContain(`name: ${FEED_CHECK_JOB}\n`);
     expect(deploy).toContain(`name: ${START_TRANSCRIBE_JOB}\n`);
+    expect(deploy).toContain(`name: ${RELEASE_JOB}\n`);
     expect(deploy).toMatch(/^name: Deploy$/m);
     const report = readFileSync(".github/workflows/deploy-report.yml", "utf8");
     expect(report).toContain("workflows: [Deploy]");

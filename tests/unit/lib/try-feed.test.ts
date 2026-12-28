@@ -1,7 +1,11 @@
+/**
+ * @jest-environment node
+ */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Fetch } from "@/lib/download";
 import { tryFeed } from "@/lib/try-feed";
+import { madeUpResponse } from "../../fake-fetch";
 
 const URL = "https://www.spreaker.com/show/7523831/episodes/feed";
 const fixture = readFileSync(
@@ -12,7 +16,7 @@ const fixture = readFileSync(
 function serving(body: string): Fetch {
   return async (url) => {
     if (url !== URL) throw new Error(`Unexpected fetch of ${url}`);
-    return { ok: true, status: 200, statusText: "OK", text: async () => body };
+    return madeUpResponse(body).response();
   };
 }
 

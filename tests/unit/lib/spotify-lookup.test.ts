@@ -1,5 +1,9 @@
+/**
+ * @jest-environment node
+ */
 import type { FetchInit, TextResponse } from "@/lib/download";
 import { lookUpSpotify, spotifyKey } from "@/lib/spotify-lookup";
+import { madeUpResponse } from "../../fake-fetch";
 
 const SHOW = "https://open.spotify.com/show/6a7KnKe6ohzrMGZwJDc5Ti";
 const CREDENTIALS = { clientId: "the-id", clientSecret: "the-secret" };
@@ -38,14 +42,11 @@ function page(items: unknown[], next: string | null = null) {
 
 type Request = { url: string; init?: FetchInit };
 
-function response(body: string, status = 200): TextResponse {
-  return {
-    ok: status >= 200 && status < 300,
+const response = (body: string, status = 200): TextResponse =>
+  madeUpResponse(body, {
     status,
     statusText: status === 200 ? "OK" : "Unauthorized",
-    text: async () => body,
-  };
-}
+  }).response();
 
 // A Spotify that hands out a token and answers each episodes URL with its
 // page, recording every request.
@@ -129,6 +130,7 @@ describe("lookUpSpotify's failures", () => {
     [
       "can't be reached",
       answering(async () => {
+        // Made up: passed through as it comes.
         throw new Error("getaddrinfo ENOTFOUND accounts.spotify.com");
       }, page([])),
       `Spotify token ${TOKEN_URL} couldn't be reached: getaddrinfo ENOTFOUND accounts.spotify.com`,

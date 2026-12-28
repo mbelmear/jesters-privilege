@@ -1,19 +1,22 @@
-// What a failed production deploy, feed check or Start Transcribe tells the
-// tracker (scripts/report-deploy.ts). It names a failed smoke check or a step's
-// `::error::`. Other steps, such as the build, fail with only an exit code, so
-// the report sends the reader to the run.
+// What a failed production deploy, feed check, Start Transcribe or release
+// tells the tracker (scripts/report-deploy.ts). It names a failed smoke check
+// or a step's `::error::`. Other steps, such as the build, fail with only an
+// exit code, so the report sends the reader to the run.
 import { TERMINAL_COLOR } from "./terminal-color";
 
 export const DEPLOY_ISSUE_TITLE = "Production deploy is failing";
 export const FEED_CHECK_ISSUE_TITLE = "Feed check is failing";
 export const START_TRANSCRIBE_ISSUE_TITLE =
   "Transcribe wasn't started for a new Episode";
+export const RELEASE_ISSUE_TITLE = "A version wasn't released";
 // The jobs in deploy.yml this reports on. Each has its own issue: a red feed
 // check means nothing new is deploying, not that a deploy went wrong.
 export const DEPLOY_JOB = "Deploy to production";
 export const FEED_CHECK_JOB = "Feed check";
 // Runs after a feed check ships a new Episode (ADR 0004).
 export const START_TRANSCRIBE_JOB = "Start Transcribe";
+// Runs after every push to main, apart from the deploy (src/lib/release.ts).
+export const RELEASE_JOB = "Release the version";
 
 const SMOKE_CHECK = /Smoke check failed: \S+/;
 const STEP_ERROR = /##\[error\](.+)$/;
@@ -73,6 +76,17 @@ export function startTranscribeReport(runUrl: string, log: string): string {
   ].join("\n");
 }
 
+/** The issue text for a run whose Release the version job failed. */
+export function releaseReport(runUrl: string, log: string): string {
+  return [
+    `A merged version wasn't released: ${runUrl}`,
+    "",
+    failureList(log),
+    "",
+    'The deploy is a job of its own, so this says nothing of the live site. Rerun the run\'s "Release the version" job, unless the error says two merges share a version, which takes a new PR (docs/deploy.md, Versions). Close this once the version is released.',
+  ].join("\n");
+}
+
 /** The comment that closes the feed check's issue. */
 export function feedCheckPassed(runUrl: string): string {
   return `A feed check passed: ${runUrl}`;
@@ -90,4 +104,5 @@ export const REPORTED_JOBS = [
     title: START_TRANSCRIBE_ISSUE_TITLE,
     report: startTranscribeReport,
   },
+  { job: RELEASE_JOB, title: RELEASE_ISSUE_TITLE, report: releaseReport },
 ];

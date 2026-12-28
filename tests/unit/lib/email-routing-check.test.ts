@@ -1,5 +1,9 @@
+/**
+ * @jest-environment node
+ */
 import type { Fetch } from "@/lib/download";
 import { runEmailRoutingCheck } from "@/lib/email-routing-check";
+import { madeUpResponse } from "../../fake-fetch";
 
 const ACCOUNT = "0123456789abcdef0123456789abcdef";
 const ZONE_ID = "fedcba9876543210fedcba9876543210";
@@ -35,14 +39,12 @@ const forward = (to: string, ...destinations: string[]): Rule => ({
   actions: [{ type: "forward", value: destinations }],
 });
 
-function reply(status: number, body: unknown) {
-  return {
-    ok: status >= 200 && status < 300,
+// Made up in the API's shape.
+const reply = (status: number, body: unknown) =>
+  madeUpResponse(body, {
     status,
     statusText: status === 200 ? "OK" : "Forbidden",
-    text: async () => JSON.stringify(body),
-  };
-}
+  }).response();
 
 // Cloudflare's API as the account stands, paging each list by 50 as the real
 // API does. `answers` replaces what a path answers. Any other path is a bug in
@@ -307,6 +309,7 @@ describe("runEmailRoutingCheck", () => {
 
   it("fails when Cloudflare can't be reached", async () => {
     const unreachable: Fetch = async () => {
+      // Made up: passed through as it comes.
       throw new Error("fetch failed");
     };
     expect(await check(unreachable)).toEqual({

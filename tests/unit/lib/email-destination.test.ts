@@ -1,5 +1,9 @@
+/**
+ * @jest-environment node
+ */
 import type { Fetch } from "@/lib/download";
 import { runEmailDestinationCheck } from "@/lib/email-destination";
+import { madeUpResponse, recordedResponse } from "../../fake-fetch";
 
 const ACCOUNT = "0123456789abcdef0123456789abcdef";
 const TOKEN = "cf-token-not-real";
@@ -59,14 +63,12 @@ function cloudflare(addresses: Address[], perPage = 50): Fetch {
   };
 }
 
-function reply(status: number, body: unknown) {
-  return {
-    ok: status >= 200 && status < 300,
+// Made up in the API's shape.
+const reply = (status: number, body: unknown) =>
+  madeUpResponse(body, {
     status,
     statusText: status === 200 ? "OK" : "Forbidden",
-    text: async () => JSON.stringify(body),
-  };
-}
+  }).response();
 
 // Runs the check and collects what it logs.
 async function run(fetch: Fetch, config = CONFIG) {
@@ -175,13 +177,12 @@ describe("runEmailDestinationCheck", () => {
 
     // What the API answered a malformed token on 2026-11-08.
     it("names the token permission when the API can't authenticate the token", async () => {
-      const unauthenticated: Fetch = async () => ({
-        ok: false,
-        status: 400,
-        statusText: "Bad Request",
-        text: async () =>
+      const unauthenticated: Fetch = async () =>
+        recordedResponse(
+          "2026-11-08",
           '{"success":false,"errors":[{"code":9106,"message":"Authentication failed (status: 400)"}],"messages":[],"result":null}',
-      });
+          { status: 400, statusText: "Bad Request" }
+        ).response();
       const { code, lines } = await run(unauthenticated);
       expect(code).toBe(1);
       expect(lines).toEqual([
@@ -190,12 +191,11 @@ describe("runEmailDestinationCheck", () => {
     });
 
     it("when the API answers an error that isn't the token's", async () => {
-      const down: Fetch = async () => ({
-        ok: false,
-        status: 502,
-        statusText: "Bad Gateway",
-        text: async () => "<html>Bad gateway</html>",
-      });
+      const down: Fetch = async () =>
+        madeUpResponse("<html>Bad gateway</html>", {
+          status: 502,
+          statusText: "Bad Gateway",
+        }).response();
       const { code, lines } = await run(down);
       expect(code).toBe(1);
       expect(lines).toEqual([
@@ -205,6 +205,7 @@ describe("runEmailDestinationCheck", () => {
 
     it("when the API can't be reached", async () => {
       const unreachable: Fetch = async () => {
+        // Made up: passed through as it comes.
         throw new Error("getaddrinfo ENOTFOUND api.cloudflare.com");
       };
       const { code, lines } = await run(unreachable);
@@ -245,10 +246,8 @@ describe("runEmailDestinationCheck", () => {
     });
 
     it("when the API's answer isn't a list of addresses", async () => {
-      const garbled: Fetch = async () => ({
-        ...reply(200, {}),
-        text: async () => "<html>Bad gateway</html>",
-      });
+      const garbled: Fetch = async () =>
+        madeUpResponse("<html>Bad gateway</html>").response();
       const { code, lines } = await run(garbled);
       expect(code).toBe(1);
       expect(lines).toEqual([`${API_ERROR} isn't JSON`]);

@@ -128,7 +128,7 @@ describe("release", () => {
     expect(out).toEqual([`Released v1.1.0 at ${ROOT} (no PR).`]);
   });
 
-  it("fails loudly when the release can't be made", () => {
+  it("fails loudly when the release can't be made, saying what GitHub said", () => {
     created = ghFailed({
       command: "gh release create v1.1.0",
       status: 1,
@@ -138,7 +138,7 @@ describe("release", () => {
 
     expect(run()).toBe(1);
     expect(out).toEqual([
-      "::error::Couldn't release v1.1.0 at dd963b6: Command failed: gh release create v1.1.0",
+      "::error::Couldn't release v1.1.0 at dd963b6: Command failed: gh release create v1.1.0 HTTP 403: Resource not accessible by integration",
     ]);
   });
 });

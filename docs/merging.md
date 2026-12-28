@@ -55,6 +55,8 @@ A figure in a PR body (a test count, a suite total, a timing) is copied from its
 
 Before the first review of a change to how the system behaves, add the claims it retires to `tests/unit/retired-claims.test.ts` (CODING_STANDARDS.md, A doc that says how the system behaves). Search the open issues for them too, which no test reads: `gh issue list --state open --search "<phrase> in:body"`.
 
+Then read the comments, log messages and test names in every module that uses the changed result, following its type or function to each caller: they describe the old behaviour in words of their own, which a search for the first wording misses.
+
 To move or rename a doc section, add a retired claim for the old pointer first: its failure lists every pointer to fix. It can't see a pointer that names only the file, so also search the old file's bare name for claims about the moved topic.
 
 ### Before review: a short timing test's CI
