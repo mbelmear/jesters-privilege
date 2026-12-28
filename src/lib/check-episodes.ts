@@ -185,7 +185,8 @@ function standing(parts: readonly Part[], page: Page) {
 /**
  * Logs what each Episode's page shows of what's saved, and returns the exit
  * code: 1 when the live site was built from something older, or from a file
- * that's gone now, or a page lacks any of it. A piece that failed, or
+ * that's gone or a host's Transcript that can't be had now, or a page lacks any
+ * of it. A piece that failed, or
  * isn't written yet, is only named: its page has its fallback.
  */
 export async function checkEpisodes({
@@ -212,7 +213,7 @@ export async function checkEpisodes({
   const lost = gone(live, fresh);
   if (lost.length > 0) {
     log(
-      `The live site has a Transcript or AI-written pieces that have left the branch or the feed, or whose host's Transcript couldn't be had just now: ${lost.join(", ")}`
+      `The live site has a Transcript or AI-written pieces that have left the branch or the feed, or a host's Transcript that couldn't be had just now: ${lost.join(", ")}`
     );
   }
   let ok = !rebuild && lost.length === 0;

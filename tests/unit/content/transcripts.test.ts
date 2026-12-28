@@ -17,7 +17,7 @@ import { cleanupProblem } from "@/lib/transcript-cleanup";
 import { srcDir } from "../../paths";
 
 // The fixture's feed, read through its snapshot as a build reads it
-// (tests/fixture-feed.ts). A warning (an unreadable Transcript) fails the
+// (tests/fixture-feed.ts). A warning (a host's unreadable Transcript) fails the
 // test, via jest.setup.ts, unless a test expects one.
 describe("the fixture's Transcripts", () => {
   async function episode(title: string) {

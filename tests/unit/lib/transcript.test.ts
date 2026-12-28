@@ -319,6 +319,27 @@ describe("loadTranscriptTexts", () => {
     ]);
     expect(warnings).toHaveLength(1);
   });
+
+  it("leaves out one whose host's Transcript can't be had, and says only that", async () => {
+    const warnings: string[] = [];
+    const url = "https://transcription.spreaker.com/starship/abc/abc.vtt";
+    const texts = await loadTranscriptTexts(
+      [{ guid: "ep-1", title: "Celebrity Pastors", transcriptUrl: url }],
+      {
+        fetch: async () =>
+          madeUpResponse("", {
+            status: 403,
+            statusText: "Forbidden",
+          }).response(),
+        saved: async () => null,
+        warn: (m) => warnings.push(m),
+      }
+    );
+    expect(texts.size).toBe(0);
+    expect(warnings).toEqual([
+      `Episode "Celebrity Pastors" left without its Transcript: Transcript ${url} answered 403 Forbidden`,
+    ]);
+  });
 });
 
 describe("parseTranscriptTexts", () => {

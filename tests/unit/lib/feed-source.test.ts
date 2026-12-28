@@ -35,6 +35,7 @@ describe("liveSource", () => {
   });
 
   it("fails the build when the feed can't be reached", async () => {
+    // Made up: passed through as it comes.
     await expect(
       live(() => Promise.reject(new TypeError("fetch failed"))).feedText()
     ).rejects.toThrow(`Feed ${url} couldn't be reached: fetch failed`);
