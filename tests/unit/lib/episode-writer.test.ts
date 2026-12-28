@@ -361,6 +361,24 @@ describe("runEpisodeWriter", () => {
     ]);
   });
 
+  it("leaves an Episode whose saved Transcript can't be used, says so, and goes on to the next", async () => {
+    const { io, files, asked, log } = branch();
+    const read = io.transcript;
+    io.transcript = async (episode) => {
+      if (episode.guid === "ep-3") throw new Error("ep-3.vtt isn't WebVTT");
+      return read(episode);
+    };
+    const fool = { ...prophets, guid: "ep-2", title: "The Holy Fool" };
+    expect(await runEpisodeWriter([prophets, fool], io, copy, scheduled)).toBe(
+      0
+    );
+    expect(Object.keys(files)).toEqual(["ep-2.json"]);
+    expect(asked).toHaveLength(1);
+    expect(log[0]).toBe(
+      "::warning::No AI-written pieces for \"Mockery and the Prophets\", whose Transcript can't be used: ep-3.vtt isn't WebVTT"
+    );
+  });
+
   it("says once that it's off without a key, and reads and asks for nothing", async () => {
     const { io, files, log } = branch();
     const transcript = jest.fn(io.transcript);

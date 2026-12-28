@@ -2,8 +2,6 @@ import type { Fetch } from "@/lib/download";
 import { chooseFeedSource, fixtureSource, liveSource } from "@/lib/feed-source";
 
 const url = "https://www.spreaker.com/show/6900001/episodes/feed";
-const BRANCH =
-  "https://raw.githubusercontent.com/mbelmear/jesters-privilege/transcripts/";
 
 function response(status: number, statusText: string, body = "") {
   return Promise.resolve({
@@ -21,7 +19,7 @@ describe("liveSource", () => {
     liveSource(
       {
         url,
-        savedFiles: BRANCH,
+        savedFile: async (fileName) => `${fileName} on the branch`,
         spotifyKey: () => ({ kind: "incomplete", reason: "no key" }),
         openLibrary: () => Promise.reject(new Error("fetch not expected")),
       },
@@ -68,39 +66,8 @@ describe("liveSource", () => {
     });
   });
 
-  describe("savedFile", () => {
-    const fileName = "https%3A%2F%2Fapi.spreaker.com%2Fepisode%2F1.vtt";
-    const onBranch = `${BRANCH}https%253A%252F%252Fapi.spreaker.com%252Fepisode%252F1.vtt`;
-
-    it("downloads the site's own Transcript from the transcripts branch", async () => {
-      const asked: string[] = [];
-      const source = live((u) => {
-        asked.push(u);
-        return response(200, "OK", "WEBVTT");
-      });
-      expect(await source.savedFile(fileName)).toBe("WEBVTT");
-      // The file name is a path segment of its own, percent signs and all.
-      expect(asked).toEqual([onBranch]);
-    });
-
-    it("finds none saved when the branch has no such file", async () => {
-      const source = live(() => response(404, "Not Found"));
-      expect(await source.savedFile(fileName)).toBeNull();
-    });
-
-    it("fails when the branch answers with an error", async () => {
-      const source = live(() => response(503, "Service Unavailable"));
-      await expect(source.savedFile(fileName)).rejects.toThrow(
-        `${onBranch} answered 503 Service Unavailable`
-      );
-    });
-
-    it("fails when the branch can't be reached", async () => {
-      const source = live(() => Promise.reject(new TypeError("fetch failed")));
-      await expect(source.savedFile(fileName)).rejects.toThrow(
-        `${onBranch} couldn't be reached: fetch failed`
-      );
-    });
+  it("reads saved files from the transcripts branch, not over the network", async () => {
+    expect(await live().savedFile("1.vtt")).toBe("1.vtt on the branch");
   });
 });
 

@@ -190,8 +190,8 @@ jobs:
       # Sets rebuild=true only when the feed's newest Episode isn't on the live
       # site, an Episode has gained an Episode Listen link or a Transcript
       # since, or its AI-written pieces have changed, and new-episode=true in
-      # the first case. A feed or live manifest that can't be read fails this
-      # job, so nothing deploys.
+      # the first case. A feed, live manifest or file on the transcripts branch
+      # that can't be read fails this job, so nothing deploys.
       - id: check
         run: npm run feed-check
         env:
@@ -247,7 +247,9 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.PRODUCTION_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.PRODUCTION_CLOUDFLARE_ACCOUNT_ID }}
       - uses: ./.github/actions/image-cache
-      # A failed build stops here, so the last good deploy stays live.
+      # A failed build stops here, so the last good deploy stays live. It clones
+      # the transcripts branch itself, and fails when it can't
+      # (src/lib/transcripts-branch.ts).
       - run: npm run build
         env:
           BUILD_COMMIT: ${{ github.sha }}

@@ -10,6 +10,7 @@ import { chooseFeedSource, fixtureSource, liveSource } from "@/lib/feed-source";
 import { spotifyKey } from "@/lib/spotify-lookup";
 import type { ShownTranscript } from "@/lib/transcript";
 import type { ShowNotes } from "@/lib/show-notes";
+import { transcriptsBranch } from "@/lib/transcripts-branch";
 import { droppedLinks } from "./dropped-links";
 import { LIVE_FEED_URL, site } from "./site";
 
@@ -53,8 +54,10 @@ export const feed = createEpisodeFeed(
       live: liveSource(
         {
           url: LIVE_FEED_URL,
-          savedFiles:
-            "https://raw.githubusercontent.com/mbelmear/jesters-privilege/transcripts/",
+          savedFile: transcriptsBranch({
+            repo: "https://github.com/mbelmear/jesters-privilege.git",
+            log: (line) => console.log(line),
+          }),
           spotifyKey: () =>
             spotifyKey({
               SPOTIFY_CLIENT_ID: process.env.SPOTIFY_CLIENT_ID,
@@ -76,7 +79,7 @@ export const feed = createEpisodeFeed(
 export const getEpisodes = (): Promise<Episode[]> => feed.episodes();
 
 // An Episode's Transcript, cleaned where it has been, or null when it has none
-// or it couldn't be had (the snapshot's log says which).
+// or its host's couldn't be had (the snapshot's log says which).
 export const getTranscript = (
   episode: Pick<Episode, "guid">
 ): Promise<ShownTranscript | null> => feed.transcript(episode);

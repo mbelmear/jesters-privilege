@@ -215,12 +215,21 @@ describe("createEpisodeFeed", () => {
       expect(log).toEqual([]);
     });
 
-    it("gives way to the raw one when it can't be read, and the log says why", async () => {
-      const { second, log } = await shown(cleaned(SAVED, "So Stańczyk"));
-      expect(second).toEqual(raw);
-      expect(log).toEqual([
-        `Episode "Episode 2" shows its Transcript uncleaned: ${encodeURIComponent(SAVED)}.cleaned.vtt can't be used: Transcript isn't WebVTT: it doesn't start with WEBVTT`,
-      ]);
+    it("fails the build when it's invalid, naming the file and the Episode", async () => {
+      await expect(shown(cleaned(SAVED, "So Stańczyk"))).rejects.toThrow(
+        `Episode "Episode 2" can't use its saved file ${encodeURIComponent(SAVED)}.cleaned.vtt: Transcript isn't WebVTT: it doesn't start with WEBVTT`
+      );
+    });
+
+    // The cleaned one is shown, but a broken file is a slip to mend.
+    it("doesn't hide an invalid raw one, which fails the build too", async () => {
+      const saved = {
+        ...cleaned(SAVED, vtt("Saved by the site, cleaned.")),
+        [`${encodeURIComponent(SAVED)}.vtt`]: "So Stańczyk",
+      };
+      await expect(shown(saved)).rejects.toThrow(
+        `Episode "Episode 2" can't use its saved file ${encodeURIComponent(SAVED)}.vtt: Transcript isn't WebVTT`
+      );
     });
 
     it("gives way to the raw one when the cleanup failed, and the log says why", async () => {
@@ -415,17 +424,11 @@ describe("createEpisodeFeed", () => {
         }),
       ],
     ])(
-      "falls back, naming the Episode and file, when the saved file %s: %s",
+      "fails the build, naming the Episode and file, when the saved file %s: %s",
       async (problem, text) => {
-        const saved = { ...all, ...pieces(SAVED, text) };
-        expect((await openings(saved))[1]).toEqual({
-          text: "About Episode 2.",
-          byAi: false,
-        });
-        const { log } = await logOf(saved);
-        expect(log).toHaveLength(1);
-        expect(log[0]).toContain(
-          `Episode "Episode 2" left without its AI-written pieces: ${encodeURIComponent(SAVED)}.json ${problem}`
+        const file = `${encodeURIComponent(SAVED)}.json`;
+        await expect(logOf({ ...all, ...pieces(SAVED, text) })).rejects.toThrow(
+          `Episode "Episode 2" can't use its saved file ${file}: ${file} ${problem}`
         );
       }
     );
@@ -437,10 +440,9 @@ describe("createEpisodeFeed", () => {
           transcript: piece,
           recap: { status: "written", text: "Three. Four." },
         });
-        const { log } = await logOf({ ...all, ...pieces(SAVED, text) });
-        expect(log).toEqual([
-          `Episode "Episode 2" left without its AI-written pieces: ${encodeURIComponent(SAVED)}.json may hold only a failed "transcript", with a "reason": a cleaned one is a file of its own`,
-        ]);
+        await expect(logOf({ ...all, ...pieces(SAVED, text) })).rejects.toThrow(
+          `${encodeURIComponent(SAVED)}.json may hold only a failed "transcript", with a "reason": a cleaned one is a file of its own`
+        );
       }
     );
 
@@ -459,13 +461,21 @@ describe("createEpisodeFeed", () => {
       ]);
     });
 
-    it("falls back when the branch can't be read, and never fails the build", async () => {
-      const source = memorySource({
-        savedFile: () => Promise.reject(new Error("503")),
-      });
-      const feed = await snapshotted(source);
-      expect((await feed.episodes())[0].opening.byAi).toBe(false);
-    });
+    it.each(["vtt", "cleaned.vtt", "json"])(
+      "fails the build, naming the Episode and file, when a saved .%s can't be read",
+      async (kind) => {
+        const file = `${encodeURIComponent(UNTRANSCRIBED)}.${kind}`;
+        const source = memorySource({
+          savedFile: async (fileName) => {
+            if (fileName === file) throw new Error("no copy of it");
+            return null;
+          },
+        });
+        await expect(snapshotted(source)).rejects.toThrow(
+          `Episode "Episode 3" can't use its saved file ${file}: no copy of it`
+        );
+      }
+    );
   });
 
   describe("each Episode's Show notes", () => {

@@ -256,24 +256,19 @@ describe("loadTranscriptText", () => {
     ]);
   });
 
-  it("leaves the Episode without one when its saved Transcript can't be had", async () => {
-    const { io: fake, warnings } = io(noFetch);
-    fake.saved = () =>
-      Promise.reject(new Error("Saved Transcript x answered 500 Server Error"));
-    expect(await loadTranscriptText(unlinked, fake)).toBeNull();
-    expect(warnings).toEqual([
-      `Episode "Celebrity Pastors" left without its Transcript: Saved Transcript x answered 500 Server Error`,
-    ]);
+  it("throws, naming the Episode and file, when its saved Transcript can't be had", async () => {
+    const { io: fake } = io(noFetch);
+    fake.saved = () => Promise.reject(new Error("no copy of the branch"));
+    await expect(loadTranscriptText(unlinked, fake)).rejects.toThrow(
+      `Episode "Celebrity Pastors" can't use its saved file ${transcriptFileName(guid)}: no copy of the branch`
+    );
   });
 
-  it("leaves the Episode without one when its saved Transcript can't be read", async () => {
-    const { io: fake, warnings } = io(noFetch, {
-      [transcriptFileName(guid)]: "",
-    });
-    expect(await loadTranscriptText(unlinked, fake)).toBeNull();
-    expect(warnings).toEqual([
-      `Episode "Celebrity Pastors" left without its Transcript: Transcript isn't WebVTT: it doesn't start with WEBVTT`,
-    ]);
+  it("throws, naming the Episode and file, when its saved Transcript is invalid", async () => {
+    const { io: fake } = io(noFetch, { [transcriptFileName(guid)]: "" });
+    await expect(loadTranscriptText(unlinked, fake)).rejects.toThrow(
+      `Episode "Celebrity Pastors" can't use its saved file ${transcriptFileName(guid)}: Transcript isn't WebVTT: it doesn't start with WEBVTT`
+    );
   });
 
   it("leaves the Episode without one when the Transcript is missing", async () => {

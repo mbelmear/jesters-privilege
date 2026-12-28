@@ -44,7 +44,7 @@ A piece fails when Claude gives an error or declines, or when its guard refuses 
 
 ## Fixing a piece by hand
 
-Edit it on the `transcripts` branch, as its section below says. No guard checks an edit, though a build leaves out what would break the page (On the page, below). The next feed check publishes it; **Run workflow** on Deploy publishes it at once.
+Edit it on the `transcripts` branch, as its section below says. No guard checks an edit, though a build leaves out what would break the page (On the page, below), and an edit that leaves the file invalid (JSON or WebVTT that doesn't read) fails every feed check and deploy until it's mended, the error naming the file. The next feed check publishes it; **Run workflow** on Deploy publishes it at once.
 
 **To have a piece written again**, take its key out of the Episode's `.json` (`{}` is fine when nothing else is in it), or delete the file for all five, and press **Run workflow** on Transcribe.
 
@@ -56,10 +56,11 @@ A `::notice::` says each piece saved, and each that failed, with the reason and 
 
 - **No cleaned Transcript written**, or **No Recap, Show notes, Chapters, Margin notes or Book cards written** (`::notice::`, naming those the Episode lacked): Claude declined, was unreachable, or the key or the spend limit stopped it. Each is saved as failed, a try gone.
 - **Gave up on a piece and reported it in an issue** (`::error::`): its third try failed (Retries, above). The run fails.
-- **Pieces left as they are** (`::warning::`): the Episode's `.json` can't be read, after a slip in a hand edit. Mend it; the writer never writes over one.
+- **Pieces left as they are** (`::warning::`): the Episode's `.json` can't be read, after a slip in a hand edit. Mend it; the writer never writes over one, and no build passes until then.
+- **No AI-written pieces, as the Transcript can't be used** (`::warning::`): the Episode's saved `.vtt` is invalid. Mend it too.
 - **A piece that couldn't be saved** (`::error::`) fails the run.
 
-A build names in its log each Episode without a Recap, Show notes, Chapters, Margin notes or Book cards, and each whose cleaned Transcript failed or can't be read, and never fails for one.
+A build names in its log each Episode without a Recap, Show notes, Chapters, Margin notes or Book cards, and each whose cleaned Transcript failed, and never fails for one. A saved file that can't be read or is invalid does fail it ([`deploy.md`](deploy.md), Transcripts).
 
 ## The pieces
 

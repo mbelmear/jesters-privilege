@@ -1,12 +1,8 @@
 import { basename, join } from "node:path";
-import {
-  downloadText,
-  errorMessage,
-  type Fetch,
-  type TextResponse,
-} from "./download";
+import { downloadText, type Fetch, type TextResponse } from "./download";
 import type { CoverFetch } from "./book-covers";
 import type { FeedSourceAdapter, SpotifyAccess } from "./episode-feed";
+import type { SavedFile } from "./saved-file";
 
 // The feeds a build can read, named by FEED: the live Spreaker feed, and
 // fixtures shaped like it for tests, one with Episodes and one without.
@@ -56,19 +52,20 @@ function feedLabel(name: FeedName): string {
   }
 }
 
-// The Spreaker feed, with the site's own Transcripts and AI-written pieces on
-// the `transcripts` branch, read at its raw address. Builds read the branch
-// here; Transcribe decides what's saved from its own git checkout of it instead
-// (`isSaved` in scripts/transcribe.ts), with its own token.
+// The Spreaker feed, with the site's own Transcripts and AI-written pieces from
+// `savedFile`, a build's own copy of the `transcripts` branch
+// (src/lib/transcripts-branch.ts). Transcribe and the Episode writer read the
+// feed here but the branch from the workflow's checkout, which they write to
+// (`isSaved` in scripts/transcribe.ts).
 export function liveSource(
   {
     url,
-    savedFiles,
+    savedFile,
     spotifyKey,
     openLibrary,
   }: {
     url: string;
-    savedFiles: string;
+    savedFile: SavedFile;
     spotifyKey: SpotifyAccess["key"];
     // As `fetch`, for images too.
     openLibrary: CoverFetch;
@@ -79,24 +76,7 @@ export function liveSource(
     address: url,
     feedText: () => downloadText("Feed", url, fetch),
     hostTranscript: fetch,
-    async savedFile(fileName) {
-      const address = savedFiles + encodeURIComponent(fileName);
-      let response: TextResponse;
-      try {
-        response = await fetch(address);
-      } catch (error: unknown) {
-        throw new Error(
-          `${address} couldn't be reached: ${errorMessage(error)}`
-        );
-      }
-      if (response.status === 404) return null;
-      if (!response.ok) {
-        throw new Error(
-          `${address} answered ${response.status} ${response.statusText}`
-        );
-      }
-      return response.text();
-    },
+    savedFile,
     appleLookup: fetch,
     openLibrary,
     spotify: { fetch, key: spotifyKey },
