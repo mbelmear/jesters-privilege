@@ -156,7 +156,8 @@ async function readPages(titles: readonly string[]): Promise<Read> {
 type Read = ReturnType<typeof parseCommonsPages>;
 
 // Every other file its page names, and what their pages name in turn, up to
-// MOST_NAMED. `unread` says each it couldn't read, or didn't get to, and why.
+// MOST_NAMED, with the crops its own page says were made from it. `unread` says
+// each it couldn't read, or didn't get to, and why.
 async function named(page: CommonsPage): Promise<{
   files: CommonsFile[];
   crops: string[];

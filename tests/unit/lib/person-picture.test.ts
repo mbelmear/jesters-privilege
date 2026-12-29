@@ -101,6 +101,13 @@ describe("filesNamed", () => {
   it.each([
     ["Cropped from Charlie Kirk.jpg", [], ["Cropped from Charlie Kirk.jpg"]],
     ["{{Extracted from|Kirk.jpg}}", [], ["Kirk.jpg"]],
+    ["Cropped from Drawing.svg", [], ["Cropped from Drawing.svg"]],
+    ["https://example.com/Irk.jpg", [], ["Irk.jpg"]],
+    [
+      "https://commons.wikimedia.org/wiki/File:A_one.jpg<br>Other.jpg",
+      [],
+      ["Other.jpg"],
+    ],
     [
       "From A one.jpg and Other person.jpg [[File:A one.jpg]]",
       ["File:A one.jpg"],
@@ -113,7 +120,8 @@ describe("filesNamed", () => {
     expect(named(text, linked, "File:Irk.jpg").unlinked).toEqual(unlinked);
   });
 
-  it("lists none for a gallery's lines, which Commons links", () => {
+  // Made up, as Commons links a gallery's lines.
+  it("lists none for a gallery's lines", () => {
     expect(
       named("<gallery>\nA one.jpg|First\nFile:B two.jpg\n</gallery>", [
         "File:A one.jpg",

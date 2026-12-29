@@ -22,7 +22,7 @@ const ADDRESSES = [
 
 // A name with a picture's, a video's or a document's ending, in plain words.
 const A_FILE =
-  /[^[\]{}|=<>"/:;]+\.(?:jpe?g|png|gif|tiff?|webp|webm|og[gv]|mp4|mpe?g|pdf|djvu|xcf)\b/gi;
+  /[^[\]{}|=<>"/:;]+\.(?:jpe?g|png|gif|tiff?|webp|webm|og[gv]|mp4|mpe?g|pdf|djvu|xcf|svg)\b/gi;
 
 // The files a page itself writes the names of, which its own may have been cut
 // from. Commons lists what each page links and shows, and an address is read
@@ -47,7 +47,7 @@ export function filesNamed({
   const files = [...written.filter((title) => !isCrop(title)), ...addresses];
   const unread = ADDRESSES.reduce(
     (left, address) =>
-      left.replace(new RegExp(`${address.source}[^\\s\\]|]*`, "g"), ""),
+      left.replace(new RegExp(`${address.source}[^\\s\\]|<]*`, "g"), ""),
     uncropped
   );
   const rest = [...files, file.fileTitle].reduce(
@@ -72,7 +72,7 @@ function withoutName(text: string, title: string): string {
       (letter + rest.join("")).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
     )
     .join("|");
-  return text.replace(new RegExp(`([[|=:/])\\s*(?:${name})`, "g"), "$1");
+  return text.replace(new RegExp(`([[|=:])\\s*(?:${name})`, "g"), "$1");
 }
 
 // An address's name up to its ending, without the bracket or full stop a
