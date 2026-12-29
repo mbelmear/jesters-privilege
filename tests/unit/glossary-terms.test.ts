@@ -25,6 +25,8 @@ const AVOIDED: [RegExp, string][] = [
   [/\bdeep links?\b/i, "Moment link"],
   [/\bjester history\b/i, "Fools' Gallery"],
   [/\bhistory page\b/i, "Fools' Gallery"],
+  [/\bpeople cards?\b/i, "Person card"],
+  [/\bclosing verses?\b/i, "King's Word"],
   [/\b(?:feed's show|spreaker(?:'s)?(?: show)?) notes\b/i, "Feed notes"],
 ];
 

@@ -5,6 +5,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { droppedLinks } from "@/content/dropped-links";
+import { people } from "@/content/people";
 import { LIVE_FEED_URL, site } from "@/content/site";
 import {
   createEpisodeFeed,
@@ -66,6 +67,7 @@ export function fixtureFeed(): EpisodeFeed {
       taken ??= createEpisodeFeed(source, store, {
         listen: site.listen,
         droppedLinks,
+        people,
       })
         .lookUp({
           warn: () => {},
@@ -88,6 +90,7 @@ export function fixtureFeed(): EpisodeFeed {
   return createEpisodeFeed(source, snapshotted, {
     listen: site.listen,
     droppedLinks,
+    people,
   });
 }
 

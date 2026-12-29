@@ -57,7 +57,7 @@ The Scripture passage a Jester reads to close an Episode. The sign-off that foll
 _Avoid_: Closing verse, final word
 
 **Lexicon**:
-The theological terms the show uses, each with a neutral definition, kept for the AI that writes for the site. Visitors never see it, and it is not this glossary, which holds the project's own words.
+The theological terms the show uses, each with a neutral definition, kept for the site's AI and shown on no page. It is not this glossary, which holds the project's own words.
 _Avoid_: Glossary (for these terms), dictionary
 
 **Transcript**:

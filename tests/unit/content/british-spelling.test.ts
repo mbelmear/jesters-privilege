@@ -1,12 +1,13 @@
 import { americanSpellings, KEPT_SPELLINGS } from "@/lib/british-spelling";
 import { findText } from "@/lib/content";
 import { content } from "@/content";
+import { lexicon } from "@/content/lexicon";
 import { styleguide } from "@/content/styleguide";
 
 // The site's own words are spelled the British way (AGENTS.md, Content). A
 // spelling that is right as it stands, in an official name or a named source's
 // own words, goes in KEPT_SPELLINGS with why.
-const texts = findText({ content, styleguide });
+const texts = findText({ content, styleguide, lexicon });
 
 describe("the content files' spelling", () => {
   it("is British", () => {

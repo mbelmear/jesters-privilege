@@ -1,10 +1,9 @@
 "use client";
 
-import { lazy, Suspense, useRef, useState } from "react";
+import { lazy } from "react";
 import type { EpisodePage } from "@/lib/content";
 import type { ShownScriptureNote } from "@/lib/margin-notes";
-import { cn, focusRing } from "@/lib/utils";
-import { InlineNote, NoteLabel } from "./note-parts";
+import { PanelNote } from "./panel-note";
 
 type Props = {
   note: ShownScriptureNote;
@@ -14,61 +13,24 @@ type Props = {
   inline?: boolean;
 };
 
-// The panel, with Radix, is its own chunk: fetched when a finger or pointer
-// nears a note, so the page ships only the notes.
 const loadPanel = () => import("./passage-panel");
 const PassagePanel = lazy(loadPanel);
 
 /**
- * A Scripture Margin note beside its line in the Transcript, or in
- * parentheses in the Show notes: the passage a speaker quotes or names, set in
- * the interface's face and the brand's ink so it's never read as anyone's
- * words. A tap opens the passage panel.
+ * A Scripture Margin note: the passage a speaker quotes or names. A tap opens
+ * the passage panel.
  */
 export function ScriptureNote({ note, copy, inline = false }: Props) {
-  const [open, setOpen] = useState(false);
-  // The panel stays mounted after the first open, keeping what it fetched.
-  const [opened, setOpened] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const button = (
-    <button
-      ref={trigger}
-      type="button"
-      aria-haspopup="dialog"
-      aria-expanded={open}
-      onPointerEnter={loadPanel}
-      onTouchStart={loadPanel}
-      onFocus={loadPanel}
-      onClick={() => {
-        setOpened(true);
-        setOpen(true);
-      }}
-      {...(!inline && { "data-note": note.kind })}
-      className={cn(
-        inline
-          ? "rounded-sm hover:underline hover:underline-offset-3"
-          : "inline-flex items-baseline gap-2 self-start rounded-sm border-l-2 border-brand px-2 py-1 font-ui text-sm font-semibold text-brand-ink hover:underline hover:underline-offset-3",
-        focusRing
-      )}
-    >
-      <NoteLabel label={copy.scripture} inline={inline} />
-      {note.reference}
-    </button>
-  );
   return (
-    <>
-      {inline ? <InlineNote kind={note.kind}>{button}</InlineNote> : button}
-      {opened && (
-        <Suspense fallback={null}>
-          <PassagePanel
-            open={open}
-            onOpenChange={setOpen}
-            trigger={trigger}
-            note={note}
-            copy={copy.passage}
-          />
-        </Suspense>
+    <PanelNote
+      kind={note.kind}
+      label={copy.scripture}
+      text={note.reference}
+      inline={inline}
+      loadPanel={loadPanel}
+      panel={(opened) => (
+        <PassagePanel {...opened} note={note} copy={copy.passage} />
       )}
-    </>
+    />
   );
 }

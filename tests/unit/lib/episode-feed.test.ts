@@ -11,6 +11,7 @@ import {
   type FeedSourceAdapter,
   type SnapshotStore,
 } from "@/lib/episode-feed";
+import type { Person } from "@/lib/people";
 import type { SpotifyKey } from "@/lib/spotify-lookup";
 import { madeUpResponse } from "../../fake-fetch";
 
@@ -760,7 +761,11 @@ describe("createEpisodeFeed", () => {
       startSeconds,
       reference,
     });
-    const shown = async (marginNotes: unknown, showNotes?: string) => {
+    const shown = async (
+      marginNotes: unknown,
+      showNotes?: string,
+      people: Person[] = []
+    ) => {
       const file = encodeURIComponent(SAVED);
       const warn = jest.fn<void, [string]>();
       const { store } = memoryFiles();
@@ -778,6 +783,7 @@ describe("createEpisodeFeed", () => {
       const feed = createEpisodeFeed(source, store, {
         listen: SHOW,
         droppedLinks,
+        people,
         warn,
       });
       await store.write(await feed.lookUp());
@@ -787,6 +793,9 @@ describe("createEpisodeFeed", () => {
         log: warn.mock.calls
           .map(([message]) => message)
           .filter((message) => /"Episode 2".*Margin note/.test(message)),
+        cardless: warn.mock.calls
+          .map(([message]) => message)
+          .filter((message) => /"Episode 2".*Person card/.test(message)),
       };
     };
 
@@ -859,6 +868,86 @@ describe("createEpisodeFeed", () => {
       expect(log).toEqual([
         'Episode "Episode 2" left without its Show notes\' Margin note on Calvin: its Transcript has no such note',
         'Episode "Episode 2" left without its Show notes\' Margin note on Van Til: its Transcript has no such note',
+      ]);
+    });
+
+    const person = (
+      name: string,
+      aliases: string[],
+      meansSomeoneElse?: Person["meansSomeoneElse"]
+    ): Person => ({
+      name,
+      aliases,
+      years: null,
+      about: { text: [`About ${name}.`], draft: true },
+      link: { href: "https://example.com/more", site: "Example" },
+      sources: [{ url: "https://example.com/more", supports: "all of it" }],
+      ...(meansSomeoneElse && { meansSomeoneElse }),
+    });
+    const CORNELIUS = person("Cornelius Van Til", ["Van Til"]);
+    const CARD = {
+      name: "Cornelius Van Til",
+      years: null,
+      about: { text: ["About Cornelius Van Til."], draft: true },
+      link: { href: "https://example.com/more", site: "Example" },
+    };
+
+    it("come with a person's card, in the Transcript and the Show notes, without what only the build reads", async () => {
+      const { notes, showNotes, cardless } = await shown(
+        { status: "written", notes: [VAN_TIL] },
+        '<p>A Dutchman <span data-note="person">Van Til</span>.</p>',
+        [CORNELIUS]
+      );
+      expect(notes).toEqual([{ ...VAN_TIL, url: null, card: CARD }]);
+      expect(showNotes.notes).toEqual(notes);
+      expect(cardless).toEqual([]);
+    });
+
+    it("give a card to no book, nor to a name only the Transcript says", async () => {
+      const { notes, cardless } = await shown(
+        {
+          status: "written",
+          notes: [{ kind: "book", startSeconds: 0.5, name: "Van Til" }],
+        },
+        undefined,
+        [CORNELIUS, person("One", [])]
+      );
+      expect(notes).toEqual([
+        { kind: "book", startSeconds: 0.5, name: "Van Til", url: null },
+      ]);
+      expect(cardless).toEqual([]);
+    });
+
+    it("stay plain names where no one card fits, and the log names each once", async () => {
+      const at = (startSeconds: number, name: string) => ({
+        kind: "person",
+        startSeconds,
+        name,
+      });
+      const { notes, cardless } = await shown(
+        {
+          status: "written",
+          notes: [
+            at(0.5, "Begg"),
+            at(1.5, "Begg"),
+            at(0.5, "Edwards"),
+            at(0.5, "Calvin"),
+          ],
+        },
+        undefined,
+        [
+          person("Jonathan Edwards", ["Edwards"]),
+          person("Douglas Edwards", ["Edwards"]),
+          person(
+            "John Calvin",
+            ["Calvin"],
+            [{ name: "Calvin", episode: SAVED }]
+          ),
+        ]
+      );
+      expect(notes?.filter((note) => "card" in note)).toEqual([]);
+      expect(cardless).toEqual([
+        'Episode "Episode 2" names people without a Person card: Begg (no entry in src/content/people.ts), Edwards (it fits both Jonathan Edwards and Douglas Edwards)',
       ]);
     });
 

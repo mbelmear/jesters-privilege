@@ -1,0 +1,6 @@
+/* The panel a Margin note opens (src/components/note-panel.tsx). A long
+   passage scrolls inside it, and it stays on the screen. Loaded with a panel's
+   chunk, on a visitor's first tap of a note. */
+.panel {
+  max-height: 85dvh;
+}

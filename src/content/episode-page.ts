@@ -46,6 +46,10 @@ export const episodePage = {
       },
       link: { text: "Read it in context on esv.org" },
     },
+    personCard: {
+      close: "Close",
+      more: { text: "Read more at", draft: true },
+    },
   },
   sequence: {
     label: "More Episodes",

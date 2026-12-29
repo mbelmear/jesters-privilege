@@ -9,6 +9,7 @@ import { jesters } from "./jesters";
 import { listen } from "./listen";
 import { microcopy } from "./microcopy";
 import { paintings } from "./paintings";
+import { people } from "./people";
 import { shell } from "./shell";
 import { site } from "./site";
 import { speakFreely } from "./speak-freely";
@@ -31,6 +32,7 @@ export const content = validateContent({
   speakFreely,
   microcopy,
   voiceGuide,
+  people,
 });
 
 // Where a page's link to a section leads: the section's address in the site's

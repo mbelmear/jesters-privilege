@@ -17,6 +17,7 @@ import {
   type LookUpPassage,
   type Reference,
 } from "./passage";
+import type { PersonCard } from "./people";
 import type { Cue } from "./transcript";
 
 export type MarginNote = ScriptureMarginNote | NamedMarginNote;
@@ -62,9 +63,11 @@ export type ShownScriptureNote = ScriptureMarginNote & {
   url: string;
 };
 
-// With its link, or null for none.
+// With its link, or null for none, and, for a person src/content/people.ts
+// knows, their Person card, which the note opens in place of its link.
 export type ShownNamedNote = Omit<NamedMarginNote, "url"> & {
   url: string | null;
+  card?: PersonCard;
 };
 
 // What the guard made of the model's Scripture notes: those it keeps, as

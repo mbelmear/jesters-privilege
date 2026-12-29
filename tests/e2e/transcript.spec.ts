@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { content } from "@/content";
+import type { Person } from "@/lib/people";
 import {
   audioState,
   expectPlaying,
@@ -313,6 +314,90 @@ test.describe("Scripture Margin notes", () => {
       const panel = page.getByRole("dialog", { name: "Ecclesiastes 3:4" });
       await expect(panel).toBeVisible();
       const seconds = await panel.evaluate((element) =>
+        parseFloat(getComputedStyle(element).animationDuration)
+      );
+      if (still) expect(seconds).toBeLessThan(0.001);
+      else expect(seconds).toBeGreaterThan(0.1);
+      await context.close();
+    });
+  }
+});
+
+// The fixture's one person note, whose card is src/content/people.ts's.
+const everyone: readonly Person[] = content.people;
+const aquinas = everyone.find(({ name }) => name === "Thomas Aquinas");
+if (!aquinas) throw new Error("src/content/people.ts has no Thomas Aquinas");
+const personNote = (page: Page, section: string) =>
+  page
+    .getByRole("region", { name: section })
+    .getByRole("button", { name: "Person Thomas Aquinas" });
+const personCard = (page: Page) =>
+  page.getByRole("dialog", { name: "Thomas Aquinas" });
+
+test.describe("Person cards", () => {
+  for (const section of ["Transcript", "Show notes"]) {
+    test(`open from the ${section} and close, handing focus back`, async ({
+      page,
+    }) => {
+      // Opening the Transcript in full waits for the page to hydrate.
+      await openInFull(page);
+      const note = personNote(page, section);
+      await note.click();
+      const card = personCard(page);
+      await expect(card).toContainText(aquinas.years ?? "");
+      await expect(card.locator("em")).toHaveText("Summa Theologiae");
+      await expect(
+        card.getByRole("link", { name: /Wikipedia$/ })
+      ).toHaveAttribute("href", aquinas.link.href);
+      await settled(page);
+      const results = await new AxeBuilder({ page }).analyze();
+      expect(results.violations).toEqual([]);
+
+      await page.keyboard.press("Escape");
+      await expect(card).toBeHidden();
+      await expect(note).toBeFocused();
+
+      await page.keyboard.press("Enter");
+      await card
+        .getByRole("button", {
+          name: content.episodePage.transcript.personCard.close,
+        })
+        .click();
+      await expect(card).toBeHidden();
+      await expect(note).toBeFocused();
+    });
+  }
+
+  test("fit the screen", async ({ page }) => {
+    await openInFull(page);
+    await personNote(page, "Transcript").click();
+    await settled(page);
+    const box = await personCard(page).boundingBox();
+    const screen = page.viewportSize();
+    if (!box || !screen) throw new Error("The card has no box");
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(screen.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(screen.height);
+  });
+
+  // As the passage panel's fade is read, above.
+  for (const [reducedMotion, still] of [
+    ["reduce", true],
+    ["no-preference", false],
+  ] as const) {
+    test(`open ${still ? "without" : "with"} a fade under reducedMotion: ${reducedMotion}`, async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({
+        reducedMotion,
+        baseURL: test.info().project.use.baseURL,
+      });
+      const page = await context.newPage();
+      await openInFull(page);
+      await personNote(page, "Transcript").click();
+      await expect(personCard(page)).toBeVisible();
+      const seconds = await personCard(page).evaluate((element) =>
         parseFloat(getComputedStyle(element).animationDuration)
       );
       if (still) expect(seconds).toBeLessThan(0.001);

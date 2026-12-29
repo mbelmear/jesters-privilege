@@ -15,6 +15,24 @@ import { repoRoot } from "../../paths";
 
 const read = (path: string) => readFileSync(join(repoRoot, path), "utf8");
 
+// A paragraph with titles in italics (`Paragraph`, src/lib/content.ts) is one
+// text: its runs alone, such as " and ", are anyone's words.
+function paragraphText(items: readonly ContentValue[]): string | null {
+  const runs = items.map((item) =>
+    typeof item === "string"
+      ? { text: item, em: false }
+      : typeof item === "object" &&
+          item !== null &&
+          "em" in item &&
+          typeof item.em === "string"
+        ? { text: item.em, em: true }
+        : null
+  );
+  return runs.some((run) => run?.em) && !runs.includes(null)
+    ? runs.map((run) => run?.text).join("")
+    : null;
+}
+
 // Every string in the content, split by whether a draft record holds it.
 function contentStrings(
   value: ContentValue,
@@ -25,6 +43,8 @@ function contentStrings(
     (inDraft ? found.draft : found.final).add(value);
   } else if (Array.isArray(value)) {
     const items: readonly ContentValue[] = value;
+    const paragraph = paragraphText(items);
+    if (paragraph !== null) return contentStrings(paragraph, inDraft, found);
     for (const item of items) contentStrings(item, inDraft, found);
   } else if (typeof value === "object" && value !== null) {
     const draft = inDraft || ("draft" in value && value.draft === true);
@@ -49,6 +69,13 @@ function quotedDrafts(text: string, drafts: readonly string[]): string[] {
 describe("draft copy", () => {
   it("is found, so these checks have something to check", () => {
     expect(draft.size).toBeGreaterThan(0);
+  });
+
+  it("reads a paragraph with italics as one text", () => {
+    const { draft } = contentStrings({
+      about: { text: ["Read ", { em: "Dominion" }, "."], draft: true },
+    });
+    expect([...draft]).toEqual(["Read Dominion."]);
   });
 
   it("isn't quoted in docs/spec.md, which would make it final", () => {

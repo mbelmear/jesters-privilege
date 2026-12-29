@@ -12,6 +12,16 @@ import {
   type Content,
   type Painting,
 } from "@/lib/content";
+import type { Person } from "@/lib/people";
+
+const luther: Person = {
+  name: "Martin Luther",
+  aliases: ["Luther"],
+  years: "1483–1546",
+  about: { text: ["German reformer."] },
+  link: { href: "https://example.com/luther", site: "Example" },
+  sources: [{ url: "https://example.com/luther", supports: "all of it" }],
+};
 
 const painting: Painting = {
   src: "/paintings/stanczyk.jpg",
@@ -93,6 +103,7 @@ function content(overrides: Partial<Content> = {}): Content {
     },
     microcopy: { comingSoon: { text: "Episode 1 is on its way." } },
     voiceGuide: { rules: ["Be clear first."], examples: ["A fool speaks."] },
+    people: [luther],
     ...overrides,
   };
 }
@@ -202,6 +213,21 @@ describe("validateContent", () => {
       )
     ).toThrow('Content gallery.fools has two items named "stanczyk"');
   });
+
+  it("refuses two people with the same full name", () => {
+    expect(() =>
+      validateContent(content({ people: [luther, { ...luther, aliases: [] }] }))
+    ).toThrow('Content people has two items named "Martin Luther"');
+  });
+
+  it.each<[string, Partial<Person>]>([
+    ["link", { link: { href: "http://example.com", site: "Example" } }],
+    ["sources[0].url", { sources: [{ url: "a book", supports: "it" }] }],
+  ])("refuses a person whose %s isn't an https URL", (path, part) => {
+    expect(() =>
+      validateContent(content({ people: [{ ...luther, ...part }] }))
+    ).toThrow(`Content people[Martin Luther].${path}`);
+  });
 });
 
 describe("findDrafts", () => {
@@ -220,6 +246,16 @@ describe("findDrafts", () => {
       "jesters[dan].bio",
       "gallery.fools[stanczyk].story",
       "feed",
+    ]);
+  });
+
+  it("names a draft Person card by its person", () => {
+    const draft = {
+      ...luther,
+      about: { ...luther.about, draft: true },
+    } as const;
+    expect(findDrafts({ people: [draft] })).toEqual([
+      "people[Martin Luther].about",
     ]);
   });
 
