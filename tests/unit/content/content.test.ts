@@ -201,7 +201,7 @@ describe("content", () => {
   it("closes Stańczyk's story with the approved line", () => {
     const fools: readonly Fool[] = content.gallery.fools;
     expect(fools.find((fool) => fool.slug === "stanczyk")?.story.coda).toBe(
-      "It's Michael's favorite painting, and it helped name this show: a fool who sees the truth while the court dances on without him."
+      "It's Michael's favourite painting, and it helped name this show: a fool who sees the truth while the court dances on without him."
     );
   });
 

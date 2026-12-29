@@ -6,7 +6,7 @@ import { paintings } from "./paintings";
 export const styleguide = {
   title: "Style guide",
   intro:
-    "Every color, typeface, shape, motion preset, and component the site is built from, shown in both themes. Change a token in globals.css and check it here.",
+    "Every colour, typeface, shape, motion preset, and component the site is built from, shown in both themes. Change a token in globals.css and check it here.",
   panels: { light: "Light theme", dark: "Dark theme" },
   paintingsLink: "See the painting band and framed paintings",
   homeLink: "See the home page preview",
@@ -45,7 +45,7 @@ export const styleguide = {
     note: "Styled only by module-specimen.module.css beside it: a double rule and small capitals no utility on this page gives, a hover state, and a heavier rule from the md breakpoint up. Its rules load on this page and no other.",
   },
   sections: {
-    colors: "Colors",
+    colors: "Colours",
     type: "Typefaces",
     shape: "Radii and shadows",
     motion: "Motion",
