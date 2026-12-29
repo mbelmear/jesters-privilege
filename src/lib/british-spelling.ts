@@ -10,13 +10,9 @@ export type AmericanSpelling = {
 
 // Words that keep an American spelling, matched exactly.
 export const KEPT_SPELLINGS = {
-  // Official names, and the licence Crossway's ESV notice names.
-  names: [
-    "Creative Commons license",
-    "Getty Center",
-    "Lincoln Center",
-    "Pearl Harbor",
-  ],
+  // Official names: the licence Crossway's ESV notice names, and Tim Keller's
+  // book.
+  names: ["Creative Commons license", "Center Church"],
   // A named source's own words. John Wilson's Erasmus, as Project Gutenberg
   // prints it (#9371, read 2026-12-29).
   quotations: [
@@ -40,19 +36,20 @@ const OUR = words(`
 `);
 
 const IZE = words(`
-  agon allegor amort antagon apolog author bapt brutal canon capital categor
-  catech central character christian civil colon commercial critic crystall
-  custom demon demoral digit dramat econom emphas energ epitom equal
-  eulog evangel external familiar fantas final formal fossil fratern galvan
-  general global harmon homogen hospital human hypnot ideal idol immortal
-  industrial internal italic jeopard juda legal local marginal material
-  maxim memor mesmer minim mobil modern monet moral national natural neutral
-  normal optim organ ostrac patron penal personal philosoph platitud polar
-  politic popular priorit proselyt public radical rational real recogn
-  revital revolution rhapsod romantic satir scandal scrutin secular sensational
-  sermon social special spiritual stabil standard steril subsid summar symbol
-  sympath synchron synthes systemat tantal terror theolog traumat trivial
-  tyrann util vandal verbal victim visual vocal weapon western
+  aggrand agon allegor amort anathemat antagon apolog apostat author bapt brutal
+  canon capital categor catech central character christian civil colon
+  commercial critic crystall custom demon demoral digit dogmat dramat econom
+  empath emphas energ epitom equal eulog evangel external familiar fantas final
+  formal fossil fratern galvan general global harmon homogen hospital human
+  hypnot ideal idol immortal industrial internal italic jeopard juda legal
+  legitim liberal local marginal material maxim memor mesmer minim mobil modern
+  monet monopol moral national natural neutral normal optim organ ostrac patron
+  penal personal philosoph plagiar platitud polar politic popular priorit
+  proselyt public radical rational real recogn revital revolution rhapsod
+  romantic satir scandal scrutin secular sensational sermon social special
+  spiritual stabil standard stigmat steril subsid summar symbol sympath synchron
+  synthes systemat tantal terror theolog traumat trivial tyrann util vandal
+  verbal victim visual vocal weapon western
 `);
 
 const DOUBLED = words(`
@@ -128,18 +125,21 @@ const ONE_BY_ONE: Readonly<Record<string, string>> = {
   woolen: "woollen",
 };
 
+// What a noun follows: "the", "his", "the fool's".
+const OWNER = "(?:an?|the|my|your|his|her|its|our|their|no|any|\\w+['’]s)";
+
 const FAMILIES: readonly Family[] = [
   // "honour", but "honorary" and "humorous" on both sides.
   [
     new RegExp(
-      `\\b(?:be|dis|mis|un)?(?:${OUR})(?:s|ed|ing|er|ers|able|ably|ful|fully|less|ly|al|hood|hoods|ite|ites|itism|y)?\\b`,
+      `\\b(?:be|dis|mis|un)?(?:${OUR})(?:s|ed|ing|er|ers|able|ably|ful|fully|less|ly|(?<=behavior)al|hood|hoods|ite|ites|itism|y)?\\b`,
       "gi"
     ),
     (word) => word.replace(/or(?!.*or)/i, "our"),
   ],
   [
     new RegExp(
-      `\\b(?:de|dis|re|un)?(?:${IZE})iz(?:e|es|ed|er|ers|ing|able|ation|ations|ational)\\b`,
+      `\\b(?:de|dis|re|un)?(?:${IZE})iz(?:e|es|ed|er|ers|ing|ingly|able|ation|ations|ational)\\b`,
       "gi"
     ),
     (word) => word.replace(/iz(?!.*iz)/i, "is"),
@@ -162,18 +162,21 @@ const FAMILIES: readonly Family[] = [
   ],
   [
     new RegExp(`\\b(?:${Object.keys(ONE_BY_ONE).join("|")})\\b`, "gi"),
-    (word) => sameCase(word, ONE_BY_ONE[word.toLowerCase()] ?? word),
+    (word) => ONE_BY_ONE[word.toLowerCase()] ?? word,
   ],
   // A licence and a practice are nouns, to license and to practise verbs, so
-  // the words around one tell which it is. "Licenses" could be either ("the
-  // king licenses his fool"), so it gets past, as does a sentence built another
-  // way.
+  // the words around one tell which it is: "the fool's license", "a poetic
+  // license.", but "the king will license him". One the words leave open, such
+  // as "licenses", gets past.
   [
-    /(?<=\b(?:an?|the|my|your|his|her|its|our|their|no|any|\w+['’]s)(?: (?!to\b)[\w-]+){0,2} )license\b/gi,
+    new RegExp(
+      `(?<=\\b${OWNER} )license\\b|(?<=\\b${OWNER}(?: (?!to\\b)[\\w-]+){1,2} )license(?=[.,;:!?)]|$| (?:for|from|is|of|was)\\b)`,
+      "gi"
+    ),
     (word) => word.replace(/s(?=e$)/i, "c"),
   ],
   [
-    /(?<=\b(?:to|I|we|you|they|who|can|could|should|must|will|would|don['’]t) )practice(?= \w)/gi,
+    /(?<=\b(?:(?<!\bfrom [\w-]+ )to|I|we|you|they|who|can|could|should|must|will|would|don['’]t) )practice(?= \w)/gi,
     (word) => word.replace(/ce$/i, "se"),
   ],
 ];
@@ -197,7 +200,7 @@ export function americanSpellings(text: string): AmericanSpelling[] {
   return FAMILIES.flatMap(([pattern, british]) =>
     [...ours.matchAll(pattern)].map(({ index, 0: american }) => ({
       index,
-      found: { american, british: british(american) },
+      found: { american, british: sameCase(american, british(american)) },
     }))
   )
     .sort((a, b) => a.index - b.index)
@@ -205,6 +208,7 @@ export function americanSpellings(text: string): AmericanSpelling[] {
 }
 
 function sameCase(like: string, word: string): string {
+  if (like === like.toUpperCase()) return word.toUpperCase();
   return /^[A-Z]/.test(like)
     ? word.charAt(0).toUpperCase() + word.slice(1)
     : word;

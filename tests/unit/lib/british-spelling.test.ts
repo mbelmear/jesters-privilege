@@ -22,12 +22,17 @@ describe("americanSpellings", () => {
     ["He organizes; she italicized", "organises", "italicised"],
     ["the organization's baptizing", "organisation", "baptising"],
     ["Judaizers analyzed it", "Judaisers", "analysed"],
-    ["marveled, counseling, worshipers", "marvelled", "counselling"].concat(
-      "worshippers"
-    ),
+    [
+      "marveled, counseling, worshipers",
+      "marvelled",
+      "counselling",
+      "worshippers",
+    ],
     ["the center of the theater", "centre", "theatre"],
     ["centered on a scepter, centering", "centred", "sceptre", "centring"],
     ["in defense of offenses", "defence", "offences"],
+    ["HUMOR in COLOR", "HUMOUR", "COLOUR"],
+    ["a poetic license, stigmatizing", "licence", "stigmatising"],
     ["toward a graying skeptic", "towards", "greying", "sceptic"],
     ["skillful, fulfills, fulfillment", "skilful", "fulfils", "fulfilment"],
   ])("finds the American spellings in %j", (text, ...expected) => {
@@ -54,6 +59,10 @@ describe("americanSpellings", () => {
   });
 
   it.each([
+    "The king will license a fool, and no one else may license him.",
+    "Should the church license preachers? The bishops license some.",
+    "From theory to practice is a short step.",
+    "The humoral theory of medicine.",
     "Humour, colour and honour; organise, recognised, travelling.",
     // Spelled alike on both sides, though their family isn't.
     "A humorous, vigorous, laborious and honorary glamorous fool.",
@@ -72,9 +81,7 @@ describe("americanSpellings", () => {
 
   it("keeps an official name's own spelling, and only there", () => {
     expect(
-      british(
-        "The Getty Center is at the center, by a Creative Commons license."
-      )
+      british("Center Church is at the center, by a Creative Commons license.")
     ).toEqual(["centre"]);
   });
 });
