@@ -46,7 +46,7 @@ export const jesters = [
       src: "/jesters/dan-collins.jpg",
       width: 380,
       height: 380,
-      alt: "Dan Collins smiling outdoors, with swept-back hair, a full graying beard, and a blue checked shirt",
+      alt: "Dan Collins smiling outdoors, with swept-back hair, a full greying beard, and a blue checked shirt",
     },
   },
   {

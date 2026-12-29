@@ -90,7 +90,7 @@ export const paintings = {
     height: 1284,
     source:
       "https://commons.wikimedia.org/wiki/File:Giotto_-_Legend_of_St_Francis_-_-15-_-_Sermon_to_the_Birds.jpg",
-    alt: "Saint Francis, in a brown habit and a halo, bending toward a flock of birds on the ground beneath a tree while a fellow friar looks on",
+    alt: "Saint Francis, in a brown habit and a halo, bending towards a flock of birds on the ground beneath a tree while a fellow friar looks on",
     focalPoint: { x: 0.45, y: 0.6 },
     placard: {
       artist: "Attributed to Giotto",
@@ -122,7 +122,7 @@ export const paintings = {
     height: 1665,
     source:
       "https://commons.wikimedia.org/wiki/File:Vasily_Surikov_-_%D0%91%D0%BE%D1%8F%D1%80%D1%8B%D0%BD%D1%8F_%D0%9C%D0%BE%D1%80%D0%BE%D0%B7%D0%BE%D0%B2%D0%B0_-_Google_Art_Project_ed_detail_right.jpg",
-    alt: "A barefoot holy fool in rags sitting in the snow, raising two fingers toward a passing sledge, with a crowd of Muscovites behind him",
+    alt: "A barefoot holy fool in rags sitting in the snow, raising two fingers towards a passing sledge, with a crowd of Muscovites behind him",
     focalPoint: { x: 0.78, y: 0.6 },
     placard: {
       artist: "Vasily Surikov",
@@ -234,7 +234,7 @@ export const paintings = {
     width: 2085,
     height: 2400,
     source: "https://commons.wikimedia.org/wiki/File:Las_Meninas_01.jpg",
-    alt: "The young Spanish princess in a white gown, attended by her maids of honor, two court dwarfs, and a dog, while Velázquez stands at his easel and the king and queen appear in a mirror behind",
+    alt: "The young Spanish princess in a white gown, attended by her maids of honour, two court dwarfs, and a dog, while Velázquez stands at his easel and the king and queen appear in a mirror behind",
     focalPoint: { x: 0.6, y: 0.68 },
     placard: {
       artist: "Diego Velázquez",

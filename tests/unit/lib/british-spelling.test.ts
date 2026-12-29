@@ -1,0 +1,80 @@
+import { americanSpellings } from "@/lib/british-spelling";
+
+const british = (text: string) =>
+  americanSpellings(text).map((found) => found.british);
+
+describe("americanSpellings", () => {
+  it("names each American spelling with its British one, in order", () => {
+    expect(
+      americanSpellings("Humor is a gift, and we honor it with humor.")
+    ).toEqual([
+      { american: "Humor", british: "Humour" },
+      { american: "honor", british: "honour" },
+      { american: "humor", british: "humour" },
+    ]);
+  });
+
+  it.each([
+    ["theology-and-humor", "humour"],
+    ["the Savior's favorites", "Saviour", "favourites"],
+    ["dishonorable and unfavorable", "dishonourable", "unfavourable"],
+    ["a neighborhood of laborers", "neighbourhood", "labourers"],
+    ["He organizes; she italicized", "organises", "italicised"],
+    ["the organization's baptizing", "organisation", "baptising"],
+    ["Judaizers analyzed it", "Judaisers", "analysed"],
+    ["marveled, counseling, worshipers", "marvelled", "counselling"].concat(
+      "worshippers"
+    ),
+    ["the center of the theater", "centre", "theatre"],
+    ["centered on a scepter, centering", "centred", "sceptre", "centring"],
+    ["in defense of offenses", "defence", "offences"],
+    ["toward a graying skeptic", "towards", "greying", "sceptic"],
+    ["skillful, fulfills, fulfillment", "skilful", "fulfils", "fulfilment"],
+  ])("finds the American spellings in %j", (text, ...expected) => {
+    expect(british(text)).toEqual(expected);
+  });
+
+  it("keeps the licence and the practice apart from what's licensed and practised", () => {
+    expect(british("He had a license to mock, the fool's license.")).toEqual([
+      "licence",
+      "licence",
+    ]);
+    expect(british("We practice what they practiced.")).toEqual([
+      "practise",
+      "practised",
+    ]);
+    expect(
+      british(
+        "The licensed fool's licence, put into practice. They license it."
+      )
+    ).toEqual([]);
+    expect(
+      british("The king licenses his fool, from theory to practice.")
+    ).toEqual([]);
+  });
+
+  it.each([
+    "Humour, colour and honour; organise, recognised, travelling.",
+    // Spelled alike on both sides, though their family isn't.
+    "A humorous, vigorous, laborious and honorary glamorous fool.",
+    "The size of the prize: seize it, rise, and capsize wisely.",
+    "Afterwards he entered the tower, rivers and all.",
+    "Modern models travel; the travels of a counsel.",
+  ])("finds none in %j", (text) => {
+    expect(americanSpellings(text)).toEqual([]);
+  });
+
+  it("leaves web addresses alone", () => {
+    expect(
+      americanSpellings("See https://example.com/color/humor.html for more.")
+    ).toEqual([]);
+  });
+
+  it("keeps an official name's own spelling, and only there", () => {
+    expect(
+      british(
+        "The Getty Center is at the center, by a Creative Commons license."
+      )
+    ).toEqual(["centre"]);
+  });
+});

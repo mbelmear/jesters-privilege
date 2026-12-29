@@ -86,7 +86,7 @@ const fools = [
       paragraphs: [
         "Francis was a rich cloth merchant's son who dreamed of being a knight. After his conversion he stood before the bishop of Assisi, took off his clothes, and handed them back to his father, saying that from then on he would call only God his Father. The town decided he had lost his mind, and people threw mud and stones at him in the streets.",
         "He never minded looking ridiculous. He sang God's praises in French as he walked the roads, preached to anyone who would listen, and called his brothers the Lord's jongleurs: God's minstrels, he said, whose work was to lift people's hearts and move them to spiritual joy.",
-        "In the upper church at Assisi, the painter of his life shows him bending toward a flock of birds by the roadside while a brother friar holds back in wonder. His first biographer says the birds stretched out their necks and listened, and didn't fly until Francis blessed them and gave them leave to go.",
+        "In the upper church at Assisi, the painter of his life shows him bending towards a flock of birds by the roadside while a brother friar holds back in wonder. His first biographer says the birds stretched out their necks and listened, and didn't fly until Francis blessed them and gave them leave to go.",
       ],
     },
     painting: paintings["sermon-to-the-birds"],
@@ -147,7 +147,7 @@ const fools = [
         },
       ],
       // The coda is Michael's approved line (2026-11-03, #116).
-      coda: "It's Michael's favorite painting, and it helped name this show: a fool who sees the truth while the court dances on without him.",
+      coda: "It's Michael's favourite painting, and it helped name this show: a fool who sees the truth while the court dances on without him.",
     },
     painting: paintings.stanczyk,
   },
@@ -281,7 +281,7 @@ const fools = [
       jests: [
         {
           setup:
-            "In a letter from Madrid, James Howell wrote that \"our cousin Archy hath more privilege than any,\" going in his fool's coat among the Infanta's ladies. When they marveled at a Catholic victory at Prague, Archy offered them a stranger thing:",
+            "In a letter from Madrid, James Howell wrote that \"our cousin Archy hath more privilege than any,\" going in his fool's coat among the Infanta's ladies. When they marvelled at a Catholic victory at Prague, Archy offered them a stranger thing:",
           line: "Was it not a strange thing, quoth he, that in the year '88 there should come a fleet of 140 sail from Spain to invade England, and that ten of these could not go back to tell what became of the rest?",
         },
         {
@@ -310,7 +310,7 @@ const fools = [
       paragraphs: [
         "Pablo de Valladolid served at the court of Philip IV of Spain from 1632 until his death, one of the hombres de placer, the men of pleasure kept to amuse the king. Almost nothing else is known of him: not his jokes, not his history, not what he thought of his master.",
         "What survives is his portrait by Velázquez. He stands in black on a ground with no floor, no wall, and no horizon, one arm flung out as if in the middle of a speech. When Édouard Manet saw it in the Prado in 1865, he called it perhaps the most astonishing piece of painting ever done: the background disappears, he wrote, and air surrounds the man.",
-        "In Las Meninas, two of the court's dwarfs stand beside the princess among her maids of honor. The court kept such people as curiosities; Velázquez painted them as he painted the king himself, as people who look back at us.",
+        "In Las Meninas, two of the court's dwarfs stand beside the princess among her maids of honour. The court kept such people as curiosities; Velázquez painted them as he painted the king himself, as people who look back at us.",
       ],
     },
     painting: paintings["pablo-de-valladolid"],

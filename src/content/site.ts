@@ -32,7 +32,7 @@ export const site = {
   url: "https://jestersprivilegepodcast.com",
   tagline: "Theology in the Motley.",
   description: {
-    text: "A weekly theology-and-humor podcast from three Jesters who serve the King.",
+    text: "A weekly theology-and-humour podcast from three Jesters who serve the King.",
   },
   // The show's public address: Email Routing forwards it to the show's Gmail,
   // where Submission emails also go (src/worker/adapters.ts).

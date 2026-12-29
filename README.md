@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <b>A weekly theology-and-humor podcast from three Jesters who serve the King.</b><br>
+  <b>A weekly theology-and-humour podcast from three Jesters who serve the King.</b><br>
   <a href="https://jestersprivilegepodcast.com">jestersprivilegepodcast.com</a>
 </p>
 
