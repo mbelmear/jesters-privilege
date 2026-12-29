@@ -21,76 +21,94 @@ const file = (license: string, title = "File:Someone.jpg"): CommonsFile => ({
 });
 
 describe("filesNamed", () => {
-  // Each line as its Commons page had it on 2026-12-29.
+  const named = (text: string, linked: string[], fileTitle = "File:This.jpg") =>
+    filesNamed({ file: { fileTitle }, text, linked });
+
+  // Each with the page's own line, and the files Commons listed for it, on
+  // 2026-12-29.
   it.each([
     [
-      "a source and a Cropped template",
+      "a photo, past the licence's icons",
       "|source=[[:File:PMD_JohnsGospel.jpg]]\n|other versions={{Cropped|PMD_JohnsGospel.jpg}}",
+      ["File:PMD JohnsGospel.jpg", "File:Cc-by new white.svg"],
       ["File:PMD JohnsGospel.jpg"],
     ],
     [
-      "Extracted from, its parameter numbered",
-      "{{Extracted from|1=Photo of John Piper, Oct 2010.jpg}}",
-      ["File:Photo of John Piper, Oct 2010.jpg"],
+      "a video",
+      "{{Extracted from|1=Remise de la médaille Fields à Maryam Mirzakhani.webm}}",
+      ["File:Remise de la médaille Fields à Maryam Mirzakhani.webm"],
+      ["File:Remise de la médaille Fields à Maryam Mirzakhani.webm"],
     ],
     [
-      "Extracted from beside a crop made from this file",
-      "| other_versions={{Image extracted|1=Charlie Kirk (53952923573) (headshot cropped2).jpg}}{{Extracted from|1=Charlie Kirk (53952923573).jpg}}",
-      ["File:Charlie Kirk (53952923573).jpg"],
+      "a PDF",
+      "{{Extracted from|Ashburton•Scotter•1972.pdf}}",
+      ["File:Ashburton•Scotter•1972.pdf", "File:Extracted image icon.svg"],
+      ["File:Ashburton•Scotter•1972.pdf"],
     ],
     [
-      "only a crop made from it",
-      "|other_versions={{Image extracted|1=Timothy Keller (cropped).jpg}}",
+      "nothing, where a museum's template shows its building",
+      "{{Institution:Veste Coburg}}",
+      ["File:VesteCoburg1900Fuerstenbau.jpg"],
       [],
     ],
-    [
-      "word that it was cropped, naming no file",
-      "{{retouched|1=cropped|editor=VistaSunset}}",
-      [],
-    ],
-  ])("reads %s", (_, text, files) => {
-    expect(filesNamed(text)).toEqual(files);
+  ])("finds %s", (_, text, linked, files) => {
+    expect(named(text, linked)).toEqual({ files, crops: [] });
   });
 
   // Made up, in the forms Commons pages use.
   it.each([
     [
-      "a link in other versions",
-      "|source={{own}}\n|other versions=[[File:A b.jpg]]",
-    ],
-    ["an Image link", "Cropped from [[:Image:A_b.jpg|the original]]"],
-    ["an address", "https://commons.wikimedia.org/wiki/File:A_b.jpg"],
-    [
-      "an encoded address",
-      "[https://commons.wikimedia.org/wiki/File:A%20b.jpg here]",
+      "with quotation marks",
+      '[[File:Gaga "The Fame".jpg]]',
+      'File:Gaga "The Fame".jpg',
     ],
     [
-      "a retouched picture's orig",
-      "{{Retouched picture|cropped|orig=A b.jpg|editor=X}}",
+      "with an equals sign",
+      "{{Derived from|A.jpg|VE Standard==.JPG}}",
+      "File:VE Standard==.JPG",
     ],
-    ["a name after a line break", "|source=\n[[File:A b.jpg]]"],
-    ["Extracted Image, which means from", "{{Extracted Image|A b.jpg}}"],
-    ["a name with its first letter small", "{{DF|a b.jpg}}"],
-  ])("reads %s", (_, text) => {
-    expect(filesNamed(text).map((name) => name.toLowerCase())).toEqual([
-      "file:a b.jpg",
-    ]);
+    [
+      "under another language's prefix",
+      "[[Datei:A_b.jpg|mini]]",
+      "File:A b.jpg",
+    ],
+    ["with its first letter small", "{{DF|a b.jpg}}", "File:A b.jpg"],
+    ["with an entity in it", "[[File:Q&amp;A.jpg]]", "File:Q&A.jpg"],
+  ])("finds a name %s", (_, text, title) => {
+    expect(named(text, [title]).files).toEqual([title]);
   });
 
-  it("reads every file of several", () => {
-    expect(filesNamed("{{Derived from|A.jpg|B.png}} [[File:C.tif]]")).toEqual([
+  it("finds an address, which Commons lists no link for", () => {
+    expect(
+      named("from https://commons.wikimedia.org/wiki/File:A%20b_c.jpg", [])
+        .files
+    ).toEqual(["File:A b c.jpg"]);
+  });
+
+  it("sets apart the crops made from this file, as its page says", () => {
+    expect(
+      named(
+        "{{Image extracted|1=Charlie Kirk (cropped2).jpg}}{{Extracted from|1=Charlie Kirk.jpg}}",
+        ["File:Charlie Kirk (cropped2).jpg", "File:Charlie Kirk.jpg"]
+      )
+    ).toEqual({
+      files: ["File:Charlie Kirk.jpg"],
+      crops: ["File:Charlie Kirk (cropped2).jpg"],
+    });
+  });
+
+  // "Extracted Image" means from, and "Extracted image" to.
+  it("tells the two templates that differ by one capital apart", () => {
+    expect(named("{{Extracted Image|A.jpg}}", ["File:A.jpg"]).files).toEqual([
       "File:A.jpg",
-      "File:B.png",
-      "File:C.tif",
+    ]);
+    expect(named("{{Extracted image|A.jpg}}", ["File:A.jpg"]).crops).toEqual([
+      "File:A.jpg",
     ]);
   });
 
-  it.each([
-    "{{Extracted image|A.jpg}}",
-    "{{Cropped version|A.jpg}}",
-    "{{IE|A.jpg}}",
-  ])("leaves out a crop made from this file: %s", (text) => {
-    expect(filesNamed(text)).toEqual([]);
+  it("leaves out the file itself", () => {
+    expect(named("[[File:This.jpg]]", ["File:This.jpg"]).files).toEqual([]);
   });
 });
 
@@ -185,7 +203,9 @@ describe("the crop", () => {
   it("refuses one that keeps too little of the file to look like anyone", () => {
     expect(() =>
       headCrop({ width: 1000, height: 1000 }, { x: 0.5, y: 0.5, height: 0.05 })
-    ).toThrow("--head keeps only 40 pixels across; the card shows 336");
+    ).toThrow(
+      "--head keeps only 40 pixels across, too few for a picture saved at 336"
+    );
   });
 
   it("refuses a height the file is too narrow for, giving the most it can be", () => {

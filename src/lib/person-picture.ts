@@ -1,4 +1,4 @@
-import type { CommonsFile } from "./commons";
+import type { CommonsFile, CommonsPage } from "./commons";
 import type { Rect, Size } from "./images";
 import { isCcLicence, PICTURE, type PersonPicture } from "./people";
 
@@ -10,29 +10,53 @@ import { isCcLicence, PICTURE, type PersonPicture } from "./people";
 // Commons (read 2026-12-29). The first letter's case doesn't matter there, but
 // the rest does: "Extracted Image" means the other way round.
 const CROPS_OF_THIS =
-  /\{\{\s*(?:[Ii]mage extracted|ImageExtracted|imageExtracted|[Ee]xtracted|[Ee]xtracted image|[Cc]ropped version|[Ee]xtracted file|[Ii]E|[Ee]xtracted images|[Ee]xtracted to)\s*\|[^{}]*\}\}/g;
+  /\{\{\s*(?:[Ii]mage extracted|[Ii]mageExtracted|[Ee]xtracted|[Ee]xtracted image|[Cc]ropped version|[Ee]xtracted file|[Ii]E|[Ee]xtracted images|[Ee]xtracted to)\s*\|[^{}]*\}\}/g;
 
-// Every other image a file page names, as titles, however it names it: a crop's
-// original can sit in a template, a link, an address or a parameter, and pages
-// word it many ways, so all of them count.
-export function filesNamed(pageText: string): string[] {
-  const named = pageText
-    .replace(CROPS_OF_THIS, "")
-    .matchAll(/([^[\]{}|=<>"\n/]+\.(?:jpe?g|png|gif|tiff?|webp|svg))\b/gi);
-  const titles = [...named].map(([, name = ""]) => {
-    const bare = decoded(name).replace(/^\s*:?\s*(?:File|Image)\s*:/i, "");
-    return `File:${bare.replace(/_/g, " ").trim()}`;
-  });
-  return [...new Set(titles)];
+// The files a page itself writes the names of, however it links them, which it
+// may have been cut from. Commons lists what each page links and shows; a name
+// not written there came from a template: an icon, or a museum's photo. `crops`
+// are those the page says were cut from it.
+export function filesNamed({
+  file,
+  text,
+  linked,
+}: Pick<CommonsPage, "text" | "linked"> & {
+  file: Pick<CommonsFile, "fileTitle">;
+}): { files: string[]; crops: string[] } {
+  const addresses = [
+    ...text.matchAll(
+      /commons\.(?:m\.)?wikimedia\.org\/wiki\/(File:[^\s\]|<>"]+)/g
+    ),
+  ].map(([, address = ""]) => plain(address));
+  const all = plain(text);
+  const others = plain(text.replace(CROPS_OF_THIS, ""));
+  const written = linked.filter((title) => all.includes(nameOf(title)));
+  const isCrop = (title: string) => !others.includes(nameOf(title));
+  const files = [...written.filter((title) => !isCrop(title)), ...addresses];
+  return {
+    files: [...new Set(files)].filter((title) => title !== file.fileTitle),
+    crops: written.filter(isCrop),
+  };
 }
 
-// An address's name with its escapes read, or as it is when they aren't any.
-function decoded(name: string): string {
-  try {
-    return decodeURIComponent(name);
-  } catch {
-    return name;
-  }
+// A title without "File:" and its first letter, whose case a page may change.
+const nameOf = (title: string) => plain(title).replace(/^File:./u, "");
+
+// Text as Commons writes a title: no underscores, escapes or entities.
+function plain(text: string): string {
+  return text
+    .replace(/(?:%[0-9a-f]{2})+/gi, (escaped) => {
+      try {
+        return decodeURIComponent(escaped);
+      } catch {
+        return escaped;
+      }
+    })
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/[_\s]+/g, " ")
+    .normalize("NFC");
 }
 
 // Throws when a file's page leads to one under another licence, which it may
@@ -102,7 +126,7 @@ export function headCrop(file: Size, head: Head): Rect {
   }
   if (width < SMALLEST_CROP) {
     throw new Error(
-      `--head keeps only ${width} pixels across; the card shows ${PICTURE.width}`
+      `--head keeps only ${width} pixels across, too few for a picture saved at ${PICTURE.width}`
     );
   }
   const inside = (centre: number, length: number, cut: number) =>

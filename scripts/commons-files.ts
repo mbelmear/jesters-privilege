@@ -4,7 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-import { fetchWithTimeout } from "@/lib/download";
+import { errorMessage, fetchWithTimeout } from "@/lib/download";
 
 const API = "https://commons.wikimedia.org/w/api.php";
 // Wikimedia asks every client to name itself and give a contact.
@@ -23,6 +23,10 @@ export async function askCommons(query: {
     ...query,
   });
   const body: unknown = await (await fetchOk(`${API}?${asked}`)).json();
+  // Commons sends an error, such as a busy server's, as a success.
+  if (typeof body === "object" && body !== null && "error" in body) {
+    throw new Error(`Commons refused: ${JSON.stringify(body.error)}`);
+  }
   return body;
 }
 
@@ -63,6 +67,8 @@ export async function writeGrid(
 async function fetchOk(url: string): Promise<Response> {
   const response = await fetchWithTimeout(url, {
     headers: { "User-Agent": USER_AGENT },
+  }).catch((error: unknown) => {
+    throw new Error(`Commons didn't answer ${url}: ${errorMessage(error)}`);
   });
   if (!response.ok) {
     throw new Error(`Commons answered ${response.status} for ${url}`);

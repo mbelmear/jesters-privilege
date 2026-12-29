@@ -33,7 +33,7 @@ const USAGE =
 const DOWNLOAD_SIDE = 3000;
 // Twice the width the card shows it at: softer than this on most phones.
 const SHARP_WIDTH = 224;
-// The most a query takes, and more than nearly any page names.
+// More than nearly any page leads to; the rest are listed as not checked.
 const MOST_NAMED = 50;
 
 async function main() {
@@ -53,10 +53,9 @@ async function main() {
   }
 
   const title = commonsTitle(input);
-  const [page] = (await readPages([title])).pages;
-  if (page === undefined) {
-    throw new Error(`Commons has no file ${title}, or gives no licence for it`);
-  }
+  const { pages, unread } = await readPages([title]);
+  const [page] = pages;
+  if (page === undefined) throw new Error(unread[0]?.reason);
   const { file } = page;
   const rights = pictureRights(file);
   const others = await named(page);
@@ -71,9 +70,14 @@ async function main() {
     `${file.fileTitle}: ${rights}, from ${file.pageUrl}`,
     others.files.length > 0
       ? `Checked against the other files its page leads to: ${others.files.map((one) => one.fileTitle).join(", ")}.`
-      : "Its page names no other file. If it looks cropped, or says so, find what it was cut from.",
+      : "Checked against no other file. If it looks cropped, or its page says so, find what it was cut from.",
+    ...(others.crops.length > 0
+      ? [
+          `Its page says these were cut from it, so they weren't checked: ${others.crops.join(", ")}.`,
+        ]
+      : []),
     ...(others.unread.length > 0
-      ? [`Not checked, so look at them yourself: ${others.unread.join(", ")}.`]
+      ? [`NOT CHECKED, so look at them yourself: ${others.unread.join("; ")}.`]
       : []),
   ];
   if (!head) {
@@ -119,49 +123,66 @@ async function main() {
   );
 }
 
-// The files of these titles, each with its page's text, following a renamed
-// file to its new name.
-const readPages = async (titles: readonly string[]) =>
-  parseCommonsPages(
-    await askCommons({
-      titles: titles.join("|"),
-      redirects: "1",
-      prop: "imageinfo|revisions",
-      iiprop: "url|size|extmetadata",
-      iiurlwidth: String(DOWNLOAD_SIDE),
-      iiurlheight: String(DOWNLOAD_SIDE),
-      iiextmetadatafilter:
-        "LicenseShortName|Artist|DateTimeOriginal|ObjectName",
-      rvprop: "content",
-      rvslots: "main",
-    })
-  );
+// The files of these titles, each with its page's text and files, following a
+// renamed file to its new name. Ten at a time, as fifty long names make an
+// address Commons refuses.
+async function readPages(titles: readonly string[]): Promise<Read> {
+  const read: Read = { pages: [], unread: [] };
+  for (let at = 0; at < titles.length; at += 10) {
+    const { pages, unread } = parseCommonsPages(
+      await askCommons({
+        titles: titles.slice(at, at + 10).join("|"),
+        redirects: "1",
+        prop: "imageinfo|revisions|links|images",
+        iiprop: "url|size|extmetadata",
+        iiurlwidth: String(DOWNLOAD_SIDE),
+        iiurlheight: String(DOWNLOAD_SIDE),
+        iiextmetadatafilter:
+          "LicenseShortName|Artist|DateTimeOriginal|ObjectName",
+        rvprop: "content",
+        rvslots: "main",
+        plnamespace: "6",
+        pllimit: "500",
+        imlimit: "500",
+      })
+    );
+    read.pages.push(...pages);
+    read.unread.push(...unread);
+  }
+  return read;
+}
+type Read = ReturnType<typeof parseCommonsPages>;
 
 // Every other file its page names, and what their pages name in turn, up to
-// MOST_NAMED: `unread` lists each it couldn't read, or didn't get to.
-async function named({ file, text }: CommonsPage): Promise<{
+// MOST_NAMED. `unread` says each it couldn't read, or didn't get to, and why.
+async function named(page: CommonsPage): Promise<{
   files: CommonsFile[];
+  crops: string[];
   unread: string[];
 }> {
-  const seen = new Set([file.fileTitle]);
+  const { files: written, crops } = filesNamed(page);
+  const seen = new Set([page.file.fileTitle]);
   const files: CommonsFile[] = [];
   const unread: string[] = [];
-  let next = filesNamed(text);
+  let next = written;
   while (next.length > 0) {
-    const fresh = next.filter((title) => !seen.has(title));
+    const fresh = [...new Set(next)].filter((title) => !seen.has(title));
     fresh.forEach((title) => seen.add(title));
     const asked = fresh.slice(0, MOST_NAMED - files.length);
     unread.push(...fresh.slice(asked.length));
     if (asked.length === 0) break;
     const read = await readPages(asked);
-    unread.push(...read.unread);
-    const others = read.pages.filter(
-      (page) => page.file.fileTitle !== file.fileTitle
+    unread.push(
+      ...read.unread.map(({ title, reason }) => `${title} (${reason})`)
     );
-    files.push(...others.map((page) => page.file));
-    next = others.flatMap((page) => filesNamed(page.text));
+    const others = read.pages.filter(
+      ({ file }) => file.fileTitle !== page.file.fileTitle
+    );
+    others.forEach(({ file }) => seen.add(file.fileTitle));
+    files.push(...others.map(({ file }) => file));
+    next = others.flatMap((other) => filesNamed(other).files);
   }
-  return { files, unread };
+  return { files, crops, unread };
 }
 
 const exists = (file: string) =>

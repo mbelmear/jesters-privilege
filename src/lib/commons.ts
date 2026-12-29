@@ -23,8 +23,13 @@ export type CommonsFile = {
   readonly date?: string;
 };
 
-// A file and the wikitext of its page.
-export type CommonsPage = { readonly file: CommonsFile; readonly text: string };
+// A file, the wikitext of its page, and every file that page links to or shows,
+// its templates' icons included.
+export type CommonsPage = {
+  readonly file: CommonsFile;
+  readonly text: string;
+  readonly linked: readonly string[];
+};
 
 // A file's title from what a person pastes: the title itself, or the file
 // page's address.
@@ -85,29 +90,54 @@ export function parseCommonsFile(response: unknown): CommonsFile {
   };
 }
 
-// Every file in an answer that gives each page's text too (prop=revisions,
-// rvprop=content, rvslots=main), and the titles of those it can't read, such as
-// one that's gone or gives no licence.
+// Every file in an answer that gives each page's text and files too
+// (prop=revisions|links|images, rvprop=content, rvslots=main, plnamespace=6),
+// and each it can't read, such as one that's gone, with why. Throws on an
+// answer Commons cut short, whose missing part would look like nothing there.
 export function parseCommonsPages(response: unknown): {
   pages: CommonsPage[];
-  unread: string[];
+  unread: { title: string; reason: string }[];
 } {
+  // It continues for a file's older versions too, which don't matter here.
+  const more = field(response, "continue");
+  if (["plcontinue", "imcontinue"].some((list) => field(more, list))) {
+    throw new Error("Commons gave only part of a page's list of files");
+  }
   const found = field(field(response, "query"), "pages");
-  const answers: unknown[] = Array.isArray(found) ? found : [];
+  if (!Array.isArray(found)) {
+    throw new Error("Commons answered without any file page");
+  }
+  const answers: unknown[] = found;
   const pages: CommonsPage[] = [];
-  const unread: string[] = [];
+  const unread: { title: string; reason: string }[] = [];
   for (const page of answers) {
-    const revision = first(field(page, "revisions"));
-    const text = field(field(field(revision, "slots"), "main"), "content");
     try {
-      if (typeof text !== "string") throw new Error("no text");
       const file = parseCommonsFile({ query: { pages: [page] } });
-      pages.push({ file, text });
-    } catch {
-      unread.push(String(field(page, "title")));
+      const revision = first(field(page, "revisions"));
+      const text = field(field(field(revision, "slots"), "main"), "content");
+      if (typeof text !== "string") {
+        throw new Error(`Commons gave no page text for ${file.fileTitle}`);
+      }
+      const linked = [
+        ...titlesIn(field(page, "links")),
+        ...titlesIn(field(page, "images")),
+      ];
+      pages.push({ file, text, linked: [...new Set(linked)] });
+    } catch (error: unknown) {
+      unread.push({
+        title: String(field(page, "title")),
+        reason: error instanceof Error ? error.message : String(error),
+      });
     }
   }
   return { pages, unread };
+}
+
+function titlesIn(list: unknown): string[] {
+  const items: unknown[] = Array.isArray(list) ? list : [];
+  return items
+    .map((item) => field(item, "title"))
+    .filter((title) => typeof title === "string");
 }
 
 // A slug names the image's file, and a painting's catalogue entry.
