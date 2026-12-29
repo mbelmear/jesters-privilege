@@ -1,3 +1,6 @@
+/**
+ * @jest-environment node
+ */
 import type { TextResponse } from "@/lib/download";
 import {
   episodeListenLinks,
@@ -7,6 +10,11 @@ import {
   parseLookups,
   serializeLookups,
 } from "@/lib/episode-listen-links";
+import {
+  madeUpResponse,
+  recordedResponse,
+  type FetchAnswer,
+} from "../../fake-fetch";
 
 const SHOW =
   "https://podcasts.apple.com/us/podcast/jesters-privilege/id6830338936";
@@ -35,23 +43,21 @@ const lookupAnswer = {
   ],
 };
 
-function answering(body: string, status = 200) {
+// Cut as said above; every value left is Apple's.
+const APPLE = recordedResponse("2026-11-04", lookupAnswer);
+
+function answering(answer: FetchAnswer) {
   const urls: string[] = [];
   const fetch = async (url: string): Promise<TextResponse> => {
     urls.push(url);
-    return {
-      ok: status >= 200 && status < 300,
-      status,
-      statusText: status === 200 ? "OK" : "Service Unavailable",
-      text: async () => body,
-    };
+    return answer.response();
   };
   return { fetch, urls };
 }
 
 describe("lookUpApple", () => {
   it("asks Apple for the show's Episodes by the show's id", async () => {
-    const { fetch, urls } = answering(JSON.stringify(lookupAnswer));
+    const { fetch, urls } = answering(APPLE);
     await lookUpApple(SHOW, fetch);
     expect(urls).toEqual([
       "https://itunes.apple.com/lookup?id=6830338936&entity=podcastEpisode&limit=200",
@@ -59,7 +65,7 @@ describe("lookUpApple", () => {
   });
 
   it("finds each Episode's page in Apple Podcasts by its feed GUID", async () => {
-    const { fetch } = answering(JSON.stringify(lookupAnswer));
+    const { fetch } = answering(APPLE);
     expect(await lookUpApple(SHOW, fetch)).toEqual({
       kind: "found",
       episodes: new Map([
@@ -74,30 +80,33 @@ describe("lookUpApple", () => {
   it.each([
     [
       "answers with an error",
-      answering("", 503).fetch,
+      answering(
+        madeUpResponse("", { status: 503, statusText: "Service Unavailable" })
+      ).fetch,
       "Apple Podcasts lookup https://itunes.apple.com/lookup?id=6830338936&entity=podcastEpisode&limit=200 answered 503 Service Unavailable",
     ],
     [
       "can't be reached",
       async (): Promise<TextResponse> => {
+        // Made up: passed through as it comes.
         throw new Error("getaddrinfo ENOTFOUND itunes.apple.com");
       },
       "Apple Podcasts lookup https://itunes.apple.com/lookup?id=6830338936&entity=podcastEpisode&limit=200 couldn't be reached: getaddrinfo ENOTFOUND itunes.apple.com",
     ],
     [
       "answers with something other than JSON",
-      answering("<!doctype html>").fetch,
+      answering(madeUpResponse("<!doctype html>")).fetch,
       "Apple Podcasts lookup https://itunes.apple.com/lookup?id=6830338936&entity=podcastEpisode&limit=200 isn't JSON",
     ],
     [
       "answers JSON without results",
-      answering(JSON.stringify({ errorMessage: "Invalid value(s)" })).fetch,
+      answering(madeUpResponse({ errorMessage: "Invalid value(s)" })).fetch,
       "Apple Podcasts lookup has no results",
     ],
     [
       "lists an Episode without its GUID",
       answering(
-        JSON.stringify({
+        madeUpResponse({
           results: [
             {
               wrapperType: "podcastEpisode",
@@ -113,7 +122,7 @@ describe("lookUpApple", () => {
   });
 
   it("fails without asking Apple when the show link has no show id", async () => {
-    const { fetch, urls } = answering(JSON.stringify(lookupAnswer));
+    const { fetch, urls } = answering(APPLE);
     expect(
       await lookUpApple("https://podcasts.apple.com/us/podcast/jesters", fetch)
     ).toEqual({

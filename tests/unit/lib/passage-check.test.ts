@@ -1,18 +1,18 @@
+/**
+ * @jest-environment node
+ */
 import type { Fetch } from "@/lib/download";
 import { runPassageCheck } from "@/lib/passage-check";
+import { madeUpResponse } from "../../fake-fetch";
 
 const ADDRESS =
   "https://jestersprivilegepodcast.com/api/passage?reference=1+Chronicles+1%3A24";
 const TEXT = "Words of the passage.";
 
-// The endpoint's answers as src/lib/passage.ts writes them, and made-up ones it
-// shouldn't give.
-const reply = (status: number, body: unknown) => ({
-  ok: status === 200,
-  status,
-  statusText: "",
-  text: async () => (typeof body === "string" ? body : JSON.stringify(body)),
-});
+// The endpoint's answers as src/lib/passage.ts writes them, and ones it
+// shouldn't give: all made up.
+const reply = (status: number, body: unknown) =>
+  madeUpResponse(body, { status }).response();
 
 async function check(answer: () => ReturnType<typeof reply>) {
   const lines: string[] = [];
@@ -82,6 +82,7 @@ describe("runPassageCheck", () => {
   it("fails when the site can't be reached", async () => {
     expect(
       await check(() => {
+        // Made up: passed through as it comes.
         throw new Error("timed out");
       })
     ).toMatchObject({

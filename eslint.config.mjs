@@ -231,6 +231,16 @@ const eslintConfig = defineConfig([
           message:
             "execFileSync faked by hand. Use fakeGh from tests/fake-gh.ts, whose answers each say whether gh printed them (recorded) or they are made up (madeUp).",
         })),
+        // A web answer says whether its service gave it or it is made up, as
+        // a gh answer does: #412's and #302's unlabelled ones took review
+        // rounds. An uncast stand-in needs both of these to pass as a
+        // TextResponse (src/lib/download.ts).
+        {
+          selector:
+            "ObjectExpression:has(> Property[key.name='ok']):has(> Property[key.name='statusText'])",
+          message:
+            "Hand-built fetch answer. Use recordedResponse or madeUpResponse from tests/fake-fetch.ts, which say whether the service gave it, and its response() where a test injects its own fetch.",
+        },
         // A fresh module registry loads a second React, so every hook in what
         // it renders fails with "Invalid hook call" (#21).
         {

@@ -64,6 +64,9 @@ async function check(
           : path === BUILD_MANIFEST_PATH
             ? manifest
             : (pages.get(path) ?? null);
+      // Made up: the pages rendered above, as the live site would serve them.
+      // By hand, since jsdom, which renders them, has no Response.
+      // eslint-disable-next-line no-restricted-syntax
       return {
         ok: text !== null,
         status: text === null ? 404 : 200,

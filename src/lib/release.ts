@@ -6,6 +6,7 @@
 // version: that fails loudly, naming both PRs. GitHub is injected
 // (scripts/release-github.ts wires in gh).
 import { errorMessage } from "./download";
+import { oneLine } from "./one-line";
 
 export interface Releases {
   /** The commit `tag` points at, or undefined when there's no such tag. */
@@ -46,8 +47,10 @@ export function release(
     out(`Released ${tag} at ${commit} (${ours}).`);
     return 0;
   } catch (error: unknown) {
-    const first = errorMessage(error).split("\n")[0] ?? "";
-    out(`::error::Couldn't release ${tag} at ${commit.slice(0, 7)}: ${first}`);
+    // Whole, since the first line is only gh's command, and what GitHub said
+    // comes after it; on one line, as an `::error::` ends at the first break.
+    const said = oneLine(errorMessage(error));
+    out(`::error::Couldn't release ${tag} at ${commit.slice(0, 7)}: ${said}`);
     return 1;
   }
 }

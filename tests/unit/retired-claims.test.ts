@@ -16,6 +16,14 @@ import { phraseHits } from "../phrase-hits";
 // history, so they're left as written.
 const RETIRED: [RegExp, string][] = [
   [
+    /\bnothing yet stops a test faking `?fetch`? by hand\b/i,
+    "lint refuses a hand-built web answer (eslint.config.mjs, retro of #412)",
+  ],
+  [
+    /\bfeed check or Start Transcribe (?:reaches|tells|job\b)|\bDeploy's Start Transcribe, or Nightly fails\b|\bfeed check and Start Transcribe job\b/i,
+    "a failed release opens an issue too (src/lib/deploy-report.ts, retro of #412)",
+  ],
+  [
     /\b(?:unreachable,? or unreadable|missing, failed or unreadable)\b.{0,40}\b(?:Transcript|leaves|never fails)\b|\bcan't be reached or read, is left without one\b|\b(?:Transcript|saved piece),? (?:saved piece )?or lookup that fails never\b|\bcleaned Transcript (?:failed or can't be read|can't be had this time)\b|\bEpisode whose Transcript can't be had this time\b|\bone can fail to be read alone\b|\bfile of pieces lost\b|\bpieces that couldn't be read just now\b/i,
     "a saved file that can't be read or is invalid fails the build (src/lib/saved-file.ts, #412)",
   ],
@@ -264,6 +272,12 @@ describe("retired claims", () => {
     "a Transcript or AI-written pieces that couldn't be read just now",
     "Builds read that branch over `raw.githubusercontent.com`",
     "the `transcripts` branch, read at its raw address.",
+    "the Worker's tests use it, nothing yet stops a test faking `fetch` by hand",
+    "A failed production deploy, feed check or Start Transcribe reaches only email",
+    "What a failed production deploy, feed check or Start Transcribe tells the tracker",
+    "fails in its production, feed check or Start Transcribe job",
+    "When a feed check, a production deploy, Deploy's Start Transcribe, or Nightly fails",
+    "and for the newest failed feed check and Start Transcribe job.",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });
