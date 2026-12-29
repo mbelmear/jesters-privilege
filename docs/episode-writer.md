@@ -44,7 +44,7 @@ A piece fails when Claude gives an error or declines, or when its guard refuses 
 
 ## Fixing a piece by hand
 
-Edit it on the `transcripts` branch, as its section below says. No guard checks an edit, though a build leaves out what would break the page (On the page, below), and an edit that leaves the file invalid (JSON or WebVTT that doesn't read) fails every feed check and deploy until it's mended, the error naming the file. The next feed check publishes it; **Run workflow** on Deploy publishes it at once.
+Edit it on the `transcripts` branch, as its section below says. No guard checks an edit, though a build leaves out what would break the page (On the page, below), and an edit that leaves the file invalid (JSON or WebVTT that doesn't read, or a misspelt key in the `.json`, such as `shownotes`) fails every feed check and deploy until it's mended, the error naming the file, and the key if that's the slip (`refuseUnknownKeys` in `src/lib/episode-pieces.ts`). The next feed check publishes it; **Run workflow** on Deploy publishes it at once.
 
 **To have a piece written again**, take its key out of the Episode's `.json` (`{}` is fine when nothing else is in it), or delete the file for all five, and press **Run workflow** on Transcribe.
 
@@ -186,6 +186,7 @@ Easy to miss, beyond the writer, the feed and the page:
 - **A piece checked against another** is tested with the other in each state a file can hold: missing, failed with a try left, given up, and written. It must use the one the page will have ("holds the Show notes to the Margin notes the page will have" in `tests/unit/lib/episode-writer.test.ts`).
 - **A hand edit** skips the guard, so the Episode feed checks again whatever an edit could break on the page, as `fittingChapters` does.
 - **An Episode saved before the piece existed** gets it on the next run that takes the Episode, and keeps the pieces it has: test both.
+- **Its key** goes in `PIECE_KEYS` (`src/lib/episode-pieces.ts`), which the typecheck holds to `EpisodePieces`. A build of older code, such as a revert of the piece, fails on a file that already holds the new key, so take the key out of the files on the `transcripts` branch before merging one. Cloudflare's rollback ([`deploy.md`](deploy.md), Rolling back) builds nothing, so it still works.
 - **Transcribe's `paths`** (`.github/workflows/transcribe.yml`) list the modules that guard and save the pieces. Add the new one's, or a PR that changes only that skips Transcribe's trial run.
 - **The fixture** (`src/content/saved-transcripts/`) holds the piece for one Episode, so the fixture preview shows it, and leaves another Episode without, so its absence shows too.
 - **The docs** that name each piece: this file, with what a run logs and how to fix the piece by hand; `docs/spec.md`; and in `docs/architecture.md`, the first two diagrams, the paragraph that opens "No one presses a button", and The Episode writer. Wording the piece makes false goes in `tests/unit/retired-claims.test.ts`.

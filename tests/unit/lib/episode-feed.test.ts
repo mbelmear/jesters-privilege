@@ -378,7 +378,6 @@ describe("createEpisodeFeed", () => {
     it.each([
       ["isn't JSON", "{"],
       ['must hold a "recap" or "showNotes"', "[]"],
-      ['must hold a "recap" or "showNotes"', '{"recpa": {}}'],
       [
         'must hold a "recap" or "showNotes"',
         JSON.stringify({ recap: { status: "written" } }),
@@ -427,6 +426,36 @@ describe("createEpisodeFeed", () => {
         const file = `${encodeURIComponent(SAVED)}.json`;
         await expect(logOf({ ...all, ...pieces(SAVED, text) })).rejects.toThrow(
           `Episode "Episode 2" can't use its saved file ${file}: ${file} ${problem}`
+        );
+      }
+    );
+
+    it.each([
+      [
+        "beside good pieces",
+        { ...JSON.parse(written("One. Two.")), shownotes: "SECRET" },
+        'holds "shownotes", which names no piece',
+      ],
+      ["alone", { recpa: {} }, 'holds "recpa", which names no piece'],
+      [
+        "more than once",
+        { recpa: {}, recap: "SECRET", "Show\nnotes": {} },
+        'holds "recpa" and "Show\\nnotes", which name no piece',
+      ],
+      [
+        "that every object inherits",
+        { constructor: {} },
+        'holds "constructor", which names no piece',
+      ],
+    ])(
+      "fails the build, naming the Episode, the file and the key but no value, when a key is misspelt %s",
+      async (_, held, problem) => {
+        const file = `${encodeURIComponent(SAVED)}.json`;
+        const saved = { ...all, ...pieces(SAVED, JSON.stringify(held)) };
+        await expect(logOf(saved)).rejects.toThrow(
+          new Error(
+            `Episode "Episode 2" can't use its saved file ${file}: ${file} ${problem}: the pieces are "transcript", "recap", "showNotes", "chapters", "marginNotes" and "bookCards"`
+          )
         );
       }
     );

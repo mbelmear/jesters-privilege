@@ -41,6 +41,16 @@ export type EpisodePieces = {
   bookCards?: BookCardsPiece;
 };
 
+// Every key a pieces file may hold. The type refuses a piece left out.
+const PIECE_KEYS: Record<keyof EpisodePieces, true> = {
+  transcript: true,
+  recap: true,
+  showNotes: true,
+  chapters: true,
+  marginNotes: true,
+  bookCards: true,
+};
+
 // The file an Episode's pieces are saved as, named as its Transcript's is
 // (`transcriptFileName`).
 export function piecesFileName(guid: string): string {
@@ -165,7 +175,11 @@ export function parseSavedPieces(value: unknown): SavedPieces {
 }
 
 function toPieces(named: string, value: unknown): EpisodePieces {
-  const held = typeof value === "object" && value !== null ? value : {};
+  const held =
+    typeof value === "object" && value !== null && !Array.isArray(value)
+      ? value
+      : {};
+  refuseUnknownKeys(named, held);
   const recap = "recap" in held ? toPiece(held.recap) : undefined;
   const transcript =
     "transcript" in held ? toPiece(held.transcript) : undefined;
@@ -214,6 +228,27 @@ function toPieces(named: string, value: unknown): EpisodePieces {
     ...(marginNotes && { marginNotes }),
     ...(bookCards && { bookCards }),
   };
+}
+
+// A misspelt key would read as a piece not written yet: a build would publish
+// without it, and the Episode writer would pay for it again and save over it
+// (#417).
+function refuseUnknownKeys(named: string, held: object) {
+  const unknown = Object.keys(held).filter(
+    (key) => !Object.hasOwn(PIECE_KEYS, key)
+  );
+  if (unknown.length === 0) return;
+  const names = unknown.length === 1 ? "names" : "name";
+  throw new Error(
+    `${named} holds ${quoted(unknown)}, which ${names} no piece: the pieces are ${quoted(Object.keys(PIECE_KEYS))}`
+  );
+}
+
+// Escaped as JSON, so a line break in a key can't split a log line.
+function quoted(keys: string[]): string {
+  const all = keys.map((key) => JSON.stringify(key));
+  const last = all.pop() ?? "";
+  return all.length === 0 ? last : `${all.join(", ")} and ${last}`;
 }
 
 // The text goes on one line, since a hand edit may wrap it.
