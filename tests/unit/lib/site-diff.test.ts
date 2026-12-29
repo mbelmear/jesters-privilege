@@ -106,6 +106,35 @@ describe("changedWords", () => {
     ).toEqual([]);
   });
 
+  it("counts a change of punctuation, and of an address a visitor reads", () => {
+    expect(
+      words(
+        { "a.html": page("<p>Hear ye. https://a.test/x</p>") },
+        { "a.html": page("<p>Hear ye! https://b.test/x</p>") }
+      )
+    ).toEqual([
+      {
+        pages: ["a.html"],
+        gone: ["ye.", "https://a.test/x"],
+        came: ["ye!", "https://b.test/x"],
+      },
+    ]);
+  });
+
+  it("reads JSON's words as they're shown, and not its addresses", () => {
+    const data = (text: string, file: string) =>
+      page(
+        `<script type="application/ld+json">${JSON.stringify({ about: [text], image: file, url: `https://a.test/${file}` })}</script>`,
+        `<meta name="viewport" content="${file}">`
+      );
+    expect(
+      words(
+        { "a.html": data("Hear\nhumor", "/x.png") },
+        { "a.html": data("Hear\nhumour", "/y.png") }
+      )
+    ).toEqual([{ pages: ["a.html"], gone: ["humor"], came: ["humour"] }]);
+  });
+
   it("gives a page only one side has all its words", () => {
     expect(words({}, { "new.html": page("Hear ye", "") })).toEqual([
       { pages: ["new.html (only after)"], gone: [], came: ["Hear", "ye"] },

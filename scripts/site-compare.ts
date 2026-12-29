@@ -47,8 +47,8 @@ try {
     console.log(`Words changed:${changes.length === 0 ? " none" : ""}`);
     for (const { pages, gone, came } of changes) {
       console.log(`  ${pages.join("\n  ")}`);
-      if (gone.length > 0) console.log(`    - ${gone.join(", ")}`);
-      if (came.length > 0) console.log(`    + ${came.join(", ")}`);
+      if (gone.length > 0) console.log(`    - ${gone.join(" | ")}`);
+      if (came.length > 0) console.log(`    + ${came.join(" | ")}`);
     }
   }
   if (diff.different.length > 0) process.exitCode = 1;

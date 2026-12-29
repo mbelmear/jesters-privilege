@@ -12,8 +12,8 @@ describe("site:compare", () => {
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "site-compare-"));
     for (const [side, word] of [
-      ["before", "humor"],
-      ["after", "humour"],
+      ["before", "humor, honor"],
+      ["after", "humour, honour"],
     ]) {
       const built = join(dir, side, "_next/static", `id-${side}`);
       mkdirSync(built, { recursive: true });
@@ -38,7 +38,7 @@ describe("site:compare", () => {
     expect(compare(...sides())).toMatchObject({ status: 1, stdout: listed });
     expect(compare("--words", ...sides())).toMatchObject({
       status: 1,
-      stdout: `${listed}Words changed:\n  a.html\n    - humor\n    + humour\n`,
+      stdout: `${listed}Words changed:\n  a.html\n    - humor, | honor\n    + humour, | honour\n`,
     });
   });
 

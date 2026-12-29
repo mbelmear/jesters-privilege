@@ -1,5 +1,5 @@
 import { isTag, isText, type ChildNode } from "domhandler";
-import { getElementsByTagName, getOuterHTML } from "domutils";
+import { getElementsByTagName, getOuterHTML, textContent } from "domutils";
 import { parseDocument } from "htmlparser2";
 
 // Compares two builds of the site (`out/`), for a refactor that should leave
@@ -50,11 +50,11 @@ export function compareSites(before: Site, after: Site): SiteDiff {
 export type WordChange = { pages: string[]; gone: string[]; came: string[] };
 
 /**
- * The words a change to copy takes from each page and gives it, however many
- * files repeat them: what's in a page's HTML, its alt text and labels, its
- * title and descriptions, and the web manifest. Words only moved don't show,
- * nor do those that reach a page through its scripts alone, such as a form's
- * error messages.
+ * The words a change to copy takes from each page and gives it, punctuation
+ * included, however many files repeat them: its text, its alt text and labels,
+ * its titles and descriptions, its structured data, and the web manifest.
+ * Words only moved don't show, nor do those outside the HTML: in a script, such
+ * as a form's error messages, or drawn in a link-preview image.
  */
 export function changedWords(before: Site, after: Site): WordChange[] {
   const changes = new Map<string, WordChange>();
@@ -93,39 +93,51 @@ function extra(some: Count, others: Count): string[] {
   });
 }
 
-// A word, whole through its hyphens and apostrophes.
-const WORD = /[\p{L}\p{N}]+(?:[-'’][\p{L}\p{N}]+)*/gu;
-
 function countWords(path: string, latin1 = ""): Count {
   const source = Buffer.from(latin1, "latin1").toString("utf8");
   const texts = path.endsWith(".html")
     ? textsIn(parseDocument(source).children)
-    : [source];
+    : textsInJson(JSON.parse(source || "null"));
   const count = new Map<string, number>();
-  for (const text of texts) {
-    // A file's address isn't copy, and may be named for its contents.
-    const copy = text.replace(/https?:\/\/[^\s"]+/g, " ");
-    for (const [word] of copy.matchAll(WORD)) {
-      count.set(word, (count.get(word) ?? 0) + 1);
-    }
+  for (const word of texts.join(" ").split(/\s+/)) {
+    if (word) count.set(word, (count.get(word) ?? 0) + 1);
   }
   return count;
 }
 
-// The attributes a visitor reads or hears; a `content` is a <meta> tag's.
-const SPOKEN = ["alt", "aria-label", "title", "placeholder", "content"];
+// The attributes a visitor reads or hears, and the <meta> tags whose content is
+// copy: "description", "og:title", "twitter:image:alt".
+const SPOKEN = ["alt", "aria-label", "title", "placeholder"];
+const COPY_META = /(?:^|:)(?:title|description|site_name|alt)$/;
 
 function textsIn(nodes: readonly ChildNode[]): string[] {
   return nodes.flatMap((node) => {
     if (isText(node)) return node.data;
     if (!isTag(node)) return [];
     const { name, attribs, children } = node;
-    const code =
-      name === "style" ||
-      (name === "script" && attribs.type !== "application/ld+json");
-    if (code) return [];
+    if (name === "style") return [];
+    if (name === "script") {
+      return attribs.type === "application/ld+json"
+        ? textsInJson(JSON.parse(textContent(node)))
+        : [];
+    }
+    if (name === "meta") {
+      return COPY_META.test(attribs.name ?? attribs.property ?? "")
+        ? (attribs.content ?? "")
+        : [];
+    }
     return [...SPOKEN.map((key) => attribs[key] ?? ""), ...textsIn(children)];
   });
+}
+
+// Every string in some JSON but addresses, paths and colors.
+function textsInJson(value: unknown): string[] {
+  if (typeof value === "string") {
+    return /^(?:https?:\/\/|\/|#)/.test(value) ? [] : [value];
+  }
+  return typeof value === "object" && value !== null
+    ? Object.values(value).flatMap(textsInJson)
+    : [];
 }
 
 // The site with its build ID, in file names and contents, made the same for
