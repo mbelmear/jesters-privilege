@@ -2,10 +2,10 @@ import { isTag, isText, type ChildNode } from "domhandler";
 import { parseDocument } from "htmlparser2";
 import type { Rect, Size } from "./images";
 
-// A painting's file on Wikimedia Commons, read from the API's image info
+// An image's file on Wikimedia Commons, read from the API's image info
 // (action=query, prop=imageinfo, iiprop=url|size|extmetadata, formatversion=2,
-// iiurlwidth and iiurlheight) for scripts/add-painting.ts. Metadata a file
-// page doesn't give is absent.
+// iiurlwidth and iiurlheight) for scripts/add-painting.ts and
+// scripts/add-person-picture.ts. Metadata a file page doesn't give is absent.
 export type CommonsFile = {
   // The Commons title, "File:…".
   readonly fileTitle: string;
@@ -22,6 +22,9 @@ export type CommonsFile = {
   readonly artist?: string;
   readonly date?: string;
 };
+
+// A file and the wikitext of its page.
+export type CommonsPage = { readonly file: CommonsFile; readonly text: string };
 
 // A file's title from what a person pastes: the title itself, or the file
 // page's address.
@@ -82,11 +85,36 @@ export function parseCommonsFile(response: unknown): CommonsFile {
   };
 }
 
-// A painting's slug names its file and its catalogue entry.
+// Every file in an answer that gives each page's text too (prop=revisions,
+// rvprop=content, rvslots=main), and the titles of those it can't read, such as
+// one that's gone or gives no licence.
+export function parseCommonsPages(response: unknown): {
+  pages: CommonsPage[];
+  unread: string[];
+} {
+  const found = field(field(response, "query"), "pages");
+  const answers: unknown[] = Array.isArray(found) ? found : [];
+  const pages: CommonsPage[] = [];
+  const unread: string[] = [];
+  for (const page of answers) {
+    const revision = first(field(page, "revisions"));
+    const text = field(field(field(revision, "slots"), "main"), "content");
+    try {
+      if (typeof text !== "string") throw new Error("no text");
+      const file = parseCommonsFile({ query: { pages: [page] } });
+      pages.push({ file, text });
+    } catch {
+      unread.push(String(field(page, "title")));
+    }
+  }
+  return { pages, unread };
+}
+
+// A slug names the image's file, and a painting's catalogue entry.
 export function assertSlug(slug: string): void {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
     throw new Error(
-      `A painting's slug is lowercase words joined by hyphens, such as will-somers, not "${slug}"`
+      `A slug is lowercase words joined by hyphens, such as will-somers, not "${slug}"`
     );
   }
 }
@@ -180,13 +208,13 @@ export function paintingEntry(
   ].join("\n");
 }
 
-export function field(value: unknown, key: string): unknown {
+function field(value: unknown, key: string): unknown {
   return typeof value === "object" && value !== null && key in value
     ? Object.entries(value).find(([name]) => name === key)?.[1]
     : undefined;
 }
 
-export function first(value: unknown): unknown {
+function first(value: unknown): unknown {
   return Array.isArray(value) ? value.at(0) : undefined;
 }
 

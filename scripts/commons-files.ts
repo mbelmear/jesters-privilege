@@ -4,6 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
+import { fetchWithTimeout } from "@/lib/download";
 
 const API = "https://commons.wikimedia.org/w/api.php";
 // Wikimedia asks every client to name itself and give a contact.
@@ -60,7 +61,9 @@ export async function writeGrid(
 }
 
 async function fetchOk(url: string): Promise<Response> {
-  const response = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
+  const response = await fetchWithTimeout(url, {
+    headers: { "User-Agent": USER_AGENT },
+  });
   if (!response.ok) {
     throw new Error(`Commons answered ${response.status} for ${url}`);
   }

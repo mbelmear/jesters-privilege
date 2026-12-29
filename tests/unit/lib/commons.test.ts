@@ -5,6 +5,7 @@ import {
   detailRect,
   paintingEntry,
   parseCommonsFile,
+  parseCommonsPages,
   parseDetail,
 } from "@/lib/commons";
 
@@ -117,6 +118,36 @@ describe("parseCommonsFile", () => {
   });
 });
 
+describe("parseCommonsPages", () => {
+  const [page] = stanczyk.query.pages;
+  // Made up around the recorded answer: the page's text, as
+  // prop=revisions with rvslots=main gives it.
+  const withText = {
+    ...page,
+    revisions: [{ slots: { main: { content: "=={{int:filedesc}}==" } } }],
+  };
+
+  it("reads each file with its page's text", () => {
+    const { pages, unread } = parseCommonsPages({
+      query: { pages: [withText] },
+    });
+    expect(pages.map(({ file, text }) => [file.fileTitle, text])).toEqual([
+      ["File:Jan Matejko, Stańczyk.jpg", "=={{int:filedesc}}=="],
+    ]);
+    expect(unread).toEqual([]);
+  });
+
+  it("names the ones it can't, such as a file that's gone", () => {
+    const { pages, unread } = parseCommonsPages({
+      query: {
+        pages: [withText, { title: "File:Gone.jpg", missing: true }, page],
+      },
+    });
+    expect(pages).toHaveLength(1);
+    expect(unread).toEqual(["File:Gone.jpg", "File:Jan Matejko, Stańczyk.jpg"]);
+  });
+});
+
 describe("assertPublicDomain", () => {
   it("passes a public-domain file and refuses any other license", () => {
     const file = parseCommonsFile(stanczyk);
@@ -208,7 +239,7 @@ describe("assertSlug", () => {
     "refuses %p",
     (slug) => {
       expect(() => assertSlug(slug)).toThrow(
-        `A painting's slug is lowercase words joined by hyphens, such as will-somers, not "${slug}"`
+        `A slug is lowercase words joined by hyphens, such as will-somers, not "${slug}"`
       );
     }
   );

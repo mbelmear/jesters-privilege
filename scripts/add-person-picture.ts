@@ -1,8 +1,8 @@
 // Adds someone's picture to their Person card from Wikimedia Commons: refuses a
-// file the card can't credit, or one cut from an original under another licence
-// (#432 nearly shipped one), saves the head and shoulders to
-// public/people/<slug>.webp at the card's one size, and prints the `picture`
-// for src/content/people.ts.
+// file the card can't credit, or one whose page leads to a file under other
+// terms, which it may have been cut from (#432 nearly shipped such a crop),
+// saves the head and shoulders to public/people/<slug>.webp at the card's one
+// size, and prints the `picture` for src/content/people.ts.
 //
 // Run it first without --head: it checks the rights and writes a copy ruled in
 // tenths, to read the crop off. Then again with it.
@@ -12,15 +12,15 @@ import sharp from "sharp";
 import {
   assertSlug,
   commonsTitle,
-  parseCommonsFile,
+  parseCommonsPages,
   type CommonsFile,
+  type CommonsPage,
 } from "@/lib/commons";
 import { PICTURE } from "@/lib/people";
 import {
+  filesNamed,
   headCrop,
-  originalsNamed,
   parseHead,
-  parsePageText,
   personPictureEntry,
   pictureRights,
   sameTerms,
@@ -33,6 +33,8 @@ const USAGE =
 const DOWNLOAD_SIDE = 3000;
 // Twice the width the card shows it at: softer than this on most phones.
 const SHARP_WIDTH = 224;
+// The most a query takes, and more than nearly any page names.
+const MOST_NAMED = 50;
 
 async function main() {
   const [input, slug, flag, headArg] = process.argv.slice(2);
@@ -51,10 +53,14 @@ async function main() {
   }
 
   const title = commonsTitle(input);
-  const file = await commonsFile(title);
+  const [page] = (await readPages([title])).pages;
+  if (page === undefined) {
+    throw new Error(`Commons has no file ${title}, or gives no licence for it`);
+  }
+  const { file } = page;
   const rights = pictureRights(file);
-  const originals = await originalsOf(title);
-  sameTerms(file, originals);
+  const others = await named(page);
+  sameTerms(file, others.files);
 
   // Upright, and on a plain ground where the file has none.
   const { data, info } = await sharp(await fetchBytes(file.downloadUrl))
@@ -63,9 +69,12 @@ async function main() {
     .toBuffer({ resolveWithObject: true });
   const about = [
     `${file.fileTitle}: ${rights}, from ${file.pageUrl}`,
-    originals.length > 0
-      ? `Cut from ${originals.map((one) => one.fileTitle).join(", ")}, under the same terms.`
-      : "Its page names no original it was cut from.",
+    others.files.length > 0
+      ? `Checked against the other files its page leads to: ${others.files.map((one) => one.fileTitle).join(", ")}.`
+      : "Its page names no other file. If it looks cropped, or says so, find what it was cut from.",
+    ...(others.unread.length > 0
+      ? [`Not checked, so look at them yourself: ${others.unread.join(", ")}.`]
+      : []),
   ];
   if (!head) {
     const grid = await writeGrid("add-person-picture", slug, data);
@@ -110,42 +119,49 @@ async function main() {
   );
 }
 
-async function commonsFile(title: string): Promise<CommonsFile> {
-  return parseCommonsFile(
+// The files of these titles, each with its page's text, following a renamed
+// file to its new name.
+const readPages = async (titles: readonly string[]) =>
+  parseCommonsPages(
     await askCommons({
-      titles: title,
-      prop: "imageinfo",
+      titles: titles.join("|"),
+      redirects: "1",
+      prop: "imageinfo|revisions",
       iiprop: "url|size|extmetadata",
       iiurlwidth: String(DOWNLOAD_SIDE),
       iiurlheight: String(DOWNLOAD_SIDE),
       iiextmetadatafilter:
         "LicenseShortName|Artist|DateTimeOriginal|ObjectName",
+      rvprop: "content",
+      rvslots: "main",
     })
   );
-}
 
-// Every file this one was cut from, and what those were cut from in turn.
-async function originalsOf(title: string): Promise<CommonsFile[]> {
-  const seen = new Set([title]);
-  const originals: CommonsFile[] = [];
-  const queue = [title];
-  for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
-    const text = parsePageText(
-      await askCommons({
-        titles: next,
-        prop: "revisions",
-        rvprop: "content",
-        rvslots: "main",
-      })
+// Every other file its page names, and what their pages name in turn, up to
+// MOST_NAMED: `unread` lists each it couldn't read, or didn't get to.
+async function named({ file, text }: CommonsPage): Promise<{
+  files: CommonsFile[];
+  unread: string[];
+}> {
+  const seen = new Set([file.fileTitle]);
+  const files: CommonsFile[] = [];
+  const unread: string[] = [];
+  let next = filesNamed(text);
+  while (next.length > 0) {
+    const fresh = next.filter((title) => !seen.has(title));
+    fresh.forEach((title) => seen.add(title));
+    const asked = fresh.slice(0, MOST_NAMED - files.length);
+    unread.push(...fresh.slice(asked.length));
+    if (asked.length === 0) break;
+    const read = await readPages(asked);
+    unread.push(...read.unread);
+    const others = read.pages.filter(
+      (page) => page.file.fileTitle !== file.fileTitle
     );
-    for (const original of originalsNamed(text)) {
-      if (seen.has(original)) continue;
-      seen.add(original);
-      originals.push(await commonsFile(original));
-      queue.push(original);
-    }
+    files.push(...others.map((page) => page.file));
+    next = others.flatMap((page) => filesNamed(page.text));
   }
-  return originals;
+  return { files, unread };
 }
 
 const exists = (file: string) =>

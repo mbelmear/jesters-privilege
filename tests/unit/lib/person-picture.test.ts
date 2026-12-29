@@ -1,14 +1,14 @@
 import {
+  filesNamed,
   headCrop,
-  originalsNamed,
   parseHead,
-  parsePageText,
   personPictureEntry,
   pictureRights,
   sameTerms,
 } from "@/lib/person-picture";
 import type { CommonsFile } from "@/lib/commons";
 
+// Made up.
 const file = (license: string, title = "File:Someone.jpg"): CommonsFile => ({
   fileTitle: title,
   downloadUrl: "https://upload.wikimedia.org/someone.jpg",
@@ -20,7 +20,7 @@ const file = (license: string, title = "File:Someone.jpg"): CommonsFile => ({
   date: "2010-10-20 18:21:46",
 });
 
-describe("originalsNamed", () => {
+describe("filesNamed", () => {
   // Each line as its Commons page had it on 2026-12-29.
   it.each([
     [
@@ -29,17 +29,12 @@ describe("originalsNamed", () => {
       ["File:PMD JohnsGospel.jpg"],
     ],
     [
-      "Extracted from",
-      "{{Extracted from|Joel Osteen Preaching.jpg}}",
-      ["File:Joel Osteen Preaching.jpg"],
-    ],
-    [
       "Extracted from, its parameter numbered",
       "{{Extracted from|1=Photo of John Piper, Oct 2010.jpg}}",
       ["File:Photo of John Piper, Oct 2010.jpg"],
     ],
     [
-      "Extracted from beside a crop of its own",
+      "Extracted from beside a crop made from this file",
       "| other_versions={{Image extracted|1=Charlie Kirk (53952923573) (headshot cropped2).jpg}}{{Extracted from|1=Charlie Kirk (53952923573).jpg}}",
       ["File:Charlie Kirk (53952923573).jpg"],
     ],
@@ -53,28 +48,86 @@ describe("originalsNamed", () => {
       "{{retouched|1=cropped|editor=VistaSunset}}",
       [],
     ],
-  ])("reads %s", (_, text, originals) => {
-    expect(originalsNamed(text)).toEqual(originals);
+  ])("reads %s", (_, text, files) => {
+    expect(filesNamed(text)).toEqual(files);
+  });
+
+  // Made up, in the forms Commons pages use.
+  it.each([
+    [
+      "a link in other versions",
+      "|source={{own}}\n|other versions=[[File:A b.jpg]]",
+    ],
+    ["an Image link", "Cropped from [[:Image:A_b.jpg|the original]]"],
+    ["an address", "https://commons.wikimedia.org/wiki/File:A_b.jpg"],
+    [
+      "an encoded address",
+      "[https://commons.wikimedia.org/wiki/File:A%20b.jpg here]",
+    ],
+    [
+      "a retouched picture's orig",
+      "{{Retouched picture|cropped|orig=A b.jpg|editor=X}}",
+    ],
+    ["a name after a line break", "|source=\n[[File:A b.jpg]]"],
+    ["Extracted Image, which means from", "{{Extracted Image|A b.jpg}}"],
+    ["a name with its first letter small", "{{DF|a b.jpg}}"],
+  ])("reads %s", (_, text) => {
+    expect(filesNamed(text).map((name) => name.toLowerCase())).toEqual([
+      "file:a b.jpg",
+    ]);
+  });
+
+  it("reads every file of several", () => {
+    expect(filesNamed("{{Derived from|A.jpg|B.png}} [[File:C.tif]]")).toEqual([
+      "File:A.jpg",
+      "File:B.png",
+      "File:C.tif",
+    ]);
+  });
+
+  it.each([
+    "{{Extracted image|A.jpg}}",
+    "{{Cropped version|A.jpg}}",
+    "{{IE|A.jpg}}",
+  ])("leaves out a crop made from this file: %s", (text) => {
+    expect(filesNamed(text)).toEqual([]);
   });
 });
 
 describe("sameTerms", () => {
   // PMD JohnsGospel (crop).jpg said CC BY 4.0 on 2026-12-29, and the photo it
   // was cut from CC BY-SA 4.0.
-  it("refuses a crop whose original is under another licence, naming both", () => {
+  it("refuses a file whose page names one under another licence, naming both", () => {
     expect(() =>
       sameTerms(file("CC BY 4.0", "File:PMD JohnsGospel (crop).jpg"), [
         file("CC BY-SA 4.0", "File:PMD JohnsGospel.jpg"),
       ])
     ).toThrow(
-      'File:PMD JohnsGospel (crop).jpg says "CC BY 4.0", but it was cut from File:PMD JohnsGospel.jpg, which says "CC BY-SA 4.0". A crop can\'t change its original\'s licence, so use the original.'
+      'File:PMD JohnsGospel (crop).jpg says "CC BY 4.0", but its page leads to File:PMD JohnsGospel.jpg, which says "CC BY-SA 4.0". A crop can\'t change its original\'s licence, so if it was cut from that, use that; if not, use another picture.'
     );
   });
 
-  it("passes one whose originals agree, or that names none", () => {
-    const crop = file("CC BY 2.0");
-    expect(() => sameTerms(crop, [file("CC BY 2.0")])).not.toThrow();
-    expect(() => sameTerms(crop, [])).not.toThrow();
+  it.each([
+    ["CC BY 2.0", "CC BY 2.0"],
+    ["CC0", "Public domain"],
+    ["Public domain", "CC0"],
+    ["CC BY-SA 2.0", "Public domain"],
+  ])("passes %s beside %s", (license, other) => {
+    expect(() => sameTerms(file(license), [file(other)])).not.toThrow();
+  });
+
+  it.each([
+    ["Public domain", "CC BY 2.0"],
+    ["CC BY 2.0", "CC BY-SA 2.0"],
+    ["CC BY-SA 4.0", "CC BY-SA 3.0 de"],
+  ])("refuses %s beside %s", (license, other) => {
+    expect(() => sameTerms(file(license), [file(other)])).toThrow(
+      "can't change its original's licence"
+    );
+  });
+
+  it("passes a file that names no other", () => {
+    expect(() => sameTerms(file("CC BY 2.0"), [])).not.toThrow();
   });
 });
 
@@ -82,6 +135,7 @@ describe("pictureRights", () => {
   it.each([
     ["Public domain", "Public domain"],
     ["CC0", "CC0"],
+    // As Commons gave it for Cornelius Van Til.jpg, 2026-12-29.
     ["Copyrighted free use", "Free use"],
     ["CC BY-SA 3.0", "CC BY-SA 3.0"],
   ])("takes %s", (license, rights) => {
@@ -103,12 +157,18 @@ describe("the crop", () => {
     expect(parseHead("0.5,0.4,0.6")).toEqual({ x: 0.5, y: 0.4, height: 0.6 });
   });
 
-  it.each(["0.5,0.4", "a,b,c", "0.5,0.4,0", "0.5,0.4,1.1", "1.5,0.4,0.6", ""])(
-    'refuses "%s"',
-    (arg) => {
-      expect(() => parseHead(arg)).toThrow(/^--head is x,y,height/);
-    }
-  );
+  it.each([
+    "0.5,0.4",
+    "a,b,c",
+    " ,0.5,0.5",
+    "0.5,0.4,0.6,1",
+    "0.5,0.4,0",
+    "0.5,0.4,1.1",
+    "1.5,0.4,0.6",
+    "",
+  ])('refuses "%s"', (arg) => {
+    expect(() => parseHead(arg)).toThrow(/^--head is x,y,height/);
+  });
 
   it("is 4 wide to 5 tall, around the head", () => {
     expect(
@@ -120,6 +180,12 @@ describe("the crop", () => {
     expect(
       headCrop({ width: 1000, height: 1000 }, { x: 0.05, y: 0.02, height: 0.5 })
     ).toEqual({ left: 0, top: 0, width: 400, height: 500 });
+  });
+
+  it("refuses one that keeps too little of the file to look like anyone", () => {
+    expect(() =>
+      headCrop({ width: 1000, height: 1000 }, { x: 0.5, y: 0.5, height: 0.05 })
+    ).toThrow("--head keeps only 40 pixels across; the card shows 336");
   });
 
   it("refuses a height the file is too narrow for, giving the most it can be", () => {
@@ -156,31 +222,5 @@ describe("personPictureEntry", () => {
   it("leaves the credit empty when Commons names nobody", () => {
     const nameless = { ...file("Public domain"), artist: undefined };
     expect(personPictureEntry("some-one", nameless)).toContain('credit: ""');
-  });
-});
-
-describe("parsePageText", () => {
-  // Trimmed from the API's answer (prop=revisions, rvslots=main,
-  // formatversion=2) for PMD JohnsGospel (crop).jpg, 2026-12-29.
-  it("reads the page's own text", () => {
-    expect(
-      parsePageText({
-        query: {
-          pages: [
-            {
-              revisions: [
-                { slots: { main: { content: "=={{int:filedesc}}==" } } },
-              ],
-            },
-          ],
-        },
-      })
-    ).toBe("=={{int:filedesc}}==");
-  });
-
-  it("refuses an answer without one", () => {
-    expect(() => parsePageText({ query: { pages: [{}] } })).toThrow(
-      "Commons answered without the file page's text"
-    );
   });
 });

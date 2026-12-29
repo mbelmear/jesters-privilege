@@ -163,11 +163,11 @@ Two content files people keep by hand, on `main`, by pull request.
 
 **To add a picture**, find one on Wikimedia Commons whose page says it shows them. A photo on Wikipedia that isn't on Commons is there as fair use, so it can't be used, and one a Jester took or has leave to use needs a change to `PersonPicture` (`src/lib/people.ts`) first. Then:
 
-1. Run `npm run add-person-picture -- "<File:… or its Commons page address>" <full-name>`, the name as `martin-luther`. It refuses a file under terms a card can't credit (`CC_LICENCES` lists the Creative Commons versions it can, and takes more), and one cut from an original under other terms, since a crop can't loosen them. It writes a copy ruled in tenths.
+1. Run `npm run add-person-picture -- "<File:… or its Commons page address>" <full-name>`, the name as `martin-luther`. It refuses a file under terms a card can't credit (`CC_LICENCES` lists the Creative Commons versions it can, and takes more), and one whose page leads to a file under other terms, which it may have been cut from, since a crop can't loosen them. It writes a copy ruled in tenths.
 2. Read the head and shoulders off that copy and run it again with `--head x,y,height`: their centre, and how tall they are, as fractions. It saves `public/people/<full-name>.webp` at the card's one size and prints the person's `picture`.
 3. Add that to the person, and finish it: `alt`, who it shows and how; and in `credit`, any words the page asks for, and what a bust or window is ("Roman copy of…"), so an artist's guess isn't taken for a likeness.
 
-It follows only the originals the page names, so read the page too for a condition, or word that it was cropped from a file it doesn't name.
+It can only check files the page names, so read the page too for a condition, or word that it was cropped from somewhere it doesn't name.
 
 `tests/unit/content/people.test.ts` checks each file and its size, and lists who has none.
 
