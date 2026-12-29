@@ -149,6 +149,7 @@ export function localGit(
     },
     fetch,
     fileAt,
+    leftMainAt: (head) => read(["merge-base", head, "origin/main"]).trim(),
     has,
     isAncestor,
     sinceReview(reviewed, head) {

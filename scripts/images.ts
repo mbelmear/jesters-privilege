@@ -1,6 +1,7 @@
-// Makes the responsive set of every image the content shows: each width
-// next/image may ask for, in AVIF and WebP, plus crops around a painting's
-// focal point (src/lib/images.ts plans them). Runs before `next build` and
+// Makes the responsive set of every image the content gives a size for: each
+// width next/image may ask for, in AVIF and WebP, plus crops around a
+// painting's focal point (src/lib/images.ts plans them). A Person card's
+// picture is saved ready-made, so it's left alone. Runs before `next build` and
 // `next dev`. Usage: npm run images
 //
 // Files land in public/images/, one folder per source image with a stamp of
@@ -10,6 +11,7 @@ import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 import { content } from "@/content";
+import { codeOnly } from "@/lib/code-only";
 import { findImages, type FoundImage } from "@/lib/content";
 import { IMAGE_ROOT, imageFolder, planImage, type Variant } from "@/lib/images";
 import {
@@ -22,13 +24,16 @@ const PUBLIC = "public";
 const OUT = path.join(PUBLIC, IMAGE_ROOT);
 // What decides an image's files and whether they pass the phone budget. CI
 // restores older images (.github/actions/image-cache), and a set whose stamp
-// matches is neither remade nor rechecked, so an edit here must change the
-// stamp.
+// matches is neither remade nor rechecked, so an edit to their code must change
+// the stamp. One to a comment mustn't: it would remake every image, about 13
+// minutes on a runner.
 const MAKERS = ["scripts/images.ts", "src/lib/phone-budget.ts"];
 
 async function main() {
   const images = findImages(content);
-  const makers = await Promise.all(MAKERS.map((file) => readFile(file)));
+  const makers = await Promise.all(
+    MAKERS.map(async (file) => codeOnly(await readFile(file, "utf8")))
+  );
   const folders = new Set<string>();
   let made = 0;
   const overBudget: string[] = [];
@@ -59,7 +64,7 @@ async function main() {
 async function makeSet(
   image: FoundImage,
   folder: string,
-  makers: readonly Buffer[]
+  makers: readonly string[]
 ): Promise<"unchanged" | "made" | { overBudget: string }> {
   const file = path.join(PUBLIC, image.src);
   const source = await readFile(file).catch(() => {
