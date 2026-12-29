@@ -136,11 +136,11 @@ export type EpisodeFeed = {
   // failed lookup never throw: `warn` names each Episode left without its
   // Transcript, Recap, Show notes, Chapters, Margin notes or Book cards, each
   // note that doesn't fit its Transcript, each person noted who is left
-  // without a Person card (`personNamed`, src/lib/people.ts), each book without
-  // a cover, each whose cleaned Transcript failed, each whose Feed notes keep
-  // their footer, and each app whose lookup failed. Covers are looked up only
-  // with `covers` to save them in, so the feed check, which shows none, asks
-  // for none.
+  // without a Person card, unless src/content/people.ts says that Episode means
+  // someone else, each book without a cover, each whose cleaned Transcript
+  // failed, each whose Feed notes keep their footer, and each app whose lookup
+  // failed. Covers are looked up only with `covers` to save them in, so the
+  // feed check, which shows none, asks for none.
   lookUp(options?: {
     warn?: (message: string) => void;
     covers?: CoverFiles;
@@ -374,8 +374,8 @@ function fittingNotes(
       notes.set(key, { kind: "book", startSeconds, name, url });
       continue;
     }
-    const { person, problem: unknown } = whoIs(name);
-    if (unknown !== null) cardless.add(`${name} (${unknown})`);
+    const { person, problem: noCard } = whoIs(name);
+    if (noCard !== null) cardless.add(`${name} (${noCard})`);
     notes.set(key, {
       kind: "person",
       startSeconds,
