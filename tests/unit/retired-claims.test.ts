@@ -16,7 +16,7 @@ import { phraseHits } from "../phrase-hits";
 // history, so they're left as written.
 const RETIRED: [RegExp, string][] = [
   [
-    /\blink to learn more\b|\bwhere to learn more\b/i,
+    /\blink`? to learn more\b|\bwhere to learn more\b/i,
     "a Person card links nowhere to read more (#431)",
   ],
   [

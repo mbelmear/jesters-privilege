@@ -63,7 +63,7 @@ export const people = [
     picture: {
       src: "/people/john-macarthur.webp",
       alt: "John MacArthur speaking at a pulpit",
-      credit: "Photo: IslandsEnd, 2013",
+      credit: "Photo: R. Huggins, 2013",
       source:
         "https://commons.wikimedia.org/wiki/File:John_F._MacArthur_Jr._(3x4_cropped).JPG",
       rights: "CC0",
@@ -86,10 +86,9 @@ export const people = [
     picture: {
       src: "/people/mark-driscoll.webp",
       alt: "Mark Driscoll teaching in front of a screen",
-      credit: "Photo: Mollie.hanke, 2017",
-      source:
-        "https://commons.wikimedia.org/wiki/File:PMD_JohnsGospel_(crop).jpg",
-      rights: "CC BY 4.0",
+      credit: "Photo: Mollie.hanke",
+      source: "https://commons.wikimedia.org/wiki/File:PMD_JohnsGospel.jpg",
+      rights: "CC BY-SA 4.0",
     },
     sources: [
       {

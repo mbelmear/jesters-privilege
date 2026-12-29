@@ -456,7 +456,9 @@ export type FoundImage = ImageFile & {
   readonly focalPoint?: FocalPoint;
 };
 
-// Every image file the content shows, each once, for the build to process.
+// Every image file the content gives a size for, each once, for the build to
+// process. A Person card's picture gives none, being made at its one size
+// already (PICTURE, src/lib/people.ts).
 // Throws if two places describe the same file differently.
 export function findImages(value: ContentValue): FoundImage[] {
   const found = new Map<string, FoundImage>();

@@ -281,7 +281,7 @@ It prints the range of each page's early bytes beside its times: a page whose by
 
 ## Images
 
-Every image the content shows is a file under `public/` with its pixel size in the content record. `npm run images` (run by `build` and `dev`, `scripts/images.ts`) makes its responsive set in `public/images/`: AVIF and WebP at each width next/image asks for, plus a portrait crop around a painting's focal point for phones. The build fails if:
+Every image the content shows, but a Person card's picture, is a file under `public/` with its pixel size in the content record. (Those pictures are saved at the one size a card shows, `docs/episode-writer.md`, Person cards and the Lexicon.) `npm run images` (run by `build` and `dev`, `scripts/images.ts`) makes its responsive set in `public/images/`: AVIF and WebP at each width next/image asks for, plus a portrait crop around a painting's focal point for phones. The build fails if:
 
 - a file is missing or its size doesn't match the content;
 - a painting's AVIF that a phone would fetch passes 180 KB (`src/lib/phone-budget.ts`). "Phone" means one held upright, up to 430 CSS px wide; the larger files one gets turned sideways aren't checked. The encoding settings there aim for about 150 KB at most on a 3× screen.

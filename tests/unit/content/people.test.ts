@@ -5,7 +5,13 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
 import { people } from "@/content/people";
-import { CC_LICENCES, personNamed, PICTURE, sharedNames } from "@/lib/people";
+import {
+  isCcLicence,
+  personNamed,
+  PICTURE,
+  sharedNames,
+  type PersonPicture,
+} from "@/lib/people";
 import { repoRoot } from "../../paths";
 
 const pictures = people.flatMap((person) =>
@@ -31,14 +37,21 @@ describe("the Person cards' pictures", () => {
   });
 
   // Creative Commons asks for the photographer by name.
-  it.each(pictures.filter(({ picture }) => picture.rights in CC_LICENCES))(
+  it.each(pictures.filter(({ picture }) => isCcLicence(picture.rights)))(
     "$name's names its photographer",
     ({ picture }) => {
       expect(picture.credit).toMatch(/^Photo: \S/);
     }
   );
 
-  // A Jester can add one of these later (#431).
+  // Someone new without one joins this list, so it's a choice.
+  it("have no rights but those the card can credit", () => {
+    // The typecheck fails if this one is ever allowed without its credit.
+    // @ts-expect-error -- a non-commercial licence
+    const refused: PersonPicture["rights"] = "CC BY-NC 2.0";
+    expect(isCcLicence(refused)).toBe(false);
+  });
+
   it("are missing only where none is free to use", () => {
     expect(
       people.filter((person) => !("picture" in person)).map(({ name }) => name)
