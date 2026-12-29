@@ -281,12 +281,12 @@ It prints the range of each page's early bytes beside its times: a page whose by
 
 ## Images
 
-Every image the content shows, but a Person card's picture, is a file under `public/` with its pixel size in the content record. (Those pictures are saved at the one size a card shows, `docs/episode-writer.md`, Person cards and the Lexicon.) `npm run images` (run by `build` and `dev`, `scripts/images.ts`) makes its responsive set in `public/images/`: AVIF and WebP at each width next/image asks for, plus a portrait crop around a painting's focal point for phones. The build fails if:
+Every image the content shows is a file under `public/`. Each has its pixel size in the content record, but for a Person card's picture, which is saved at the one size a card shows (`docs/episode-writer.md`, Person cards and the Lexicon). For those with a size, `npm run images` (run by `build` and `dev`, `scripts/images.ts`) makes a responsive set in `public/images/`: AVIF and WebP at each width next/image asks for, plus a portrait crop around a painting's focal point for phones. The build fails if:
 
 - a file is missing or its size doesn't match the content;
 - a painting's AVIF that a phone would fetch passes 180 KB (`src/lib/phone-budget.ts`). "Phone" means one held upright, up to 430 CSS px wide; the larger files one gets turned sideways aren't checked. The encoding settings there aim for about 150 KB at most on a 3× screen.
 
-Making them all takes about 13 minutes on a CI runner, so a job that builds restores them first (`.github/actions/image-cache`). `scripts/images.ts` stamps each folder with what made it and remakes any that differ, so an old cache can't ship a stale image.
+Making them all takes about 13 minutes on a CI runner, so a job that builds restores them first (`.github/actions/image-cache`). `scripts/images.ts` stamps each folder with what made it and remakes any that differ, so an old cache can't ship a stale image. An edit to that script's code, or to `src/lib/phone-budget.ts`'s, remakes them all; one to a comment there doesn't.
 
 To add a public-domain painting:
 
@@ -328,7 +328,7 @@ npm run lint:zizmor         # zizmor on .github: template injection, permissions
 - **`lint:actions`** refuses a `run:` block in any shell but bash or sh. CI runs it from the unit tests (`tests/unit/scripts/shellcheck-actions.test.ts`), since the **Lint workflows** job installs no packages.
 - **`lint:zizmor`** runs offline in CI and the commit hook. Nightly's **zizmor (online)** job also checks each action against GitHub's security advisories, and a hash-pinned action's commit against its repository. When it reports a finding, update the action, or judge it safe: an inline `# zizmor: ignore[rule]` with its reason alongside. `.github/zizmor.yml` holds this repo's rules. zizmor doesn't flag a secret in a workflow's or job's `env`; `tests/unit/scripts/workflows.test.ts` does.
 
-The pre-commit hook does this, then runs `npm run check`:
+The pre-commit hook does this, then runs the tests of comments' and docs' wording (`.husky/pre-commit` lists them), then `npm run check`:
 
 - it refills `//` comment paragraphs past 80 columns anywhere in a staged `.ts`, `.tsx` or `.mjs` file (`scripts/rewrap-comments.ts`), and formats staged files with Prettier;
 - it refuses staged conflict markers (`scripts/no-conflict-markers.sh`), a comment too wide in any tracked `.ts`, `.tsx` or `.mjs` file (`tests/unit/comment-width.test.ts`), and a version that isn't `x.y.z`, or is a step down or more than one step up from both where the branch began and `origin/main` (`scripts/version-step.ts`; `docs/deploy.md`, Versions);

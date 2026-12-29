@@ -210,6 +210,15 @@ describe("localGit's sinceReview", () => {
     });
   });
 
+  describe("leftMainAt", () => {
+    it("throws, naming the read, when git can't say", () => {
+      const git = localGit(r.dir, join(scriptsDir, "fetch.sh"), env);
+      expect(() => git.leftMainAt("no-such-commit")).toThrow(
+        /^git merge-base no-such-commit origin\/main failed in /
+      );
+    });
+  });
+
   it("refuses a head the reviewed commit isn't part of, as after a rebase", () => {
     onMain("other.md", "other\n");
     r.git("rebase", "--quiet", "main");
