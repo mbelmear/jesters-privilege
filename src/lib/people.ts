@@ -13,9 +13,44 @@ export type PersonCard = {
   readonly years: string | null;
   // Who they are and what they're known for, titles in italics.
   readonly about: { readonly text: Paragraph } & Draftable;
-  // Where to learn more, and the site's name.
-  readonly link: { readonly href: string; readonly site: string };
+  // Left out when nobody has one that's free to use.
+  readonly picture?: PersonPicture;
 };
+
+// A picture of someone, or an artist's idea of them, cropped to the head and
+// shoulders: a WebP of PICTURE's size in public/people/, made from a file on
+// Wikimedia Commons.
+export type PersonPicture = {
+  readonly src: string;
+  readonly alt: string;
+  // Who made it and when, or what it is: "Photo: Micah Chiang, 2010", "Lucas
+  // Cranach the Elder, 1528".
+  readonly credit: string;
+  // Its Commons page, which records its rights.
+  readonly source: string;
+  readonly rights: "Public domain" | "CC0" | "Free use" | CcLicence;
+};
+
+// Every picture's size: three times the width the card shows it at (7rem), for
+// the sharpest phones.
+export const PICTURE = { width: 336, height: 420 } as const;
+
+// The Creative Commons licences a picture may have. Each asks for its
+// photographer's name, a link to the photo and the licence, and word that it
+// was changed, which the card gives.
+export const CC_LICENCES = {
+  "CC BY 2.0": "https://creativecommons.org/licenses/by/2.0/",
+  "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
+  "CC BY-SA 2.0": "https://creativecommons.org/licenses/by-sa/2.0/",
+  "CC BY-SA 3.0": "https://creativecommons.org/licenses/by-sa/3.0/",
+  "CC BY-SA 4.0": "https://creativecommons.org/licenses/by-sa/4.0/",
+} as const;
+type CcLicence = keyof typeof CC_LICENCES;
+
+// Whether a picture's rights are one of those licences.
+export const isCcLicence = (
+  rights: PersonPicture["rights"]
+): rights is CcLicence => rights in CC_LICENCES;
 
 export type Person = PersonCard & {
   // The other names a note may use for them: "Luther". A note's name must
@@ -79,11 +114,16 @@ export function sharedNames(
 }
 
 // The card alone, without what only the build reads.
-export const cardOf = ({ name, years, about, link }: Person): PersonCard => ({
+export const cardOf = ({
   name,
   years,
   about,
-  link,
+  picture,
+}: Person): PersonCard => ({
+  name,
+  years,
+  about,
+  ...(picture && { picture }),
 });
 
 const keysOf = ({ name, aliases }: Person) =>

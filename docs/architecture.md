@@ -102,7 +102,7 @@ GitHub's own schedules are the backstop: Deploy's at 17 past every second hour, 
 
 A build runs `npm run build`, which is three steps:
 
-1. **`npm run images`** (`scripts/images.ts`) makes every image the content shows in each width `next/image` may ask for, in AVIF and WebP, plus phone crops around each painting's focal point. A static export has no image server, so `next.config.ts` points `next/image` at these files through a custom loader (`src/lib/image-loader.ts`). Unchanged images are skipped.
+1. **`npm run images`** (`scripts/images.ts`) makes every image the content shows, but the Person cards' ready-made pictures (`public/people/`), in each width `next/image` may ask for, in AVIF and WebP, plus phone crops around each painting's focal point. A static export has no image server, so `next.config.ts` points `next/image` at these files through a custom loader (`src/lib/image-loader.ts`). Unchanged images are skipped.
 2. **`npm run snapshot`** (`scripts/snapshot.ts`) asks the outside world everything the build needs, **once**: the feed, every Episode's Transcript and AI-written pieces, and each podcast app's lookup of the Episodes. It writes the answer to `.feed-snapshot.json`. The files saved on the `transcripts` branch come from one clone of it, at one commit (`src/lib/transcripts-branch.ts`), and one that can't be read stops the build. Next renders pages in several worker processes, and a network read in each could succeed in one and fail in another, leaving pages that disagree with each other; reading one snapshot rules that out (`src/lib/episode-feed.ts`).
 3. **`next build`** renders every page and the build manifest from the content files and the snapshot into `out/`.
 

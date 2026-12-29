@@ -4,6 +4,7 @@ import { axe } from "jest-axe";
 import { content } from "@/content";
 import { MarginNoteView } from "@/components/margin-note-view";
 import type { ShownPersonNote } from "@/lib/margin-notes";
+import type { PersonPicture } from "@/lib/people";
 
 const copy = content.episodePage.transcript;
 
@@ -16,7 +17,6 @@ const LUTHER: ShownPersonNote = {
     name: "Martin Luther",
     years: "1483–1546",
     about: { text: ["Wrote ", { em: "Table Talk" }, ", or his guests did."] },
-    link: { href: "https://example.com/luther", site: "Example" },
   },
 };
 
@@ -53,20 +53,75 @@ describe("A person Margin note with a Person card", () => {
 });
 
 describe("The Person card", () => {
-  it("says who they are, their dates and where to learn more", async () => {
+  it("says who they are, and their dates", async () => {
     const card = await open(setup());
     expect(within(card).getByText("1483–1546")).toBeVisible();
     expect(card).toHaveTextContent("Wrote Table Talk, or his guests did.");
     expect(within(card).getByText("Table Talk").tagName).toBe("EM");
-    expect(
-      within(card).getByRole("link", {
-        name: `${copy.personCard.more.text} Example`,
-      })
-    ).toHaveAttribute("href", "https://example.com/luther");
+    // Someone can look them up; the card sends them nowhere.
+    expect(within(card).queryByRole("link")).toBeNull();
+    expect(within(card).queryByRole("img")).toBeNull();
     // jsdom puts a space after an `<em>`; a browser doesn't.
     expect(card).toHaveAccessibleDescription(
       /^Wrote Table Talk ?, or his guests did\.$/
     );
+    expect(await axe(document.body)).toHaveNoViolations();
+  });
+
+  const withPicture = (picture: PersonPicture): ShownPersonNote => {
+    if (!LUTHER.card) throw new Error("LUTHER has a card");
+    return { ...LUTHER, card: { ...LUTHER.card, picture } };
+  };
+
+  it("shows a public-domain picture with its credit in plain words", async () => {
+    const card = await open(
+      setup(
+        withPicture({
+          src: "/people/martin-luther.webp",
+          alt: "Luther in a black cap",
+          credit: "Lucas Cranach the Elder, 1528",
+          source: "https://commons.wikimedia.org/wiki/File:Luther.jpg",
+          rights: "Public domain",
+        })
+      )
+    );
+    expect(
+      within(card).getByRole("img", { name: "Luther in a black cap" })
+    ).toHaveAttribute("src", "/people/martin-luther.webp");
+    expect(
+      within(card).getByText("Lucas Cranach the Elder, 1528")
+    ).toBeVisible();
+    expect(within(card).queryByRole("link")).toBeNull();
+    expect(await axe(document.body)).toHaveNoViolations();
+  });
+
+  it("credits a Creative Commons photo as its licence asks: who, which licence, and that it's cropped", async () => {
+    const card = await open(
+      setup(
+        withPicture({
+          src: "/people/martin-luther.webp",
+          alt: "Someone preaching",
+          credit: "Photo: A. Photographer, 2010",
+          source: "https://commons.wikimedia.org/wiki/File:Someone.jpg",
+          rights: "CC BY-SA 4.0",
+        })
+      )
+    );
+    expect(
+      within(card).getByRole("link", { name: "Photo: A. Photographer, 2010" })
+    ).toHaveAttribute(
+      "href",
+      "https://commons.wikimedia.org/wiki/File:Someone.jpg"
+    );
+    expect(
+      within(card).getByRole("link", { name: "CC BY-SA 4.0" })
+    ).toHaveAttribute(
+      "href",
+      "https://creativecommons.org/licenses/by-sa/4.0/"
+    );
+    expect(card).toHaveTextContent(copy.personCard.cropped);
+    // The card opens on itself, not on a credit.
+    expect(card).toHaveFocus();
     expect(await axe(document.body)).toHaveNoViolations();
   });
 

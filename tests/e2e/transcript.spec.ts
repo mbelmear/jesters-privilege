@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { content } from "@/content";
-import type { Person } from "@/lib/people";
+import { PICTURE, type Person } from "@/lib/people";
 import {
   audioState,
   expectPlaying,
@@ -320,9 +320,7 @@ test.describe("Person cards", () => {
       const card = personCard(page);
       await expect(card).toContainText(aquinas.years ?? "");
       await expect(card).toContainText(aboutAquinas);
-      await expect(
-        card.getByRole("link", { name: /Wikipedia$/ })
-      ).toHaveAttribute("href", aquinas.link.href);
+      await expect(card.getByRole("link")).toHaveCount(0);
       await settled(page);
       const results = await new AxeBuilder({ page }).analyze();
       expect(results.violations).toEqual([]);
@@ -341,6 +339,27 @@ test.describe("Person cards", () => {
       await expect(note).toBeFocused();
     });
   }
+
+  test("fetch their picture on opening, and not before", async ({ page }) => {
+    const { picture } = aquinas;
+    if (!picture) throw new Error("Thomas Aquinas has no picture");
+    const asked: string[] = [];
+    page.on("request", (request) => {
+      const { pathname } = new URL(request.url());
+      if (pathname.startsWith("/people/")) asked.push(pathname);
+    });
+    await openInFull(page);
+    expect(asked).toEqual([]);
+    await personNote(page, "Transcript").click();
+    const shown = personCard(page).getByRole("img", { name: picture.alt });
+    await expect(shown).toBeVisible();
+    await expect
+      .poll(() =>
+        shown.evaluate((img) => (img as HTMLImageElement).naturalWidth)
+      )
+      .toBe(PICTURE.width);
+    expect(asked).toEqual([picture.src]);
+  });
 
   test("fit the screen", async ({ page }) => {
     await openInFull(page);

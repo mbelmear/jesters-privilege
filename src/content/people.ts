@@ -14,23 +14,20 @@ import type { Person } from "@/lib/people";
 //   in one, gets one sentence more: documented events, never rumour, and
 //   criticism credited to whoever makes it, never in the site's own voice. It
 //   is `draft: true` until a Jester approves it.
+// - `picture` is a file from Wikimedia Commons that is free to use, saved in
+//   public/people/ (docs/episode-writer.md says how). Leave it out when there's
+//   none.
 // - `sources` holds a page for every fact. All were read on 2026-12-29.
 // - `meansSomeoneElse` names an Episode, by feed GUID, where one of their names
 //   is someone else's, such as a friend called Calvin.
 // - No church the Jesters belong to is named (docs/spec.md, About), nor another
 //   that shares its name.
 
-const wikipedia = (page: string) =>
-  ({
-    href: `https://en.wikipedia.org/wiki/${page}`,
-    site: "Wikipedia",
-  }) as const;
+const wikipedia = (page: string) => `https://en.wikipedia.org/wiki/${page}`;
 
-// A person whose facts all come from the page their card links to.
+// A person whose facts all come from their page on Wikipedia.
 const allOf = (page: string) =>
-  [
-    { url: wikipedia(page).href, supports: "the dates and every fact" },
-  ] as const;
+  [{ url: wikipedia(page), supports: "the dates and every fact" }] as const;
 
 export const people = [
   {
@@ -42,7 +39,14 @@ export const people = [
         "American theologian and author who was a pastor of Bethlehem Baptist Church in Minneapolis for 33 years. He founded the ministry Desiring God, named after his book of 1986.",
       ],
     },
-    link: wikipedia("John_Piper_(theologian)"),
+    picture: {
+      src: "/people/john-piper.webp",
+      alt: "John Piper preaching, smiling",
+      credit: "Photo: Micah Chiang, 2010",
+      source:
+        "https://commons.wikimedia.org/wiki/File:Photo_of_John_Piper,_Oct_2010_(cropped2).jpg",
+      rights: "CC BY 2.0",
+    },
     sources: allOf("John_Piper_(theologian)"),
   },
   {
@@ -56,7 +60,14 @@ export const people = [
         ".",
       ],
     },
-    link: wikipedia("John_MacArthur_(American_pastor)"),
+    picture: {
+      src: "/people/john-macarthur.webp",
+      alt: "John MacArthur speaking at a pulpit",
+      credit: "Photo: R. Huggins, 2013",
+      source:
+        "https://commons.wikimedia.org/wiki/File:John_F._MacArthur_Jr._(3x4_cropped).JPG",
+      rights: "CC0",
+    },
     sources: allOf("John_MacArthur_(American_pastor)"),
   },
   {
@@ -72,10 +83,16 @@ export const people = [
         " tells the story.",
       ],
     },
-    link: wikipedia("Mark_Driscoll"),
+    picture: {
+      src: "/people/mark-driscoll.webp",
+      alt: "Mark Driscoll teaching in front of a screen",
+      credit: "Photo: Mollie.hanke",
+      source: "https://commons.wikimedia.org/wiki/File:PMD_JohnsGospel.jpg",
+      rights: "CC BY-SA 4.0",
+    },
     sources: [
       {
-        url: wikipedia("Mark_Driscoll").href,
+        url: wikipedia("Mark_Driscoll"),
         supports: "the year he was born, and co-founding Mars Hill Church",
       },
       {
@@ -83,7 +100,7 @@ export const people = [
         supports: "the investigation, what it found, and his resignation",
       },
       {
-        url: wikipedia("Mars_Hill_Church").href,
+        url: wikipedia("Mars_Hill_Church"),
         supports: "the church dissolving on 1 January 2015",
       },
       {
@@ -105,7 +122,13 @@ export const people = [
         ".",
       ],
     },
-    link: wikipedia("Tim_Keller_(pastor)"),
+    picture: {
+      src: "/people/tim-keller.webp",
+      alt: "Tim Keller speaking, one hand raised",
+      credit: "Photo: Frank Licorice, 2006",
+      source: "https://commons.wikimedia.org/wiki/File:Timothy_Keller.jpg",
+      rights: "CC BY-SA 2.0",
+    },
     sources: allOf("Tim_Keller_(pastor)"),
   },
   {
@@ -117,10 +140,17 @@ export const people = [
         "American pastor who founded Elevation Church in Charlotte, North Carolina, in 2006, and writes songs with Elevation Worship. Critics, including the theologian Owen Strachan, call his teaching false: Strachan objected in 2021 when Furtick wrote that following Jesus doesn't change you into something else but \"reveals who you've been all along\".",
       ],
     },
-    link: wikipedia("Steven_Furtick"),
+    picture: {
+      src: "/people/steven-furtick.webp",
+      alt: "Steven Furtick smiling at the camera",
+      credit: "Photo: Elevationdigital, 2023",
+      source:
+        "https://commons.wikimedia.org/wiki/File:Steven_Furtick_in_2023.jpg",
+      rights: "CC BY 4.0",
+    },
     sources: [
       {
-        url: wikipedia("Steven_Furtick").href,
+        url: wikipedia("Steven_Furtick"),
         supports: "the year he was born, the church and the songs",
       },
       {
@@ -138,10 +168,16 @@ export const people = [
         "American pastor and author, and a grandson of Billy Graham. He resigned from Coral Ridge Presbyterian Church in Florida in 2015 after admitting an affair, and his presbytery removed him from ministry; he started another church, The Sanctuary, in 2019.",
       ],
     },
-    link: wikipedia("Tullian_Tchividjian"),
+    picture: {
+      src: "/people/tullian-tchividjian.webp",
+      alt: "Tullian Tchividjian speaking into a microphone",
+      credit: "Photo: RevDanTheMan, 2019",
+      source: "https://commons.wikimedia.org/wiki/File:Tullian_Tchividjian.jpg",
+      rights: "CC BY-SA 4.0",
+    },
     sources: [
       {
-        url: wikipedia("Tullian_Tchividjian").href,
+        url: wikipedia("Tullian_Tchividjian"),
         supports: "the year he was born, his grandfather, and The Sanctuary",
       },
       {
@@ -165,7 +201,6 @@ export const people = [
         " sets out his views on preaching.",
       ],
     },
-    link: wikipedia("Martyn_Lloyd-Jones"),
     sources: allOf("Martyn_Lloyd-Jones"),
   },
   {
@@ -177,10 +212,17 @@ export const people = [
         'American pastor of Lakewood Church in Houston, Texas, since 1999, known for his televised services and best-selling books. Critics, including the theologian Michael Horton, who called his message "a cotton candy gospel" on CBS in 2007, say it leaves out sin, suffering and redemption.',
       ],
     },
-    link: wikipedia("Joel_Osteen"),
+    picture: {
+      src: "/people/joel-osteen.webp",
+      alt: "Joel Osteen preaching, smiling",
+      credit: "Photo: RobertMWorsham, 2016",
+      source:
+        "https://commons.wikimedia.org/wiki/File:Joel_Osteen_Preaching_(cropped).jpg",
+      rights: "CC BY-SA 4.0",
+    },
     sources: [
       {
-        url: wikipedia("Joel_Osteen").href,
+        url: wikipedia("Joel_Osteen"),
         supports: "the year he was born, the church, the services and books",
       },
       {
@@ -199,10 +241,6 @@ export const people = [
         { em: "Southern Baptist Theological Seminary, 1859–2009" },
         ".",
       ],
-    },
-    link: {
-      href: "https://www.sbts.edu/faculty/greg-wills/",
-      site: "Southern Seminary",
     },
     sources: [
       {
@@ -224,7 +262,14 @@ export const people = [
         "American evangelist who preached to stadium crowds around the world, and on radio and television, in a career of more than six decades.",
       ],
     },
-    link: wikipedia("Billy_Graham"),
+    picture: {
+      src: "/people/billy-graham.webp",
+      alt: "Billy Graham in a suit and tie",
+      credit: "Photo: Warren K. Leffler, 1966",
+      source:
+        "https://commons.wikimedia.org/wiki/File:Billy_Graham_bw_photo,_April_11,_1966.jpg",
+      rights: "Public domain",
+    },
     sources: allOf("Billy_Graham"),
   },
   {
@@ -240,7 +285,14 @@ export const people = [
         " is about the Christian roots of Western morality.",
       ],
     },
-    link: wikipedia("Tom_Holland_(author)"),
+    picture: {
+      src: "/people/tom-holland.webp",
+      alt: "Tom Holland, the historian, at a book festival",
+      credit: "Photo: Mateusz Malta, 2026",
+      source:
+        "https://commons.wikimedia.org/wiki/File:Tom_Holland_at_Edinburgh_International_Book_Festival_2026.jpg",
+      rights: "CC BY-SA 4.0",
+    },
     sources: allOf("Tom_Holland_(author)"),
   },
   {
@@ -252,7 +304,13 @@ export const people = [
         'Church Father and Archbishop of Constantinople, known for his preaching, particularly on the poor. Chrysostom means "golden-mouthed".',
       ],
     },
-    link: wikipedia("John_Chrysostom"),
+    picture: {
+      src: "/people/john-chrysostom.webp",
+      alt: "A gold mosaic of John Chrysostom in a bishop's robes, with a halo",
+      credit: "Mosaic in Hagia Sophia, Constantinople, about 1,000 years old",
+      source: "https://commons.wikimedia.org/wiki/File:Johnchrysostom.jpg",
+      rights: "Public domain",
+    },
     sources: allOf("John_Chrysostom"),
   },
   {
@@ -264,7 +322,14 @@ export const people = [
         "Roman emperor from AD 54 until his death. The historian Tacitus writes that he blamed Christians for the Great Fire of Rome in 64 and had many of them killed.",
       ],
     },
-    link: wikipedia("Nero"),
+    picture: {
+      src: "/people/nero.webp",
+      alt: "A marble head of Nero",
+      credit: "Head from a giant statue, after AD 64",
+      source:
+        "https://commons.wikimedia.org/wiki/File:Nero_Glyptothek_Munich_321.jpg",
+      rights: "Public domain",
+    },
     sources: allOf("Nero"),
   },
   {
@@ -276,7 +341,14 @@ export const people = [
         "American conservative activist and broadcaster who co-founded the student organisation Turning Point USA in 2012. He was assassinated while speaking at a university in Utah.",
       ],
     },
-    link: wikipedia("Charlie_Kirk"),
+    picture: {
+      src: "/people/charlie-kirk.webp",
+      alt: "Charlie Kirk at a rally in Arizona",
+      credit: "Photo: Gage Skidmore, 2024",
+      source:
+        "https://commons.wikimedia.org/wiki/File:Charlie_Kirk_(53952923573)_(headshot_cropped).jpg",
+      rights: "CC BY-SA 2.0",
+    },
     sources: allOf("Charlie_Kirk"),
   },
   {
@@ -288,7 +360,14 @@ export const people = [
         "Genevan philosopher, writer and composer whose political thought influenced the Enlightenment and the French Revolution.",
       ],
     },
-    link: wikipedia("Jean-Jacques_Rousseau"),
+    picture: {
+      src: "/people/jean-jacques-rousseau.webp",
+      alt: "Rousseau in a grey wig and brown coat",
+      credit: "Maurice Quentin de La Tour, 1753",
+      source:
+        "https://commons.wikimedia.org/wiki/File:Maurice_Quentin_de_La_Tour_-_Portrait_of_Jean-Jacques_Rousseau_-_adjusted.jpg",
+      rights: "Public domain",
+    },
     sources: allOf("Jean-Jacques_Rousseau"),
   },
   {
@@ -300,7 +379,6 @@ export const people = [
         "Missionary to India and missiologist, and founding dean of the School of World Mission at Fuller Theological Seminary in California. His homogeneous unit principle holds that people are likelier to become Christians together with others like themselves.",
       ],
     },
-    link: wikipedia("Donald_McGavran"),
     sources: allOf("Donald_McGavran"),
   },
   {
@@ -314,7 +392,6 @@ export const people = [
         ", a series of novels about the end times.",
       ],
     },
-    link: wikipedia("Tim_LaHaye"),
     sources: allOf("Tim_LaHaye"),
   },
   {
@@ -326,7 +403,14 @@ export const people = [
         "Dutch-American Reformed theologian who taught at Westminster Theological Seminary for 43 years. He is credited with originating modern presuppositional apologetics.",
       ],
     },
-    link: wikipedia("Cornelius_Van_Til"),
+    picture: {
+      src: "/people/cornelius-van-til.webp",
+      alt: "Cornelius Van Til reading at a lectern",
+      credit:
+        "Photo from The Works of Cornelius Van Til, 1895–1987 (CD-ROM, 1997)",
+      source: "https://commons.wikimedia.org/wiki/File:Cornelius_Van_Til.jpg",
+      rights: "Free use",
+    },
     sources: allOf("Cornelius_Van_Til"),
   },
   {
@@ -340,7 +424,14 @@ export const people = [
         " asked the Roman emperor to stop persecuting the church, and he died a martyr in Rome.",
       ],
     },
-    link: wikipedia("Justin_Martyr"),
+    picture: {
+      src: "/people/justin-martyr.webp",
+      alt: "A painted icon of Justin Martyr with a gold halo",
+      credit: "Theophanes the Cretan, 1545–46",
+      source:
+        "https://commons.wikimedia.org/wiki/File:Saint_Justin_Martyr_by_Theophanes_the_Cretan.jpg",
+      rights: "Public domain",
+    },
     sources: allOf("Justin_Martyr"),
   },
   {
@@ -354,7 +445,14 @@ export const people = [
         " to refute the teachings of the Gnostics.",
       ],
     },
-    link: wikipedia("Irenaeus"),
+    picture: {
+      src: "/people/irenaeus.webp",
+      alt: "Irenaeus in stained glass, bearded, with a halo",
+      credit: "Window by Lucien Bégule, 1901",
+      source:
+        "https://commons.wikimedia.org/wiki/File:Saint_irenee_saint_irenee.jpg",
+      rights: "Public domain",
+    },
     sources: allOf("Irenaeus"),
   },
   {
@@ -366,7 +464,13 @@ export const people = [
         "Christian writer from Carthage in Roman Africa, and the first to leave a large body of Christian writing in Latin. He wrote to defend the faith and to oppose what he saw as heresy.",
       ],
     },
-    link: wikipedia("Tertullian"),
+    picture: {
+      src: "/people/tertullian.webp",
+      alt: "An engraving of Tertullian, bearded, in a head wrap",
+      credit: "From a book by André Thevet, 1584",
+      source: "https://commons.wikimedia.org/wiki/File:Tertullian2.png",
+      rights: "Public domain",
+    },
     sources: allOf("Tertullian"),
   },
   {
@@ -382,7 +486,14 @@ export const people = [
         ". He is widely counted among the most influential thinkers of the Western church.",
       ],
     },
-    link: wikipedia("Augustine_of_Hippo"),
+    picture: {
+      src: "/people/augustine-of-hippo.webp",
+      alt: "Augustine in a gold robe, looking up",
+      credit: "Philippe de Champaigne, c. 1645–50",
+      source:
+        "https://commons.wikimedia.org/wiki/File:Saint_Augustine_by_Philippe_de_Champaigne.jpg",
+      rights: "Public domain",
+    },
     sources: allOf("Augustine_of_Hippo"),
   },
   {
@@ -394,7 +505,13 @@ export const people = [
         'American poet and mission worker, blind from infancy, who wrote more than 8,000 hymns and gospel songs. "Blessed Assurance" is one of hers.',
       ],
     },
-    link: wikipedia("Fanny_Crosby"),
+    picture: {
+      src: "/people/fanny-crosby.webp",
+      alt: "Fanny Crosby in dark glasses and a lace cap",
+      credit: "Photographer unknown, before 1915",
+      source: "https://commons.wikimedia.org/wiki/File:Fanny_Crosby.jpg",
+      rights: "Public domain",
+    },
     sources: allOf("Fanny_Crosby"),
   },
   {
@@ -407,10 +524,6 @@ export const people = [
         { em: "A Promise Kept" },
         ".",
       ],
-    },
-    link: {
-      href: "https://www.christianitytoday.com/2016/06/died-robertson-mcquilkin-columbia-president-alzheimers-ciu/",
-      site: "Christianity Today",
     },
     sources: [
       {
@@ -434,10 +547,16 @@ export const people = [
         ", including the pastor Kevin DeYoung, say it denies that hell lasts for ever.",
       ],
     },
-    link: wikipedia("Rob_Bell"),
+    picture: {
+      src: "/people/rob-bell.webp",
+      alt: "Rob Bell on stage in front of a whiteboard",
+      credit: "Photo: Aunger67, 2016",
+      source: "https://commons.wikimedia.org/wiki/File:Bell_EIS_Tour.jpg",
+      rights: "CC BY-SA 4.0",
+    },
     sources: [
       {
-        url: wikipedia("Rob_Bell").href,
+        url: wikipedia("Rob_Bell"),
         supports: "the year he was born, the church and the book",
       },
       {
@@ -455,7 +574,14 @@ export const people = [
         "Greek philosopher who founded the Academy, his school in Athens, and wrote in the form of dialogues. He is often called the foundational thinker of Western philosophy.",
       ],
     },
-    link: wikipedia("Plato"),
+    picture: {
+      src: "/people/plato.webp",
+      alt: "A marble head of Plato, bearded",
+      credit: "Roman copy of a portrait by Silanion, c. 370 BC",
+      source:
+        "https://commons.wikimedia.org/wiki/File:Plato_Silanion_Musei_Capitolini_MC1377.png",
+      rights: "Public domain",
+    },
     sources: allOf("Plato"),
   },
   {
@@ -467,7 +593,14 @@ export const people = [
         "Greek philosopher who studied at Plato's Academy, then founded a school of his own in Athens, the Lyceum. He wrote on nearly everything, from logic and ethics to politics and animals.",
       ],
     },
-    link: wikipedia("Aristotle"),
+    picture: {
+      src: "/people/aristotle.webp",
+      alt: "A marble bust of Aristotle, bearded",
+      credit: "Roman copy of a bronze by Lysippos, 330 BC",
+      source:
+        "https://commons.wikimedia.org/wiki/File:Aristotle_Altemps_Inv8575.jpg",
+      rights: "Public domain",
+    },
     sources: allOf("Aristotle"),
   },
   {
@@ -481,7 +614,14 @@ export const people = [
         " is a history of American evangelicalism from 1750.",
       ],
     },
-    link: wikipedia("Iain_Murray_(author)"),
+    picture: {
+      src: "/people/iain-h-murray.webp",
+      alt: "Iain Murray speaking at a conference",
+      credit: "Photo: Bob Ashcraft, 2009",
+      source:
+        "https://commons.wikimedia.org/wiki/File:Iain_Murray_2009-05-30.JPG",
+      rights: "CC BY-SA 4.0",
+    },
     sources: allOf("Iain_Murray_(author)"),
   },
   {
@@ -493,7 +633,14 @@ export const people = [
         "German priest, professor and former friar whose protest against the sale of indulgences in 1517 began the Protestant Reformation. He also translated the Bible into German.",
       ],
     },
-    link: wikipedia("Martin_Luther"),
+    picture: {
+      src: "/people/martin-luther.webp",
+      alt: "Martin Luther in a black cap and gown",
+      credit: "Lucas Cranach the Elder, 1528",
+      source:
+        "https://commons.wikimedia.org/wiki/File:Lucas_Cranach_d.%C3%84._-_Martin_Luther,_1528_(Veste_Coburg).jpg",
+      rights: "Public domain",
+    },
     sources: allOf("Martin_Luther"),
   },
   {
@@ -507,7 +654,14 @@ export const people = [
         " set out the teaching later called Calvinism.",
       ],
     },
-    link: wikipedia("John_Calvin"),
+    picture: {
+      src: "/people/john-calvin.webp",
+      alt: "John Calvin in a black cap, with a long beard",
+      credit: "French, artist unknown, c. 1550",
+      source:
+        "https://commons.wikimedia.org/wiki/File:John_Calvin_Museum_Catharijneconvent_RMCC_s84_cropped.png",
+      rights: "Public domain",
+    },
     sources: allOf("John_Calvin"),
   },
   {
@@ -519,7 +673,13 @@ export const people = [
         "Swiss theologian who led the Reformation in Zurich, where he began preaching straight through the Gospel of Matthew in 1519. He died in battle.",
       ],
     },
-    link: wikipedia("Huldrych_Zwingli"),
+    picture: {
+      src: "/people/huldrych-zwingli.webp",
+      alt: "Zwingli in profile, in a wide black cap",
+      credit: "Hans Asper, 1531",
+      source: "https://commons.wikimedia.org/wiki/File:Ulrich-Zwingli-1.jpg",
+      rights: "Public domain",
+    },
     sources: allOf("Huldrych_Zwingli"),
   },
   {
@@ -533,7 +693,14 @@ export const people = [
         ".",
       ],
     },
-    link: wikipedia("Wayne_Grudem"),
+    picture: {
+      src: "/people/wayne-grudem.webp",
+      alt: "Wayne Grudem smiling at the camera",
+      credit: "Photo: Wayne Grudem, 2014",
+      source:
+        "https://commons.wikimedia.org/wiki/File:Wayne_Grudem_Photo_2014.jpg",
+      rights: "CC BY-SA 3.0",
+    },
     sources: allOf("Wayne_Grudem"),
   },
   {
@@ -545,7 +712,13 @@ export const people = [
         "American theologian and philosopher who taught at Westminster and Reformed theological seminaries. He is known for his work on ethics, systematic theology and the thought of Cornelius Van Til.",
       ],
     },
-    link: wikipedia("John_Frame_(theologian)"),
+    picture: {
+      src: "/people/john-frame.webp",
+      alt: "John Frame smiling at the camera",
+      credit: "Photo: John Frame",
+      source: "https://commons.wikimedia.org/wiki/File:John_Frame.jpg",
+      rights: "CC BY-SA 3.0",
+    },
     sources: allOf("John_Frame_(theologian)"),
   },
   {
@@ -559,7 +732,13 @@ export const people = [
         ".",
       ],
     },
-    link: wikipedia("Herman_Bavinck"),
+    picture: {
+      src: "/people/herman-bavinck.webp",
+      alt: "Herman Bavinck in a dark suit, bearded",
+      credit: "Photo: Atelier Prinses",
+      source: "https://commons.wikimedia.org/wiki/File:HermanBavinckBig.jpg",
+      rights: "Public domain",
+    },
     sources: allOf("Herman_Bavinck"),
   },
   {
@@ -571,7 +750,14 @@ export const people = [
         "American journalist and blogger who writes about economics and politics. He co-founded the news website Vox in 2014.",
       ],
     },
-    link: wikipedia("Matthew_Yglesias"),
+    picture: {
+      src: "/people/matthew-yglesias.webp",
+      alt: "Matthew Yglesias in front of a bookcase",
+      credit: "Photo: Matthew Yglesias, 2008",
+      source:
+        "https://commons.wikimedia.org/wiki/File:Matthew_Yglesias_cropped.jpg",
+      rights: "CC BY-SA 2.0",
+    },
     sources: allOf("Matthew_Yglesias"),
   },
   {
@@ -583,7 +769,14 @@ export const people = [
         "American Reformed theologian and author, and senior pastor of Christ Covenant Church in Matthews, North Carolina.",
       ],
     },
-    link: wikipedia("Kevin_DeYoung"),
+    picture: {
+      src: "/people/kevin-deyoung.webp",
+      alt: "Kevin DeYoung speaking at a conference",
+      credit: "Photo: Joe Carter, 2017",
+      source:
+        "https://commons.wikimedia.org/wiki/File:Kevin_DeYoung_TGC17_(cropped).jpg",
+      rights: "CC BY 2.0",
+    },
     sources: allOf("Kevin_DeYoung"),
   },
   {
@@ -597,7 +790,14 @@ export const people = [
         ".",
       ],
     },
-    link: wikipedia("Thomas_Aquinas"),
+    picture: {
+      src: "/people/thomas-aquinas.webp",
+      alt: "Thomas Aquinas in a black friar's cloak, with a halo",
+      credit: "Carlo Crivelli, 1476",
+      source:
+        "https://commons.wikimedia.org/wiki/File:St-thomas-aquinasFXD.jpg",
+      rights: "Public domain",
+    },
     sources: allOf("Thomas_Aquinas"),
   },
 ] as const satisfies readonly Person[];

@@ -48,7 +48,7 @@ export const episodePage = {
     },
     personCard: {
       close: "Close",
-      more: { text: "Read more at" },
+      cropped: "cropped",
     },
   },
   sequence: {

@@ -19,7 +19,13 @@ const luther: Person = {
   aliases: ["Luther"],
   years: "1483–1546",
   about: { text: ["German reformer."] },
-  link: { href: "https://example.com/luther", site: "Example" },
+  picture: {
+    src: "/people/martin-luther.webp",
+    alt: "Martin Luther",
+    credit: "Lucas Cranach the Elder, 1528",
+    source: "https://commons.wikimedia.org/wiki/File:Luther.jpg",
+    rights: "Public domain",
+  },
   sources: [{ url: "https://example.com/luther", supports: "all of it" }],
 };
 
@@ -221,13 +227,27 @@ describe("validateContent", () => {
   });
 
   it.each<[string, Partial<Person>]>([
-    ["link", { link: { href: "http://example.com", site: "Example" } }],
     ["sources[0].url", { sources: [{ url: "a book", supports: "it" }] }],
-  ])("refuses a person whose %s isn't an https URL", (path, part) => {
-    expect(() =>
-      validateContent(content({ people: [{ ...luther, ...part }] }))
-    ).toThrow(`Content people[Martin Luther].${path}`);
-  });
+    [
+      "picture.source",
+      {
+        picture: {
+          src: "/people/martin-luther.webp",
+          alt: "Martin Luther",
+          credit: "Someone",
+          source: "https://example.com/luther.jpg",
+          rights: "Public domain",
+        },
+      },
+    ],
+  ])(
+    "refuses a person whose %s isn't an address of the right kind",
+    (path, part) => {
+      expect(() =>
+        validateContent(content({ people: [{ ...luther, ...part }] }))
+      ).toThrow(`Content people[Martin Luther].${path}`);
+    }
+  );
 });
 
 describe("findDrafts", () => {
