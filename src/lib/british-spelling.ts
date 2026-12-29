@@ -165,18 +165,19 @@ const FAMILIES: readonly Family[] = [
     (word) => ONE_BY_ONE[word.toLowerCase()] ?? word,
   ],
   // A licence and a practice are nouns, to license and to practise verbs, so
-  // the words around one tell which it is: "the fool's license", "a poetic
-  // license.", but "the king will license him". One the words leave open, such
-  // as "licenses", gets past.
+  // the words around one tell which it is. A licence follows its owner ("the
+  // fool's license"), or ends a phrase that "a" opens ("a poetic license.").
   [
     new RegExp(
-      `(?<=\\b${OWNER} )license\\b|(?<=\\b${OWNER}(?: (?!to\\b)[\\w-]+){1,2} )license(?=[.,;:!?)]|$| (?:for|from|is|of|was)\\b)`,
+      `(?<=\\b${OWNER} )license\\b|(?<=\\ban?(?: (?!to\\b)[\\w-]+){1,2} )license(?=[.,;:!?)]|$)`,
       "gi"
     ),
     (word) => word.replace(/s(?=e$)/i, "c"),
   ],
+  // To practise follows who does it ("we practice what we preach"). "To
+  // practice" gets past, since it is often the noun ("the key to practice").
   [
-    /(?<=\b(?:(?<!\bfrom [\w-]+ )to|I|we|you|they|who|can|could|should|must|will|would|don['’]t) )practice(?= \w)/gi,
+    /(?<=\b(?:I|we|you|they|who|can|could|should|must|will|would|don['’]t) )practice(?= \w)/gi,
     (word) => word.replace(/ce$/i, "se"),
   ],
 ];

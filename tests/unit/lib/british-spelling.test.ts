@@ -61,7 +61,8 @@ describe("americanSpellings", () => {
   it.each([
     "The king will license a fool, and no one else may license him.",
     "Should the church license preachers? The bishops license some.",
-    "From theory to practice is a short step.",
+    "From theory to practice is a short step, and the key to practice is patience.",
+    "No king may license for gain. Can the state license, or forbid, a fool?",
     "The humoral theory of medicine.",
     "Humour, colour and honour; organise, recognised, travelling.",
     // Spelled alike on both sides, though their family isn't.
