@@ -75,11 +75,11 @@ describe("mark-ready", () => {
     expect(await t.run()).toBe(0);
     expect(t.github.labels).toEqual(["ready-for-human"]);
     expect(t.err.at(-1)).toBe(
-      "Merging adds 2 pieces of draft copy (2 in src/content/people.ts). Once a Jester approves them, take their marks off before the merge."
+      "Draft marks gained: 2 in src/content/people.ts. Once a Jester approves that wording, take its marks off before the merge."
     );
   });
 
-  // As #429's head was once #430 had taken its marks off main.
+  // Main took the marks off after the PR last merged it.
   it("names none for marks main has changed since the PR left it", async () => {
     const t = setup();
     const page = "src/content/people.ts";
@@ -100,6 +100,17 @@ describe("mark-ready", () => {
 
     expect(await t.run()).toBe(0);
     expect(t.err.at(-1)).toBe("Merges cleanly with main: yes");
+  });
+
+  it("labels nothing when the marks can't be read", async () => {
+    const t = setup();
+    // Made up: git failing as localGit says it.
+    jest.spyOn(t.gate.git, "leftMainAt").mockImplementation(() => {
+      throw new Error("git merge-base failed");
+    });
+
+    expect(await t.run().catch(() => "threw")).toBe("threw");
+    expect(t.github.labels).toEqual([]);
   });
 
   it("refuses a head GitHub doesn't show yet", async () => {

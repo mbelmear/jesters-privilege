@@ -80,8 +80,9 @@ async function label(pr: number, gate: MarkReadyGate) {
   if (github.pullRequest(pr).head !== head) {
     throw refusing(ACTION, pr, "its head moved after the wait; run it again.");
   }
-  github.addLabel(pr, "ready-for-human");
+  // Read before the label, so a failed read leaves the PR without one.
   const drafts = addedDrafts(gate.git, head, contents.files);
+  github.addLabel(pr, "ready-for-human");
   if (drafts.length > 0) gate.err(draftsLine(drafts));
 }
 
