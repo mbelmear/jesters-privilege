@@ -191,6 +191,7 @@ npm run site:compare -- <before> out
 Use the same `FEED` on both sides, and run it for each feed the change could affect. It exits 0 only if both builds hold the same things, and otherwise names each file and the part of the page that changed. What it can't judge:
 
 - **It ignores** the build ID, the version and commit in `build-manifest.json`, and how Next and React order a page's code, head tags and streamed data (`src/lib/site-diff.ts`). So a change that only moves values around in that data, or drops a repeat of a whole object, passes unless the page's HTML shows it.
+- **A change to copy** can touch every page's files, since each repeats the site's description. Add `--words` for the words each page lost and gained, and take a PR's list of changed copy from it. It misses words only moved, and those outside the HTML: in a script, such as Speak Freely's error messages, or drawn in a link-preview image.
 - **A refactor of client code** always changes `_next/` chunks: use the browser tests and `npm run screenshots:compare` instead.
 
 If the branch has already changed, run `npm run build-main` from the ticket's worktree with the same `FEED`. It builds main's side in a worktree beside it (`../jp-355-main` for `jp-355`), and prints where, the screenshots command to run there, and the command that removes it (`scripts/build-main.sh`).

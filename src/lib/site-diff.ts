@@ -1,4 +1,5 @@
-import { getElementsByTagName, getOuterHTML } from "domutils";
+import { isTag, isText, type ChildNode } from "domhandler";
+import { getElementsByTagName, getOuterHTML, textContent } from "domutils";
 import { parseDocument } from "htmlparser2";
 
 // Compares two builds of the site (`out/`), for a refactor that should leave
@@ -43,6 +44,100 @@ export function compareSites(before: Site, after: Site): SiteDiff {
     } else diff.different.push(path);
   }
   return diff;
+}
+
+/** Pages whose words changed alike, with each word that went or came. */
+export type WordChange = { pages: string[]; gone: string[]; came: string[] };
+
+/**
+ * The words a change to copy takes from each page and gives it, punctuation
+ * included, however many files repeat them: its text, its alt text and labels,
+ * its titles and descriptions, its structured data, and the web manifest.
+ * Words only moved don't show, nor do those outside the HTML: in a script, such
+ * as a form's error messages, or drawn in a link-preview image.
+ */
+export function changedWords(before: Site, after: Site): WordChange[] {
+  const changes = new Map<string, WordChange>();
+  for (const path of [...new Set([...before.keys(), ...after.keys()])].sort()) {
+    if (!/\.(?:html|webmanifest)$/.test(path)) continue;
+    const was = before.get(path);
+    const is = after.get(path);
+    if (was === is) continue;
+    const old = countWords(path, was);
+    const now = countWords(path, is);
+    const gone = extra(old, now);
+    const came = extra(now, old);
+    if (gone.length + came.length === 0) continue;
+    const page =
+      was === undefined
+        ? `${path} (only after)`
+        : is === undefined
+          ? `${path} (only before)`
+          : path;
+    const key = JSON.stringify([gone, came]);
+    const alike = changes.get(key);
+    if (alike) alike.pages.push(page);
+    else changes.set(key, { pages: [page], gone, came });
+  }
+  return [...changes.values()];
+}
+
+type Count = ReadonlyMap<string, number>;
+
+// The words `some` has more of than `others`, with how many more past one.
+function extra(some: Count, others: Count): string[] {
+  return [...some].flatMap(([word, count]) => {
+    const more = count - (others.get(word) ?? 0);
+    if (more <= 0) return [];
+    return more === 1 ? word : `${word} ×${more}`;
+  });
+}
+
+function countWords(path: string, latin1 = ""): Count {
+  const source = Buffer.from(latin1, "latin1").toString("utf8");
+  const texts = path.endsWith(".html")
+    ? textsIn(parseDocument(source).children)
+    : textsInJson(JSON.parse(source || "null"));
+  const count = new Map<string, number>();
+  for (const word of texts.join(" ").split(/\s+/)) {
+    if (word) count.set(word, (count.get(word) ?? 0) + 1);
+  }
+  return count;
+}
+
+// The attributes a visitor reads or hears, and the <meta> tags whose content is
+// copy: "description", "og:title", "twitter:image:alt".
+const SPOKEN = ["alt", "aria-label", "title", "placeholder"];
+const COPY_META = /(?:^|:)(?:title|description|site_name|alt)$/;
+
+function textsIn(nodes: readonly ChildNode[]): string[] {
+  return nodes.flatMap((node) => {
+    if (isText(node)) return node.data;
+    if (!isTag(node)) return [];
+    const { name, attribs, children } = node;
+    if (name === "style") return [];
+    if (name === "script") {
+      return attribs.type === "application/ld+json"
+        ? textsInJson(JSON.parse(textContent(node)))
+        : [];
+    }
+    if (name === "meta") {
+      return COPY_META.test(attribs.name ?? attribs.property ?? "")
+        ? (attribs.content ?? "")
+        : [];
+    }
+    return [...SPOKEN.map((key) => attribs[key] ?? ""), ...textsIn(children)];
+  });
+}
+
+// Every string in some JSON but addresses, paths and colors.
+function textsInJson(value: unknown): string[] {
+  if (typeof value === "string") {
+    return /^(?:https?:\/\/|\/|#)/.test(value) ? [] : [value];
+  }
+  return typeof value === "object" && value !== null
+    ? Object.values(value).flatMap(textsInJson)
+    : [];
 }
 
 // The site with its build ID, in file names and contents, made the same for
