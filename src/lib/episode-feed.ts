@@ -46,6 +46,7 @@ import {
   type ShownNote,
 } from "./margin-notes";
 import { esvUrl } from "./passage";
+import { cardOf, personNamed, type Person } from "./people";
 import type { SavedFile } from "./saved-file";
 import { placedNotes, withoutDroppedLinks, type ShowNotes } from "./show-notes";
 import { lookUpSpotify, type SpotifyKey } from "./spotify-lookup";
@@ -114,7 +115,7 @@ export type EpisodeFeed = {
   // An Episode's Transcript, the cleaned one where it has one, or null when it
   // has none (the snapshot's log said why). With it come the Episode's
   // Chapters, none when they don't fit it, and its Margin notes, less any
-  // that doesn't.
+  // that doesn't, each person's with their Person card if they have one.
   transcript(episode: Pick<Episode, "guid">): Promise<ShownTranscript | null>;
   // An Episode's Show notes: the AI's, or, when it has none, its Feed notes
   // without the links the site already shows.
@@ -134,10 +135,12 @@ export type EpisodeFeed = {
   // missing, a piece marked failed, a host's Transcript that can't be had and a
   // failed lookup never throw: `warn` names each Episode left without its
   // Transcript, Recap, Show notes, Chapters, Margin notes or Book cards, each
-  // note that doesn't fit its Transcript, each book without a cover, each
-  // whose cleaned Transcript failed, each whose Feed notes keep their footer,
-  // and each app whose lookup failed. Covers are looked up only with `covers`
-  // to save them in, so the feed check, which shows none, asks for none.
+  // note that doesn't fit its Transcript, each person noted who is left
+  // without a Person card, unless src/content/people.ts says that Episode means
+  // someone else, each book without a cover, each whose cleaned Transcript
+  // failed, each whose Feed notes keep their footer, and each app whose lookup
+  // failed. Covers are looked up only with `covers` to save them in, so the
+  // feed check, which shows none, asks for none.
   lookUp(options?: {
     warn?: (message: string) => void;
     covers?: CoverFiles;
@@ -153,11 +156,14 @@ export function createEpisodeFeed(
   {
     listen,
     droppedLinks,
+    people,
     warn = (message) => console.warn(message),
   }: {
     listen: Site["listen"];
     // The links no Show notes hold (src/content/dropped-links.ts).
     droppedLinks: readonly RegExp[];
+    // Whoever has a Person card (src/content/people.ts).
+    people: readonly Person[];
     warn?: (message: string) => void;
   }
 ): EpisodeFeed {
@@ -173,6 +179,12 @@ export function createEpisodeFeed(
           : episode;
       })
     ));
+
+  const notesOf = (
+    guid: string,
+    text: TranscriptText | undefined,
+    pieces: EpisodePieces | undefined
+  ) => fittingNotes(text, pieces, (name) => personNamed(people, name, guid));
 
   async function lookUpApps(found: readonly Episode[]): Promise<Lookups> {
     const lookups: { [A in EpisodeListenApp]?: AppLookup } = {};
@@ -206,12 +218,14 @@ export function createEpisodeFeed(
         paragraphs: parseTranscript(text.vtt, chapters),
         cleaned: text.cleaned,
         chapters,
-        notes: fittingNotes(text, saved).notes,
+        notes: notesOf(episode.guid, text, saved).notes,
       };
     },
     async showNotes({ guid }) {
       const { transcripts, pieces } = await read();
-      const placed = placedShowNotes(transcripts.get(guid), pieces.get(guid));
+      const saved = pieces.get(guid);
+      const { notes } = notesOf(guid, transcripts.get(guid), saved);
+      const placed = placedShowNotes(saved, notes);
       if (placed !== null) {
         return { html: placed.html, byAi: true, notes: placed.notes };
       }
@@ -260,13 +274,23 @@ export function createEpisodeFeed(
             `Episode "${title}" left without its Chapters, which don't fit its Transcript: ${problem}`
           );
         }
-        for (const problem of fittingNotes(text, pieces.get(guid)).problems) {
+        const { notes, problems, cardless } = notesOf(
+          guid,
+          text,
+          pieces.get(guid)
+        );
+        for (const problem of problems) {
           lookUpWarn(`Episode "${title}" left without its ${problem}`);
+        }
+        if (cardless.length > 0) {
+          lookUpWarn(
+            `Episode "${title}" names people without a Person card: ${cardless.join(", ")}`
+          );
         }
         for (const problem of booksOf(pieces.get(guid)).problems) {
           lookUpWarn(`Episode "${title}" left without its ${problem}`);
         }
-        const placed = placedShowNotes(text, pieces.get(guid));
+        const placed = placedShowNotes(pieces.get(guid), notes);
         for (const { said, reason } of placed?.unplaced ?? []) {
           lookUpWarn(
             `Episode "${title}" left without its Show notes' Margin note on ${said}: ${reason}`
@@ -316,36 +340,54 @@ function fittingChapters(
 // The Episode's Margin notes that fit the Transcript it shows, in order, and
 // why each other one doesn't: a hand edit can move one off its cue, write a
 // reference the passage route refuses, or give a link that isn't a web
-// address. The ESV isn't asked again, nor are a name's sources.
+// address. The ESV isn't asked again, nor are a name's sources. `whoIs` finds
+// the person a person note names, and `cardless` lists each it can't, and why,
+// but for one the file says is someone else.
 function fittingNotes(
   text: TranscriptText | undefined,
-  pieces: EpisodePieces | undefined
-): { notes: ShownNote[]; problems: string[] } {
+  pieces: EpisodePieces | undefined,
+  whoIs: (name: string) => ReturnType<typeof personNamed>
+): { notes: ShownNote[]; problems: string[]; cardless: string[] } {
   const saved = pieces?.marginNotes;
   if (text === undefined || saved?.status !== "written") {
-    return { notes: [], problems: [] };
+    return { notes: [], problems: [], cardless: [] };
   }
   const cues = parseCues(text.vtt);
   const notes = new Map<string, ShownNote>();
+  const cardless = new Set<string>();
   const problems: string[] = [];
   for (const note of saved.notes) {
-    const shown: ShownNote =
-      note.kind === "scripture"
-        ? { ...note, url: esvUrl(note.reference) }
-        : { ...note, url: note.url ?? null };
     const key = noteIdentity(note);
     const problem =
       noteProblem(note, cues) ??
       (notes.has(key) ? "it repeats a note on the same cue" : null);
-    if (problem === null) {
-      notes.set(key, shown);
-    } else {
+    if (problem !== null) {
       problems.push(`Margin note on ${noteName(note)}: ${problem}`);
+      continue;
     }
+    if (note.kind === "scripture") {
+      notes.set(key, { ...note, url: esvUrl(note.reference) });
+      continue;
+    }
+    const { startSeconds, name, url = null } = note;
+    if (note.kind === "book") {
+      notes.set(key, { kind: "book", startSeconds, name, url });
+      continue;
+    }
+    const { person, problem: noCard } = whoIs(name);
+    if (noCard !== null) cardless.add(`${name} (${noCard})`);
+    notes.set(key, {
+      kind: "person",
+      startSeconds,
+      name,
+      url,
+      ...(person && { card: cardOf(person) }),
+    });
   }
   return {
     notes: [...notes.values()].sort((a, b) => a.startSeconds - b.startSeconds),
     problems,
+    cardless: [...cardless],
   };
 }
 
@@ -361,12 +403,12 @@ function booksOf(pieces: EpisodePieces | undefined): {
 // The AI's Show notes, with the Margin notes in them that the Transcript's
 // fitting notes repeat, or null when it has none saved.
 function placedShowNotes(
-  text: TranscriptText | undefined,
-  pieces: EpisodePieces | undefined
+  pieces: EpisodePieces | undefined,
+  notes: readonly ShownNote[]
 ): ReturnType<typeof placedNotes> | null {
   const written = pieces?.showNotes;
   if (written?.status !== "written") return null;
-  return placedNotes(written.text, fittingNotes(text, pieces).notes);
+  return placedNotes(written.text, notes);
 }
 
 // The snapshot as a file: `.feed-snapshot.json` in a build (gitignored).

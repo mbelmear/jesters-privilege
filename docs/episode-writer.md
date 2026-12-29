@@ -152,7 +152,18 @@ The feed snapshot carries each Episode's cleaned Transcript in place of the raw 
 - **The Show notes** (`showNotes`) are AI's, sanitized as the Feed notes are but for their Margin notes (`sanitizeShowNotes`), each placed as the note of the Transcript it repeats (`placedNotes` in `src/lib/show-notes.ts`). Without AI's, they are the Feed notes without the links the site already shows (`withoutDroppedLinks`): a dropped link with a line to itself goes with its words; one in a sentence leaves them.
 - **The Chapters** come with the Transcript (`transcript`), which starts a paragraph at each so its title can head it. They are held again to the Transcript the page shows (`fittingChapters`), since a hand edit can move one off its cue.
 - **The Margin notes** come with it too, a Scripture one with its passage's page on esv.org (`esvUrl`), and are held again one by one to the cues, the passage route and, for a book or person note's link, a web address (`noteProblem` in `src/lib/margin-notes.ts`, by `fittingNotes`). The page sets each under the paragraph holding its cue.
+- **The Person cards** aren't AI's: a person note whose name `src/content/people.ts` knows shows their full name and opens their card (`personNamed` in `src/lib/people.ts`, by `fittingNotes`). Any other person note stays a plain name, and the snapshot's log names it ("names people without a Person card") with why, unless the file says that Episode means someone else; no build fails for one.
 - **The Book cards** (`bookCards`) are held again only to a web address each, and one to a link (`fittingBooks` in `src/lib/book-cards.ts`).
+
+## Person cards and the Lexicon
+
+Two content files people keep by hand, on `main`, by pull request.
+
+**To add a person** to `src/content/people.ts`: their full `name`; in `aliases`, each other name a note may use ("Luther"), leaving out a surname others share; `years`, or `null`; `about`, who they are and what they're known for, as `draft: true` until a Jester approves it; a `link` to learn more; and in `sources`, a page for every fact. Someone widely known for a controversy, or whose ministry ended in one, gets one sentence more: documented events, never rumour, and criticism credited to whoever makes it. For a living person, quote that sentence's source in the PR. The build log says who has no card yet.
+
+**When an Episode means someone else** by one of their names, add `meansSomeoneElse: [{ name: "Calvin", episode: "<the Episode's GUID>" }]` to the person, and that Episode's note stays a plain name. A name that fits two people stays plain in every Episode; `tests/unit/content/people.test.ts` fails on one until it is listed there, so it's a choice.
+
+**To add a term** to the Lexicon, `src/content/lexicon.ts`: the `term`, its other `forms` ("post-mill"), the `mishearings` a raw Transcript has written for it, and a short `definition` of what those who hold it believe, not whether they're right. Michael or Dan approves a definition before it merges. The Lexicon is for the site's AI and on no page (`tests/e2e/lexicon.spec.ts` looks for it in the built site); no prompt holds it yet (#423).
 
 ## The eval
 

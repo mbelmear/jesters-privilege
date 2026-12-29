@@ -12,6 +12,7 @@ import type { ShownTranscript } from "@/lib/transcript";
 import type { ShowNotes } from "@/lib/show-notes";
 import { transcriptsBranch } from "@/lib/transcripts-branch";
 import { droppedLinks } from "./dropped-links";
+import { people } from "./people";
 import { LIVE_FEED_URL, site } from "./site";
 
 const inRepo = (path: string) => join(process.cwd(), path);
@@ -72,7 +73,7 @@ export const feed = createEpisodeFeed(
     }
   ),
   feedSnapshot,
-  { listen: site.listen, droppedLinks }
+  { listen: site.listen, droppedLinks, people }
 );
 
 // Every Episode, newest first.

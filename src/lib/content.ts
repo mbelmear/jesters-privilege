@@ -1,4 +1,5 @@
 import type { EpisodeLabels, TimeUnits } from "./format-episode";
+import type { Person } from "./people";
 import type { SendFailure, SubmissionProblem, SubmissionType } from "./submit";
 
 // Plain data a content file can hold: what findDrafts and validateContent walk.
@@ -15,7 +16,7 @@ type ContentRecord = { readonly [key: string]: ContentValue };
 
 // Copy still awaiting the Jesters' own words: shown on previews under a DRAFT
 // ribbon, and refused by the launch check.
-type Draftable = { readonly draft?: true };
+export type Draftable = { readonly draft?: true };
 
 export type Copy = { readonly text: string } & Draftable;
 
@@ -327,6 +328,13 @@ export type EpisodePage = EpisodeLabels & {
       readonly failed: Copy;
       readonly link: Copy;
     };
+    // The Person card a person Margin note opens: its close button, and the
+    // words before the name of the site it links to ("Read more at
+    // Wikipedia").
+    readonly personCard: {
+      readonly close: string;
+      readonly more: Copy;
+    };
   };
   readonly sequence: {
     readonly label: string;
@@ -422,10 +430,13 @@ export type Content = {
   readonly speakFreely: SpeakFreelyPage;
   readonly microcopy: { readonly [key: string]: Copy };
   readonly voiceGuide: VoiceGuide;
+  // The people behind the Person cards (src/lib/people.ts).
+  readonly people: readonly Person[];
 };
 
 // Where each piece of draft content sits, as a path such as
-// "jesters[dan].bio". List items are named by their id or slug.
+// "jesters[dan].bio". List items are named by their id or slug, or a person by
+// their name.
 export function findDrafts(value: ContentValue): string[] {
   return [...nodes(value)]
     .filter(([, node]) => isRecord(node) && node.draft === true)
@@ -527,6 +538,13 @@ export function validateContent<C extends Content>(content: C): C {
     }
     assertPainting(`${path}.painting`, fool.painting);
   }
+  for (const { name, link, sources } of content.people) {
+    const path = `people[${name}]`;
+    assertHttpsUrl(`${path}.link`, link.href);
+    for (const [index, { url }] of sources.entries()) {
+      assertHttpsUrl(`${path}.sources[${index}].url`, url);
+    }
+  }
   return content;
 }
 
@@ -550,7 +568,7 @@ function assertPainting(path: string, painting: Painting): void {
 }
 
 // A Jester's id or a Fool's slug names their item, and a Fool's slug their
-// address, so two items can't share one.
+// address, so two items can't share one. Nor can two people share a full name.
 function assertUniqueNames(path: string, items: readonly ContentValue[]): void {
   const seen = new Set<string>();
   for (const [index, item] of items.entries()) {
@@ -587,7 +605,7 @@ function* nodes(
 
 function itemName(item: ContentValue, index: number): string {
   if (isRecord(item)) {
-    const name = item.id ?? item.slug;
+    const name = item.id ?? item.slug ?? ("aliases" in item ? item.name : null);
     if (typeof name === "string") return name;
   }
   return String(index);

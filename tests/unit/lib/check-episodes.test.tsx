@@ -8,11 +8,13 @@ import {
   getShowNotes,
   getTranscript,
 } from "@/content/feed";
+import { people } from "@/content/people";
 import { BUILD_MANIFEST_PATH, buildRecord } from "@/lib/build-manifest";
 import { checkEpisodes } from "@/lib/check-episodes";
 import type { FeedSnapshot } from "@/lib/episode-feed";
 import { episodeAddress, episodePath } from "@/lib/episode-path";
 import { findEpisode } from "@/lib/feed";
+import type { Person } from "@/lib/people";
 
 const SITE = "https://example.com";
 let snapshot: FeedSnapshot;
@@ -45,7 +47,8 @@ beforeAll(async () => {
 // The live site, serving those pages but for the ones given.
 async function check(
   changed: Record<string, string | null> = {},
-  read: FeedSnapshot = snapshot
+  read: FeedSnapshot = snapshot,
+  known: readonly Person[] = people
 ) {
   const log: string[] = [];
   const manifest = JSON.stringify({
@@ -55,6 +58,7 @@ async function check(
   });
   const code = await checkEpisodes({
     lookUp: async () => read,
+    people: known,
     siteUrl: SITE,
     fetch: async (url) => {
       const path = url.slice(SITE.length);
@@ -100,6 +104,27 @@ describe("checkEpisodes", () => {
     const note = /<button[^>]*data-note="scripture"[^>]*>.*?<\/button>/;
     const { code, log } = await check(change(note, ""));
     expect(log).toMatch(/Margin notes: 1 of \d+ MISSING/);
+    expect(code).toBe(1);
+  });
+
+  // The page shows "Augustine" as "Augustine of Hippo".
+  it("looks for a person's full name where they have a Person card, and the noted one where not", async () => {
+    const [first] = people;
+    const known: Person = {
+      ...first,
+      name: "Thomas of Aquino",
+      aliases: ["Thomas Aquinas"],
+    };
+    const renamed = {
+      [FULL]: (pages.get(FULL) ?? "").replaceAll(
+        "Thomas Aquinas</button>",
+        "Thomas of Aquino</button>"
+      ),
+    };
+    expect(renamed[FULL]).not.toBe(pages.get(FULL));
+    expect((await check(renamed, snapshot, [known])).code).toBe(0);
+    const { code, log } = await check(renamed, snapshot, []);
+    expect(log).toContain('MISSING, first "Thomas Aquinas"');
     expect(code).toBe(1);
   });
 

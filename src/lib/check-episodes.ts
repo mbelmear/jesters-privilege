@@ -17,13 +17,17 @@ import { episodePath } from "./episode-path";
 import type { EpisodePieces } from "./episode-pieces";
 import { PIECE_WORDS, WRITING_PIECES } from "./episode-writer";
 import { parseFeed } from "./feed";
-import { noteName } from "./margin-notes";
+import { noteName, type MarginNote } from "./margin-notes";
+import { personNamed, type Person } from "./people";
 import { parseCues, type TranscriptText } from "./transcript";
 
 export type CheckEpisodesEnv = {
   // Everything a fresh build would read.
   lookUp: () => Promise<FeedSnapshot>;
   fetch: Fetch;
+  // Whoever has a Person card (src/content/people.ts): a note naming one shows
+  // their full name.
+  people: readonly Person[];
   // The live site, such as https://jestersprivilegepodcast.com.
   siteUrl: string;
   log: (line: string) => void;
@@ -89,7 +93,9 @@ const inText = (what: string, words = bare(what)): Part => ({
 
 function partsOf(
   name: (typeof WRITING_PIECES)[number],
-  pieces: EpisodePieces
+  pieces: EpisodePieces,
+  // A note's reference or name, as the page shows it.
+  shownName: (note: MarginNote) => string
 ): Part[] {
   switch (name) {
     case "recap":
@@ -118,7 +124,7 @@ function partsOf(
             what: noteName(note),
             // At its end, so "Genesis 3" isn't found in "Genesis 31".
             shown: ({ notes }) =>
-              notes.some((shown) => shown.endsWith(bare(noteName(note)))),
+              notes.some((shown) => shown.endsWith(bare(shownName(note)))),
           }))
         : [];
     case "bookCards":
@@ -192,6 +198,7 @@ function standing(parts: readonly Part[], page: Page) {
 export async function checkEpisodes({
   lookUp,
   fetch,
+  people,
   siteUrl,
   log,
 }: CheckEpisodesEnv): Promise<number> {
@@ -233,6 +240,10 @@ export async function checkEpisodes({
       const transcript = snapshot.transcripts.get(episode.guid);
       const cues = standing(transcriptParts(transcript), page);
       const kind = transcript?.cleaned ? "cleaned" : "uncleaned";
+      const shownName = (note: MarginNote) =>
+        (note.kind === "person" &&
+          personNamed(people, note.name, episode.guid).person?.name) ||
+        noteName(note);
       const rows = WRITING_PIECES.map((name) => {
         const piece = pieces[name];
         const label = PIECE_WORDS[name].name;
@@ -242,7 +253,7 @@ export async function checkEpisodes({
             : "not written";
           return { ok: true, line: `${label}: ${why}` };
         }
-        const { ok, words } = standing(partsOf(name, pieces), page);
+        const { ok, words } = standing(partsOf(name, pieces, shownName), page);
         return { ok, line: `${label}: ${words}` };
       });
       return {

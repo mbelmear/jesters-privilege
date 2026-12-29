@@ -57,6 +57,10 @@ export default async function EpisodePage({
   const books = await getBookCards(sequence.episode);
   const transcript = await getTranscript(sequence.episode);
   const listenLinks = await getEpisodeListenLinks(sequence.episode);
+  // The Show notes' notes repeat the Transcript's.
+  const personCards = (transcript?.notes ?? []).flatMap((note) =>
+    note.kind === "person" && note.card ? [note.card] : []
+  );
   const { shell, site, episodePage, listen } = content;
   return (
     <>
@@ -67,6 +71,7 @@ export default async function EpisodePage({
           site.listen,
           episodePage,
           listen,
+          ...personCards,
           { draft: feed.draft },
         ]}
       />

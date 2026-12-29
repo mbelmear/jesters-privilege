@@ -41,7 +41,7 @@ A titled stretch of an Episode, written by AI, opened by a Moment link to where 
 _Avoid_: Section, segment, takeaway
 
 **Margin note**:
-A pointer beside what was said in an Episode, naming the passage, book, or person being quoted, paraphrased, or mentioned, with a link where there is one. It points; it never says what anyone meant.
+A pointer beside what was said in an Episode, naming the passage, book, or person being quoted, paraphrased, or mentioned, with a link or a Person card where there is one. It points; it never says what anyone meant.
 _Avoid_: Annotation, gloss, footnote, reference
 
 **Book card**:
@@ -57,7 +57,7 @@ The Scripture passage a Jester reads to close an Episode. The sign-off that foll
 _Avoid_: Closing verse, final word
 
 **Lexicon**:
-The theological terms the show uses, each with a neutral definition, kept for the AI that writes for the site. Visitors never see it, and it is not this glossary, which holds the project's own words.
+The theological terms the show uses, each with a neutral definition, kept for the site's AI and shown on no page. It is not this glossary, which holds the project's own words.
 _Avoid_: Glossary (for these terms), dictionary
 
 **Transcript**:

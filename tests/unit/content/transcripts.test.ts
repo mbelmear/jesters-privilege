@@ -82,6 +82,7 @@ describe("the fixture's Transcripts", () => {
         startSeconds: 10.127,
         name: "Thomas Aquinas",
         url: null,
+        card: expect.objectContaining({ name: "Thomas Aquinas" }) as unknown,
       },
       {
         kind: "book",

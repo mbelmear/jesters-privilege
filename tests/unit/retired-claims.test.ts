@@ -16,6 +16,10 @@ import { phraseHits } from "../phrase-hits";
 // history, so they're left as written.
 const RETIRED: [RegExp, string][] = [
   [
+    /\b(?:book or )?person (?:Margin )?note (?:shows )?only (?:its|the) name\b/i,
+    "a person with a Person card shows their full name and opens it (src/lib/people.ts, #422)",
+  ],
+  [
     /\bnothing yet stops a test faking `?fetch`? by hand\b/i,
     "lint refuses a hand-built web answer (eslint.config.mjs, retro of #412)",
   ],

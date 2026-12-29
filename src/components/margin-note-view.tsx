@@ -1,6 +1,7 @@
 import type { EpisodePage } from "@/lib/content";
 import type { ShownNote } from "@/lib/margin-notes";
 import { NamedNote } from "./named-note";
+import { PersonNote } from "./person-note";
 import { ScriptureNote } from "./scripture-note";
 
 type Props = {
@@ -11,10 +12,13 @@ type Props = {
   inline?: boolean;
 };
 
-/** A Margin note of either kind, wherever it sits. */
+/** A Margin note of any kind, wherever it sits. */
 export function MarginNoteView({ note, copy, inline = false }: Props) {
-  return note.kind === "scripture" ? (
-    <ScriptureNote note={note} copy={copy} inline={inline} />
+  if (note.kind === "scripture") {
+    return <ScriptureNote note={note} copy={copy} inline={inline} />;
+  }
+  return note.kind === "person" && note.card ? (
+    <PersonNote card={note.card} copy={copy} inline={inline} />
   ) : (
     <NamedNote note={note} copy={copy} inline={inline} />
   );

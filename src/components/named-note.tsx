@@ -12,10 +12,11 @@ type Props = {
 };
 
 /**
- * A book or person Margin note: the name a speaker quotes or mentions, beside
- * its line in the Transcript or in parentheses in the Show notes, set like a
- * Scripture note so it's never read as anyone's words. It links where the
- * Feed notes give a link, opening in a new tab as their links do.
+ * A book Margin note, or a person's with no Person card: the name a speaker
+ * quotes or mentions, beside its line in the Transcript or in parentheses in
+ * the Show notes, set like a Scripture note so it's never read as anyone's
+ * words. It links where the Feed notes give a link, opening in a new tab as
+ * their links do.
  */
 export function NamedNote({ note, copy, inline = false }: Props) {
   const label = <NoteLabel label={copy[note.kind]} inline={inline} />;

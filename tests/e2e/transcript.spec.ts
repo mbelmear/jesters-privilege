@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { content } from "@/content";
+import type { Person } from "@/lib/people";
 import {
   audioState,
   expectPlaying,
@@ -291,15 +292,90 @@ test.describe("Scripture Margin notes", () => {
       panel.getByRole("link", { name: passage.link.text })
     ).toHaveAttribute("href", "https://www.esv.org/Ecclesiastes+3:4/");
   });
+});
 
-  // The panel fades in by CSS, which globals.css ends at once under reduced
-  // motion. Read from its computed style rather than timed, so a slow frame
-  // can't decide it; the sibling case finds the fade.
+// The fixture's one person note, whose card is src/content/people.ts's.
+const everyone: readonly Person[] = content.people;
+const aquinas = everyone.find(({ name }) => name === "Thomas Aquinas");
+if (!aquinas) throw new Error("src/content/people.ts has no Thomas Aquinas");
+const aboutAquinas = aquinas.about.text
+  .map((run) => (typeof run === "string" ? run : run.em))
+  .join("");
+const personNote = (page: Page, section: string) =>
+  page
+    .getByRole("region", { name: section })
+    .getByRole("button", { name: "Person Thomas Aquinas" });
+const personCard = (page: Page) =>
+  page.getByRole("dialog", { name: "Thomas Aquinas" });
+
+test.describe("Person cards", () => {
+  for (const section of ["Transcript", "Show notes"]) {
+    test(`open from the ${section} and close, handing focus back`, async ({
+      page,
+    }) => {
+      // Opening the Transcript in full waits for the page to hydrate.
+      await openInFull(page);
+      const note = personNote(page, section);
+      await note.click();
+      const card = personCard(page);
+      await expect(card).toContainText(aquinas.years ?? "");
+      await expect(card).toContainText(aboutAquinas);
+      await expect(
+        card.getByRole("link", { name: /Wikipedia$/ })
+      ).toHaveAttribute("href", aquinas.link.href);
+      await settled(page);
+      const results = await new AxeBuilder({ page }).analyze();
+      expect(results.violations).toEqual([]);
+
+      await page.keyboard.press("Escape");
+      await expect(card).toBeHidden();
+      await expect(note).toBeFocused();
+
+      await page.keyboard.press("Enter");
+      await card
+        .getByRole("button", {
+          name: content.episodePage.transcript.personCard.close,
+        })
+        .click();
+      await expect(card).toBeHidden();
+      await expect(note).toBeFocused();
+    });
+  }
+
+  test("fit the screen", async ({ page }) => {
+    await openInFull(page);
+    await personNote(page, "Transcript").click();
+    await settled(page);
+    const box = await personCard(page).boundingBox();
+    const screen = page.viewportSize();
+    if (!box || !screen) throw new Error("The card has no box");
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(screen.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(screen.height);
+  });
+});
+
+// A panel fades in by CSS, which globals.css ends at once under reduced motion.
+// Read from its computed style rather than timed, so a slow frame can't decide
+// it; the sibling case finds the fade.
+for (const [name, note, panelOf] of [
+  [
+    "The passage panel",
+    scriptureNote,
+    (page: Page) => page.getByRole("dialog", { name: "Ecclesiastes 3:4" }),
+  ],
+  [
+    "The Person card",
+    (page: Page) => personNote(page, "Transcript"),
+    personCard,
+  ],
+] as const) {
   for (const [reducedMotion, still] of [
     ["reduce", true],
     ["no-preference", false],
   ] as const) {
-    test(`open ${still ? "without" : "with"} the panel's fade under reducedMotion: ${reducedMotion}`, async ({
+    test(`${name} opens ${still ? "without" : "with"} its fade under reducedMotion: ${reducedMotion}`, async ({
       browser,
     }) => {
       const context = await browser.newContext({
@@ -309,8 +385,8 @@ test.describe("Scripture Margin notes", () => {
       const page = await context.newPage();
       await stubPassage(page, 200, PASSAGE);
       await openInFull(page);
-      await scriptureNote(page).click();
-      const panel = page.getByRole("dialog", { name: "Ecclesiastes 3:4" });
+      await note(page).click();
+      const panel = panelOf(page);
       await expect(panel).toBeVisible();
       const seconds = await panel.evaluate((element) =>
         parseFloat(getComputedStyle(element).animationDuration)
@@ -320,4 +396,4 @@ test.describe("Scripture Margin notes", () => {
       await context.close();
     });
   }
-});
+}
