@@ -47,10 +47,10 @@ export const CC_LICENCES = {
 } as const;
 type CcLicence = keyof typeof CC_LICENCES;
 
-// Whether a picture's rights are one of those licences.
-export const isCcLicence = (
-  rights: PersonPicture["rights"]
-): rights is CcLicence => rights in CC_LICENCES;
+// Whether rights, as a picture or a Commons page gives them, are one of those
+// licences.
+export const isCcLicence = (rights: string): rights is CcLicence =>
+  Object.hasOwn(CC_LICENCES, rights);
 
 export type Person = PersonCard & {
   // The other names a note may use for them: "Luther". A note's name must

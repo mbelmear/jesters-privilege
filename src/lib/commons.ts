@@ -180,13 +180,13 @@ export function paintingEntry(
   ].join("\n");
 }
 
-function field(value: unknown, key: string): unknown {
+export function field(value: unknown, key: string): unknown {
   return typeof value === "object" && value !== null && key in value
     ? Object.entries(value).find(([name]) => name === key)?.[1]
     : undefined;
 }
 
-function first(value: unknown): unknown {
+export function first(value: unknown): unknown {
   return Array.isArray(value) ? value.at(0) : undefined;
 }
 

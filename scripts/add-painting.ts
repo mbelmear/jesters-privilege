@@ -8,9 +8,7 @@
 // budget shows before the build. --detail keeps only a region of the file
 // (left,top,width,height as fractions), such as one drawing on a sheet.
 // Usage: npm run add-painting -- "<File:… or its Commons page address>" <slug> [--detail l,t,w,h]
-import { access, mkdir, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
+import { access, writeFile } from "node:fs/promises";
 import sharp, { type Sharp } from "sharp";
 import {
   assertPublicDomain,
@@ -23,15 +21,11 @@ import {
 } from "@/lib/commons";
 import { cropAround, type Size } from "@/lib/images";
 import { ENCODING, PHONE_BYTES, PHONE_WIDTHS } from "@/lib/phone-budget";
+import { askCommons, fetchBytes, writeGrid } from "./commons-files";
 
-const API = "https://commons.wikimedia.org/w/api.php";
-// Wikimedia asks every client to name itself and give a contact.
-const USER_AGENT =
-  "JestersPrivilegeSite/1.0 (hello@jestersprivilegepodcast.com)";
 const LONG_SIDE = 2400;
 // sharp opens up to 268 million pixels; a detail's download stays well inside.
 const MAX_DOWNLOAD_SIDE = 8000;
-const GRID_SIDE = 800;
 
 async function main() {
   const [input, slug, flag, detailArg] = process.argv.slice(2);
@@ -62,10 +56,7 @@ async function main() {
         Math.ceil(LONG_SIDE / Math.min(detail.width, detail.height))
       )
     : LONG_SIDE;
-  const query = new URLSearchParams({
-    action: "query",
-    format: "json",
-    formatversion: "2",
+  const query = {
     titles: commonsTitle(input),
     prop: "imageinfo",
     iiprop: "url|size|extmetadata",
@@ -74,8 +65,8 @@ async function main() {
     iiurlwidth: String(downloadSide),
     iiurlheight: String(downloadSide),
     iiextmetadatafilter: "LicenseShortName|Artist|DateTimeOriginal|ObjectName",
-  });
-  const file = parseCommonsFile(await fetchJson(`${API}?${query}`));
+  };
+  const file = parseCommonsFile(await askCommons(query));
   assertPublicDomain(file);
 
   const download = await sharp(await fetchBytes(file.downloadUrl))
@@ -95,7 +86,7 @@ async function main() {
     .jpeg({ quality: 88, mozjpeg: true })
     .toBuffer({ resolveWithObject: true });
   await writeFile(out, data);
-  const grid = await writeGrid(slug, data);
+  const grid = await writeGrid("add-painting", slug, data);
   const phone = await phoneEstimates(data, info);
 
   console.log(
@@ -115,36 +106,6 @@ async function main() {
       ...phone,
     ].join("\n")
   );
-}
-
-// A copy of the painting ruled in tenths, each line labelled, to read a focal
-// point off. Returns where it was written.
-async function writeGrid(slug: string, data: Buffer): Promise<string> {
-  const preview = await sharp(data)
-    .resize(GRID_SIDE, GRID_SIDE, { fit: "inside" })
-    .toBuffer({ resolveWithObject: true });
-  const { width, height } = preview.info;
-  const lines = Array.from({ length: 9 }, (_, index) => {
-    const tenth = index + 1;
-    const x = (width * tenth) / 10;
-    const y = (height * tenth) / 10;
-    const label = `fill="yellow" stroke="black" stroke-width="0.5" font-size="14" font-family="sans-serif"`;
-    return [
-      `<line x1="${x}" y1="0" x2="${x}" y2="${height}" stroke="red"/>`,
-      `<line x1="0" y1="${y}" x2="${width}" y2="${y}" stroke="red"/>`,
-      `<text x="${x + 2}" y="14" ${label}>.${tenth}</text>`,
-      `<text x="2" y="${y - 3}" ${label}>.${tenth}</text>`,
-    ].join("");
-  }).join("");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${lines}</svg>`;
-  const folder = path.join(tmpdir(), "add-painting");
-  await mkdir(folder, { recursive: true });
-  const file = path.join(folder, `${slug}-grid.jpg`);
-  await sharp(preview.data)
-    .composite([{ input: Buffer.from(svg) }])
-    .jpeg()
-    .toFile(file);
-  return file;
 }
 
 // What a phone would download of the painting, whole and as a band's portrait
@@ -173,23 +134,6 @@ async function phoneEstimates(data: Buffer, size: Size): Promise<string[]> {
         ]
       : []),
   ];
-}
-
-async function fetchOk(url: string): Promise<Response> {
-  const response = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
-  if (!response.ok) {
-    throw new Error(`Commons answered ${response.status} for ${url}`);
-  }
-  return response;
-}
-
-async function fetchJson(url: string): Promise<unknown> {
-  const body: unknown = await (await fetchOk(url)).json();
-  return body;
-}
-
-async function fetchBytes(url: string): Promise<Buffer> {
-  return Buffer.from(await (await fetchOk(url)).arrayBuffer());
 }
 
 main().catch((error: unknown) => {

@@ -1,6 +1,6 @@
 {
   "name": "jesters-privilege",
-  "version": "1.16.0",
+  "version": "1.16.1",
   "private": true,
   "scripts": {
     "dev": "npm run images && npm run snapshot && next dev",
@@ -10,6 +10,7 @@
     "transcribe": "tsx scripts/transcribe.ts",
     "episode-writer": "tsx scripts/episode-writer.ts",
     "add-painting": "tsx scripts/add-painting.ts",
+    "add-person-picture": "tsx scripts/add-person-picture.ts",
     "start": "next start",
     "lint": "next typegen && eslint",
     "lint:workflows": "scripts/actionlint.sh",
