@@ -1,6 +1,7 @@
 import { booksSaved, type SavedBook } from "./book-cards";
 import { chaptersSaved, type Chapter } from "./chapters";
 import type { Episode } from "./feed";
+import { joined } from "./joined";
 import { marginNotesSaved, type MarginNote } from "./margin-notes";
 import { oneLine } from "./one-line";
 import { readSavedFile, type SavedFile } from "./saved-file";
@@ -175,10 +176,9 @@ export function parseSavedPieces(value: unknown): SavedPieces {
 }
 
 function toPieces(named: string, value: unknown): EpisodePieces {
-  const held =
-    typeof value === "object" && value !== null && !Array.isArray(value)
-      ? value
-      : {};
+  const isObject =
+    typeof value === "object" && value !== null && !Array.isArray(value);
+  const held = isObject ? value : {};
   refuseUnknownKeys(named, held);
   const recap = "recap" in held ? toPiece(held.recap) : undefined;
   const transcript =
@@ -192,11 +192,7 @@ function toPieces(named: string, value: unknown): EpisodePieces {
     "bookCards" in held ? toBookCardsPiece(held.bookCards) : undefined;
   // `{}` is a file emptied by hand, to have its pieces written again. Anything
   // else without a piece is a slip, which mustn't be written over.
-  const emptied =
-    typeof value === "object" &&
-    value !== null &&
-    !Array.isArray(value) &&
-    Object.keys(value).length === 0;
+  const emptied = isObject && Object.keys(held).length === 0;
   if (
     recap === null ||
     showNotes === null ||
@@ -246,9 +242,10 @@ function refuseUnknownKeys(named: string, held: object) {
 
 // Escaped as JSON, so a line break in a key can't split a log line.
 function quoted(keys: string[]): string {
-  const all = keys.map((key) => JSON.stringify(key));
-  const last = all.pop() ?? "";
-  return all.length === 0 ? last : `${all.join(", ")} and ${last}`;
+  return joined(
+    keys.map((key) => JSON.stringify(key)),
+    "and"
+  );
 }
 
 // The text goes on one line, since a hand edit may wrap it.
