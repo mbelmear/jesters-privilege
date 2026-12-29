@@ -24,8 +24,8 @@ describe("filesNamed", () => {
   const named = (text: string, linked: string[], fileTitle = "File:This.jpg") =>
     filesNamed({ file: { fileTitle }, text, linked });
 
-  // Each with the page's own line, and the files Commons listed for it, on
-  // 2026-12-29.
+  // Each with the page's own line, and some of the files Commons listed for it,
+  // on 2026-12-29.
   it.each([
     [
       "a photo, past the licence's icons",
@@ -52,7 +52,11 @@ describe("filesNamed", () => {
       [],
     ],
   ])("finds %s", (_, text, linked, files) => {
-    expect(named(text, linked)).toEqual({ files, crops: [] });
+    expect(named(text, linked)).toEqual({
+      files,
+      crops: [],
+      onlyInWords: [],
+    });
   });
 
   // Made up, in the forms Commons pages use.
@@ -78,11 +82,37 @@ describe("filesNamed", () => {
     expect(named(text, [title]).files).toEqual([title]);
   });
 
-  it("finds an address, which Commons lists no link for", () => {
+  // Made up, but for their forms: Commons lists no link for any.
+  it.each([
+    "https://commons.wikimedia.org/wiki/File:A%20b_c.jpg",
+    "(see http://commons.wikimedia.org/wiki/Image:A_b_c.jpg)",
+    "[https://commons.wikimedia.org/w/index.php?title=File:A_b_c.jpg&oldid=5 it]",
+    "https://upload.wikimedia.org/wikipedia/commons/6/6f/A_b_c.jpg",
+    "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6f/A_b_c.jpg/800px-A_b_c.jpg",
+  ])("finds the address %s", (text) => {
+    expect(named(text, [])).toEqual({
+      files: ["File:A b c.jpg"],
+      crops: [],
+      onlyInWords: [],
+    });
+  });
+
+  it("keeps an address's own brackets", () => {
     expect(
-      named("from https://commons.wikimedia.org/wiki/File:A%20b_c.jpg", [])
-        .files
-    ).toEqual(["File:A b c.jpg"]);
+      named("https://commons.wikimedia.org/wiki/File:A_(b).jpg", []).files
+    ).toEqual(["File:A (b).jpg"]);
+  });
+
+  it("says what looks like a file and has no link", () => {
+    expect(
+      named("Cropped from Their Portrait.jpg; see [[File:Other one.jpg]]", [
+        "File:Other one.jpg",
+      ])
+    ).toEqual({
+      files: ["File:Other one.jpg"],
+      crops: [],
+      onlyInWords: ["Cropped from Their Portrait.jpg"],
+    });
   });
 
   it("sets apart the crops made from this file, as its page says", () => {
@@ -94,6 +124,7 @@ describe("filesNamed", () => {
     ).toEqual({
       files: ["File:Charlie Kirk.jpg"],
       crops: ["File:Charlie Kirk (cropped2).jpg"],
+      onlyInWords: [],
     });
   });
 

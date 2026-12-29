@@ -167,7 +167,7 @@ Two content files people keep by hand, on `main`, by pull request.
 2. Read the head and shoulders off that copy and run it again with `--head x,y,height`: their centre, and how tall they are, as fractions. It saves `public/people/<full-name>.webp` at the card's one size and prints the person's `picture`.
 3. Add that to the person, and finish it: `alt`, who it shows and how; and in `credit`, any words the page asks for, and what a bust or window is ("Roman copy of…"), so an artist's guess isn't taken for a likeness.
 
-It can only check files the page names, and lists any it couldn't read, so read the page too for a condition, or word that it was cropped from somewhere it doesn't name.
+It can only check files the page links to, and says which it couldn't, so read the page too for a condition, or word that it was cropped from somewhere it doesn't name.
 
 `tests/unit/content/people.test.ts` checks each file and its size, and lists who has none.
 

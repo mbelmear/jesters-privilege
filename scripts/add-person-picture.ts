@@ -1,8 +1,9 @@
 // Adds someone's picture to their Person card from Wikimedia Commons: refuses a
-// file the card can't credit, or one whose page leads to a file under other
-// terms, which it may have been cut from (#432 nearly shipped such a crop),
-// saves the head and shoulders to public/people/<slug>.webp at the card's one
-// size, and prints the `picture` for src/content/people.ts.
+// file the card can't credit, or one whose page leads to a file under another
+// licence, public domain aside, which it may have been cut from (#432 nearly
+// shipped such a crop), saves the head and shoulders to
+// public/people/<slug>.webp at the card's one size, and prints the `picture`
+// for src/content/people.ts.
 //
 // Run it first without --head: it checks the rights and writes a copy ruled in
 // tenths, to read the crop off. Then again with it.
@@ -70,7 +71,8 @@ async function main() {
     `${file.fileTitle}: ${rights}, from ${file.pageUrl}`,
     others.files.length > 0
       ? `Checked against the other files its page leads to: ${others.files.map((one) => one.fileTitle).join(", ")}.`
-      : "Checked against no other file. If it looks cropped, or its page says so, find what it was cut from.",
+      : "Checked against no other file.",
+    "If it looks cropped, or its page says so, and what it was cut from isn't here, find it and compare.",
     ...(others.crops.length > 0
       ? [
           `Its page says these were cut from it, so they weren't checked: ${others.crops.join(", ")}.`,
@@ -160,16 +162,20 @@ async function named(page: CommonsPage): Promise<{
   crops: string[];
   unread: string[];
 }> {
-  const { files: written, crops } = filesNamed(page);
+  const { files: written, crops, onlyInWords } = filesNamed(page);
   const seen = new Set([page.file.fileTitle]);
   const files: CommonsFile[] = [];
-  const unread: string[] = [];
+  const unread = onlyInWords.map((name) => `"${name}" (named only in words)`);
   let next = written;
   while (next.length > 0) {
     const fresh = [...new Set(next)].filter((title) => !seen.has(title));
     fresh.forEach((title) => seen.add(title));
     const asked = fresh.slice(0, MOST_NAMED - files.length);
-    unread.push(...fresh.slice(asked.length));
+    unread.push(
+      ...fresh
+        .slice(asked.length)
+        .map((title) => `${title} (too many to check)`)
+    );
     if (asked.length === 0) break;
     const read = await readPages(asked);
     unread.push(

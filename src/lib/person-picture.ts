@@ -12,32 +12,57 @@ import { isCcLicence, PICTURE, type PersonPicture } from "./people";
 const CROPS_OF_THIS =
   /\{\{\s*(?:[Ii]mage extracted|[Ii]mageExtracted|[Ee]xtracted|[Ee]xtracted image|[Cc]ropped version|[Ee]xtracted file|[Ii]E|[Ee]xtracted images|[Ee]xtracted to)\s*\|[^{}]*\}\}/g;
 
-// The files a page itself writes the names of, however it links them, which it
-// may have been cut from. Commons lists what each page links and shows; a name
-// not written there came from a template: an icon, or a museum's photo. `crops`
-// are those the page says were cut from it.
+// The addresses that lead to a file on Commons: its page, by either prefix or
+// through index.php, and the file itself or a smaller copy of it.
+const ADDRESSES = [
+  /commons\.(?:m\.)?wikimedia\.org\/wiki\/(?:File|Image):([^\s\]|<>"#?]+)/g,
+  /commons\.(?:m\.)?wikimedia\.org\/w\/index\.php\?title=(?:File|Image):([^\s\]|<>"#&]+)/g,
+  /upload\.wikimedia\.org\/wikipedia\/commons\/(?:thumb\/)?\w\/\w\w\/([^\s\]|<>"#?/]+)/g,
+];
+
+// A name with a picture's, a video's or a document's ending, in plain words.
+const A_FILE =
+  /[^[\]{}|=<>"/:;]+\.(?:jpe?g|png|gif|tiff?|webp|webm|og[gv]|mp4|mpe?g|pdf|djvu|xcf)\b/gi;
+
+// The files a page itself writes the names of, which its own may have been cut
+// from. Commons lists what each page links and shows, and an address is read
+// here; a listed name not written there came from a template: an icon, or a
+// museum's photo. `crops` are those the page says were cut from it, and
+// `onlyInWords` what else on the page looks like a file's name.
 export function filesNamed({
   file,
   text,
   linked,
 }: Pick<CommonsPage, "text" | "linked"> & {
   file: Pick<CommonsFile, "fileTitle">;
-}): { files: string[]; crops: string[] } {
-  const addresses = [
-    ...text.matchAll(
-      /commons\.(?:m\.)?wikimedia\.org\/wiki\/(File:[^\s\]|<>"]+)/g
-    ),
-  ].map(([, address = ""]) => plain(address));
+}): { files: string[]; crops: string[]; onlyInWords: string[] } {
+  const addresses = ADDRESSES.flatMap((address) => [
+    ...text.matchAll(address),
+  ]).map(([, name = ""]) => `File:${plain(unwrapped(name))}`);
   const all = plain(text);
   const others = plain(text.replace(CROPS_OF_THIS, ""));
   const written = linked.filter((title) => all.includes(nameOf(title)));
   const isCrop = (title: string) => !others.includes(nameOf(title));
   const files = [...written.filter((title) => !isCrop(title)), ...addresses];
+  const known = [...files, file.fileTitle].map(nameOf);
+  const words = [...others.matchAll(A_FILE)]
+    .map(([name]) => name.trim())
+    .filter((name) => !known.some((one) => overlaps(one, name)));
   return {
     files: [...new Set(files)].filter((title) => title !== file.fileTitle),
     crops: written.filter(isCrop),
+    onlyInWords: [...new Set(words)],
   };
 }
+
+// Whether a name read out of a sentence, or cut short at a quotation mark, is
+// this file's.
+const overlaps = (one: string, name: string) =>
+  name.includes(one) || one.endsWith(name.slice(1));
+
+// An address in brackets, "(see …/A.jpg)", without the one that closes them.
+const unwrapped = (name: string) =>
+  name.includes("(") ? name : name.replace(/\).*$/, "");
 
 // A title without "File:" and its first letter, whose case a page may change.
 const nameOf = (title: string) => plain(title).replace(/^File:./u, "");

@@ -92,6 +92,7 @@ describe("parseCommonsFile", () => {
     ]);
   });
 
+  // Made up, as Commons answers for a file it hasn't.
   it("refuses a title Commons has no file for", () => {
     expect(() =>
       parseCommonsFile({
@@ -100,6 +101,7 @@ describe("parseCommonsFile", () => {
     ).toThrow("Commons has no file File:Nobody.jpg");
   });
 
+  // Made up.
   it("refuses an answer that isn't the shape it expects", () => {
     expect(() => parseCommonsFile({ error: { code: "badtitle" } })).toThrow(
       "Commons answered without a file page"

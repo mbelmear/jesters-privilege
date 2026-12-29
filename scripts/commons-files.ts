@@ -22,7 +22,10 @@ export async function askCommons(query: {
     formatversion: "2",
     ...query,
   });
-  const body: unknown = await (await fetchOk(`${API}?${asked}`)).json();
+  const body: unknown = await ask(
+    `${API}?${asked}`,
+    async (response): Promise<unknown> => response.json()
+  );
   // Commons sends an error, such as a busy server's, as a success.
   if (typeof body === "object" && body !== null && "error" in body) {
     throw new Error(`Commons refused: ${JSON.stringify(body.error)}`);
@@ -64,18 +67,22 @@ export async function writeGrid(
   return file;
 }
 
-async function fetchOk(url: string): Promise<Response> {
-  const response = await fetchWithTimeout(url, {
-    headers: { "User-Agent": USER_AGENT },
-  }).catch((error: unknown) => {
-    throw new Error(`Commons didn't answer ${url}: ${errorMessage(error)}`);
-  });
-  if (!response.ok) {
-    throw new Error(`Commons answered ${response.status} for ${url}`);
+async function ask<Answer>(
+  url: string,
+  read: (response: Response) => Promise<Answer>
+): Promise<Answer> {
+  // The timeout covers reading the answer too, so both say the address.
+  try {
+    const response = await fetchWithTimeout(url, {
+      headers: { "User-Agent": USER_AGENT },
+    });
+    if (!response.ok) throw new Error(`it answered ${response.status}`);
+    return await read(response);
+  } catch (error: unknown) {
+    throw new Error(`Commons gave no ${url}: ${errorMessage(error)}`);
   }
-  return response;
 }
 
 export async function fetchBytes(url: string): Promise<Buffer> {
-  return Buffer.from(await (await fetchOk(url)).arrayBuffer());
+  return Buffer.from(await ask(url, (response) => response.arrayBuffer()));
 }
