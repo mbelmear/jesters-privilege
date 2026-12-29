@@ -44,6 +44,7 @@ import {
 import { costOf, dollars, type Spent } from "./model-prices";
 import type { LookUpPassage } from "./passage";
 import { isNew, NEW_FOR_DAYS, type TranscribeRun } from "./transcribe";
+import { joined } from "./joined";
 import { oneLine } from "./one-line";
 import {
   recapProblem,
@@ -455,9 +456,10 @@ async function writePieces(
 
 // "Recap, Show notes and Chapters".
 function listed(pieces: readonly PieceName[], joiner: "and" | "or"): string {
-  const names = pieces.map((piece) => PIECE_WORDS[piece].name);
-  const last = names.pop() ?? "";
-  return names.length === 0 ? last : `${names.join(", ")} ${joiner} ${last}`;
+  return joined(
+    pieces.map((piece) => PIECE_WORDS[piece].name),
+    joiner
+  );
 }
 
 // Reports in one issue the pieces of an Episode this run gave up, with each

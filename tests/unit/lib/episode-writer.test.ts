@@ -299,6 +299,23 @@ describe("runEpisodeWriter", () => {
     ]);
   });
 
+  it("leaves a file with a misspelt key alone, says so, and goes on to the next Episode", async () => {
+    const { showNotes, ...others } = byHand;
+    const misspelt = JSON.stringify({ ...others, shownotes: showNotes });
+    const files: Record<string, string> = { "ep-3.json": misspelt };
+    const fool = { ...prophets, guid: "ep-2", title: "The Holy Fool" };
+    const { io, asked, log, recap } = branch({ files });
+    expect(await runEpisodeWriter([prophets, fool], io, copy, scheduled)).toBe(
+      0
+    );
+    expect(files["ep-3.json"]).toBe(misspelt);
+    expect(recap("ep-2")).toEqual({ status: "written", text: PASSING });
+    expect(asked).toHaveLength(1);
+    expect(log[0]).toBe(
+      '::warning::The AI-written pieces of "Mockery and the Prophets" are left as they are, since they can\'t be read: ep-3.json holds "shownotes", which names no piece: the pieces are "transcript", "recap", "showNotes", "chapters", "marginNotes" and "bookCards"'
+    );
+  });
+
   it("writes everything for an Episode whose file was emptied to {}", async () => {
     const { io, files, recap } = branch({ files: { "ep-3.json": "{}\n" } });
     await runEpisodeWriter([prophets], io, copy, scheduled);

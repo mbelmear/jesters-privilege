@@ -1,6 +1,7 @@
 import { booksSaved, type SavedBook } from "./book-cards";
 import { chaptersSaved, type Chapter } from "./chapters";
 import type { Episode } from "./feed";
+import { joined } from "./joined";
 import { marginNotesSaved, type MarginNote } from "./margin-notes";
 import { oneLine } from "./one-line";
 import { readSavedFile, type SavedFile } from "./saved-file";
@@ -39,6 +40,16 @@ export type EpisodePieces = {
   marginNotes?: MarginNotesPiece;
   // Written with no books when the Feed notes link none.
   bookCards?: BookCardsPiece;
+};
+
+// Every key a pieces file may hold. The type refuses a piece left out.
+const PIECE_KEYS: Record<keyof EpisodePieces, true> = {
+  transcript: true,
+  recap: true,
+  showNotes: true,
+  chapters: true,
+  marginNotes: true,
+  bookCards: true,
 };
 
 // The file an Episode's pieces are saved as, named as its Transcript's is
@@ -165,7 +176,10 @@ export function parseSavedPieces(value: unknown): SavedPieces {
 }
 
 function toPieces(named: string, value: unknown): EpisodePieces {
-  const held = typeof value === "object" && value !== null ? value : {};
+  const isObject =
+    typeof value === "object" && value !== null && !Array.isArray(value);
+  const held = isObject ? value : {};
+  refuseUnknownKeys(named, held);
   const recap = "recap" in held ? toPiece(held.recap) : undefined;
   const transcript =
     "transcript" in held ? toPiece(held.transcript) : undefined;
@@ -178,11 +192,7 @@ function toPieces(named: string, value: unknown): EpisodePieces {
     "bookCards" in held ? toBookCardsPiece(held.bookCards) : undefined;
   // `{}` is a file emptied by hand, to have its pieces written again. Anything
   // else without a piece is a slip, which mustn't be written over.
-  const emptied =
-    typeof value === "object" &&
-    value !== null &&
-    !Array.isArray(value) &&
-    Object.keys(value).length === 0;
+  const emptied = isObject && Object.keys(held).length === 0;
   if (
     recap === null ||
     showNotes === null ||
@@ -214,6 +224,28 @@ function toPieces(named: string, value: unknown): EpisodePieces {
     ...(marginNotes && { marginNotes }),
     ...(bookCards && { bookCards }),
   };
+}
+
+// A misspelt key would read as a piece not written yet: a build would publish
+// without it, and the Episode writer would pay for it again and save over it
+// (#417).
+function refuseUnknownKeys(named: string, held: object) {
+  const unknown = Object.keys(held).filter(
+    (key) => !Object.hasOwn(PIECE_KEYS, key)
+  );
+  if (unknown.length === 0) return;
+  const names = unknown.length === 1 ? "names" : "name";
+  throw new Error(
+    `${named} holds ${quoted(unknown)}, which ${names} no piece: the pieces are ${quoted(Object.keys(PIECE_KEYS))}`
+  );
+}
+
+// Escaped as JSON, so a line break in a key can't split a log line.
+function quoted(keys: string[]): string {
+  return joined(
+    keys.map((key) => JSON.stringify(key)),
+    "and"
+  );
 }
 
 // The text goes on one line, since a hand edit may wrap it.
