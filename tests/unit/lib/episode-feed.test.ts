@@ -883,7 +883,6 @@ describe("createEpisodeFeed", () => {
       name: "Cornelius Van Til",
       years: null,
       about: { text: ["About Cornelius Van Til."], draft: true },
-      link: { href: "https://example.com/more", site: "Example" },
     };
 
     it("come with a person's card, in the Transcript and the Show notes, without what only the build reads", async () => {

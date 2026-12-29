@@ -16,6 +16,10 @@ import { phraseHits } from "../phrase-hits";
 // history, so they're left as written.
 const RETIRED: [RegExp, string][] = [
   [
+    /\blink to learn more\b|\bwhere to learn more\b/i,
+    "a Person card links nowhere to read more (#431)",
+  ],
+  [
     /\b(?:book or )?person (?:Margin )?note (?:shows )?only (?:its|the) name\b/i,
     "a person with a Person card shows their full name and opens it (src/lib/people.ts, #422)",
   ],

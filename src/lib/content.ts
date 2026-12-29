@@ -329,11 +329,10 @@ export type EpisodePage = EpisodeLabels & {
       readonly link: Copy;
     };
     // The Person card a person Margin note opens: its close button, and the
-    // words before the name of the site it links to ("Read more at
-    // Wikipedia").
+    // word after a Creative Commons photo's credit saying it was changed.
     readonly personCard: {
       readonly close: string;
-      readonly more: Copy;
+      readonly cropped: string;
     };
   };
   readonly sequence: {
@@ -538,9 +537,9 @@ export function validateContent<C extends Content>(content: C): C {
     }
     assertPainting(`${path}.painting`, fool.painting);
   }
-  for (const { name, link, sources } of content.people) {
+  for (const { name, picture, sources } of content.people) {
     const path = `people[${name}]`;
-    assertHttpsUrl(`${path}.link`, link.href);
+    if (picture) assertCommonsPage(`${path}.picture.source`, picture.source);
     for (const [index, { url }] of sources.entries()) {
       assertHttpsUrl(`${path}.sources[${index}].url`, url);
     }
@@ -555,14 +554,26 @@ function assertPainting(path: string, painting: Painting): void {
       `Content ${path}.focalPoint must lie within the painting (x and y from 0 to 1), not (${x}, ${y})`
     );
   }
-  const source = URL.parse(painting.source);
+  assertCommonsPage(
+    `${path}.source`,
+    painting.source,
+    "its public-domain status"
+  );
+}
+
+function assertCommonsPage(
+  path: string,
+  address: string,
+  recorded = "its rights"
+): void {
+  const source = URL.parse(address);
   if (
     source?.protocol !== "https:" ||
     source.hostname !== "commons.wikimedia.org" ||
     !source.pathname.startsWith("/wiki/File:")
   ) {
     throw new Error(
-      `Content ${path}.source must be a Wikimedia Commons file page recording its public-domain status, not "${painting.source}"`
+      `Content ${path} must be a Wikimedia Commons file page recording ${recorded}, not "${address}"`
     );
   }
 }

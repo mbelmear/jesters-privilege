@@ -159,7 +159,14 @@ The feed snapshot carries each Episode's cleaned Transcript in place of the raw 
 
 Two content files people keep by hand, on `main`, by pull request.
 
-**To add a person** to `src/content/people.ts`: their full `name`; in `aliases`, each other name a note may use ("Luther"), leaving out a surname others share; `years`, or `null`; `about`, who they are and what they're known for, as `draft: true` until a Jester approves it; a `link` to learn more; and in `sources`, a page for every fact. Someone widely known for a controversy, or whose ministry ended in one, gets one sentence more: documented events, never rumour, and criticism credited to whoever makes it. For a living person, quote that sentence's source in the PR. The build log says who has no card yet.
+**To add a person** to `src/content/people.ts`: their full `name`; in `aliases`, each other name a note may use ("Luther"), leaving out a surname others share; `years`, or `null`; `about`, who they are and what they're known for, as `draft: true` until a Jester approves it; a `picture`, if there is one (below); and in `sources`, a page for every fact. Someone widely known for a controversy, or whose ministry ended in one, gets one sentence more: documented events, never rumour, and criticism credited to whoever makes it. For a living person, quote that sentence's source in the PR. The build log says who has no card yet.
+
+**To add a picture**, find one on Wikimedia Commons whose page says public domain, CC0, free use (with any condition its page sets met in the credit), CC BY or CC BY-SA; the type refuses other rights (`PersonPicture` in `src/lib/people.ts`). A photo on Wikipedia that isn't on Commons is there as fair use, so it can't be used, and one a Jester took or has leave to use needs a change to that type first. Check from its page that it shows the right person. Then:
+
+1. Cut it to the head and shoulders, 4 wide to 5 tall, and save it in `public/people/`, named for them (`martin-luther.webp`), at 336 × 420 pixels: `node -e 'require("sharp")("in.jpg").extract({left:0,top:0,width:800,height:1000}).resize(336,420).webp({quality:82}).toFile("some-one.webp")'`.
+2. Add `picture` to the person: `src` ("/people/some-one.webp"); `alt`, who it shows and how; `credit`, "Photo: " with the photographer and year, or the artist and date, or what it is ("Roman copy of…"), so an artist's guess isn't taken for a likeness; `source`, its Commons page; and `rights`.
+
+`tests/unit/content/people.test.ts` checks each file and its size, and lists who has none.
 
 **When an Episode means someone else** by one of their names, add `meansSomeoneElse: [{ name: "Calvin", episode: "<the Episode's GUID>" }]` to the person, and that Episode's note stays a plain name. A name that fits two people stays plain in every Episode; `tests/unit/content/people.test.ts` fails on one until it is listed there, so it's a choice.
 

@@ -14,28 +14,31 @@ import type { OpenedPanel } from "./panel-note";
 type Props = OpenedPanel & {
   // What the panel is named for: a passage's reference, a person's name.
   title: string;
-  // Beside the title: a person's dates.
-  subtitle?: string | null;
+  // Under the title: a person's dates, and their picture's credit.
+  subtitle?: ReactNode;
+  // Before the title, on its left: a picture of the person.
+  picture?: ReactNode;
   // The id of the words a screen reader reads after the title, if any.
   describedBy?: string;
   closeLabel: string;
-  // Where to read on, in a new tab.
-  link: { href: string; text: string };
+  // Where to read on, in a new tab, if anywhere.
+  link?: { href: string; text: string };
   children: ReactNode;
 };
 
 /**
  * The panel a Margin note opens: a modal dialog, named for what the note points
- * at, with a link to read on. Escape, a tap outside or its close button closes
- * it, and focus goes back to the note. It opens with the dialog's fade, which
- * reduced motion stills (globals.css).
+ * at, with a link to read on where it has one. Escape, a tap outside or its
+ * close button closes it, and focus goes back to the note. It opens with the
+ * dialog's fade, which reduced motion stills (globals.css).
  */
 export function NotePanel({
   open,
   onOpenChange,
   trigger,
   title,
-  subtitle = null,
+  subtitle,
+  picture,
   describedBy,
   closeLabel,
   link,
@@ -47,31 +50,39 @@ export function NotePanel({
         closeLabel={closeLabel}
         aria-describedby={describedBy}
         className={cn("overflow-y-auto", styles.panel)}
+        // With no link to read on, the panel itself takes focus, not whatever
+        // small print comes first in it.
+        onOpenAutoFocus={(event) => {
+          if (link || !(event.currentTarget instanceof HTMLElement)) return;
+          event.preventDefault();
+          event.currentTarget.focus();
+        }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           trigger.current?.focus();
         }}
       >
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          {subtitle !== null && (
-            <p className="font-ui text-sm font-semibold text-muted-foreground">
-              {subtitle}
-            </p>
-          )}
-        </DialogHeader>
+        <div className={cn(picture !== undefined && "flex items-start gap-4")}>
+          {picture}
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+            {subtitle}
+          </DialogHeader>
+        </div>
         {children}
-        <a
-          href={link.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={cn(
-            "self-start rounded-sm font-ui text-sm font-semibold text-primary underline underline-offset-4",
-            focusRing
-          )}
-        >
-          {link.text}
-        </a>
+        {link && (
+          <a
+            href={link.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(
+              "self-start rounded-sm font-ui text-sm font-semibold text-primary underline underline-offset-4",
+              focusRing
+            )}
+          >
+            {link.text}
+          </a>
+        )}
       </DialogContent>
     </Dialog>
   );

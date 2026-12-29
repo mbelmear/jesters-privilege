@@ -1,5 +1,56 @@
+/**
+ * @jest-environment node
+ */
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import sharp from "sharp";
 import { people } from "@/content/people";
-import { personNamed, sharedNames } from "@/lib/people";
+import { CC_LICENCES, personNamed, PICTURE, sharedNames } from "@/lib/people";
+import { repoRoot } from "../../paths";
+
+const pictures = people.flatMap((person) =>
+  "picture" in person ? [{ name: person.name, picture: person.picture }] : []
+);
+
+describe("the Person cards' pictures", () => {
+  it.each(pictures)(
+    "$name's is in the repo, at the one size",
+    async ({ picture }) => {
+      const { width, height, format } = await sharp(
+        join(repoRoot, "public", picture.src)
+      ).metadata();
+      expect({ width, height, format }).toEqual({ ...PICTURE, format: "webp" });
+      expect(picture.alt).not.toBe("");
+    }
+  );
+
+  it("are all shown: public/people/ holds no other file", () => {
+    expect(readdirSync(join(repoRoot, "public/people")).sort()).toEqual(
+      pictures.map(({ picture }) => picture.src.replace("/people/", "")).sort()
+    );
+  });
+
+  // Creative Commons asks for the photographer by name.
+  it.each(pictures.filter(({ picture }) => picture.rights in CC_LICENCES))(
+    "$name's names its photographer",
+    ({ picture }) => {
+      expect(picture.credit).toMatch(/^Photo: \S/);
+    }
+  );
+
+  // A Jester can add one of these later (#431).
+  it("are missing only where none is free to use", () => {
+    expect(
+      people.filter((person) => !("picture" in person)).map(({ name }) => name)
+    ).toEqual([
+      "Martyn Lloyd-Jones",
+      "Gregory A. Wills",
+      "Donald McGavran",
+      "Tim LaHaye",
+      "Robertson McQuilkin",
+    ]);
+  });
+});
 
 describe("the people behind the Person cards", () => {
   // A shared name's notes stay plain, so sharing one is a choice: list it here.
@@ -52,6 +103,6 @@ describe("the people behind the Person cards", () => {
 
   it("include the historian Tom Holland, not the actor", () => {
     const { person } = personNamed(people, "Tom Holland", "any Episode");
-    expect(person?.link.href).toMatch(/Tom_Holland_\(author\)$/);
+    expect(person?.sources[0].url).toMatch(/Tom_Holland_\(author\)$/);
   });
 });

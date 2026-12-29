@@ -49,7 +49,7 @@ A book mentioned in an Episode, shown with its cover, title, author, and the Jes
 _Avoid_: Link preview, product card
 
 **Person card**:
-A short, sourced account of someone named in a Margin note: who they are and what they're known for.
+A short, sourced account of someone named in a Margin note: who they are and what they're known for, with their picture where one is free to use.
 _Avoid_: People card, bio (a Jester's), profile
 
 **King's Word**:

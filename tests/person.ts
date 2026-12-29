@@ -10,7 +10,6 @@ export const madeUpPerson = (
   aliases,
   years: null,
   about: { text: [`About ${name}.`], draft: true },
-  link: { href: "https://example.com/more", site: "Example" },
   sources: [{ url: "https://example.com/more", supports: "all of it" }],
   ...(meansSomeoneElse && { meansSomeoneElse }),
 });
