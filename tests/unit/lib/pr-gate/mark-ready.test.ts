@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { markReady } from "@/lib/pr-gate/mark-ready";
 import { firstScreenFiles } from "../../../../scripts/pr-gate-first-screen";
@@ -49,6 +49,34 @@ describe("mark-ready", () => {
       "Merges cleanly with main: yes",
     ]);
     expect(t.out).toEqual([]);
+  });
+
+  // #429 merged with 38 marks on, and took #430 to remove them.
+  it("names the draft copy merging would add, once labelled", async () => {
+    const t = setup();
+    mkdirSync(join(t.dir, "src/content"), { recursive: true });
+    const head = t.commitFiles(
+      {
+        "src/content/people.ts":
+          '// `about` is `draft: true` until approved.\n{ text: "A", draft: true }\n{ text: "B", draft: true }\n',
+        "src/content/home.ts": '{ text: "C" }\n',
+      },
+      "Copy"
+    );
+    git(t.dir, "push", "--quiet", "origin", "ticket");
+    t.github.pr.head = head;
+    // Made up.
+    t.github.commentBodies = [passedAt(head), previewOf(head)];
+    t.github.prContents.files = [
+      "src/content/people.ts",
+      "src/content/home.ts",
+    ];
+
+    expect(await t.run()).toBe(0);
+    expect(t.github.labels).toEqual(["ready-for-human"]);
+    expect(t.err.at(-1)).toBe(
+      "Merging adds 2 pieces of draft copy (2 in src/content/people.ts). Once a Jester approves them, take their marks off before the merge."
+    );
   });
 
   it("refuses a head GitHub doesn't show yet", async () => {

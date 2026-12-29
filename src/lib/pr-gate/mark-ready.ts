@@ -8,6 +8,8 @@
 // only when every check passes, the previews are built from the head, and the
 // PR merges cleanly with main, so a Jester never reviews a preview that can't
 // merge. A push during that wait is refused, as its head was never checked.
+// Last, it names the draft copy the PR adds, for the Jester to approve.
+import { addedDrafts, draftsLine } from "./added-drafts";
 import { requireNamedClosures } from "./closing-issues";
 import { requireFirstScreenCost, type FirstScreen } from "./first-screen-cost";
 import {
@@ -78,6 +80,8 @@ async function label(pr: number, gate: MarkReadyGate) {
     throw refusing(ACTION, pr, "its head moved after the wait; run it again.");
   }
   github.addLabel(pr, "ready-for-human");
+  const drafts = addedDrafts(gate.git, head, contents.files);
+  if (drafts.length > 0) gate.err(draftsLine(drafts));
 }
 
 /**

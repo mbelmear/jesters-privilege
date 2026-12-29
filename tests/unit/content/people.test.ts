@@ -44,7 +44,6 @@ describe("the Person cards' pictures", () => {
     }
   );
 
-  // Someone new without one joins this list, so it's a choice.
   it("have no rights but those the card can credit", () => {
     // The typecheck fails if this one is ever allowed without its credit.
     // @ts-expect-error -- a non-commercial licence
@@ -52,6 +51,7 @@ describe("the Person cards' pictures", () => {
     expect(isCcLicence(refused)).toBe(false);
   });
 
+  // Someone new without one joins this list, so it's a choice.
   it("are missing only where none is free to use", () => {
     expect(
       people.filter((person) => !("picture" in person)).map(({ name }) => name)
