@@ -52,6 +52,6 @@ describe("the people behind the Person cards", () => {
 
   it("include the historian Tom Holland, not the actor", () => {
     const { person } = personNamed(people, "Tom Holland", "any Episode");
-    expect(person?.about.text.join("")).toContain("historian");
+    expect(person?.link.href).toMatch(/Tom_Holland_\(author\)$/);
   });
 });

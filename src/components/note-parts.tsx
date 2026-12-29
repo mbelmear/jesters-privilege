@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { MarginNote } from "@/lib/margin-notes";
 
-// What a Margin note of either kind is drawn from.
+// What a Margin note of any kind is drawn from.
 
 /**
  * A note's kind, read before its reference or name: small capitals in the

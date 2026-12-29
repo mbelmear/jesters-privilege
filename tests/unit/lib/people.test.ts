@@ -1,21 +1,8 @@
-import { personNamed, sharedNames, type Person } from "@/lib/people";
+import { personNamed, sharedNames } from "@/lib/people";
+import { madeUpPerson as person } from "../../person";
 
 const EPISODE = "https://api.spreaker.com/episode/1";
 const OTHER = "https://api.spreaker.com/episode/2";
-
-const person = (
-  name: string,
-  aliases: string[] = [],
-  meansSomeoneElse?: Person["meansSomeoneElse"]
-): Person => ({
-  name,
-  aliases,
-  years: null,
-  about: { text: [`About ${name}.`] },
-  link: { href: "https://example.com/", site: "Example" },
-  sources: [{ url: "https://example.com/", supports: "all of it" }],
-  ...(meansSomeoneElse && { meansSomeoneElse }),
-});
 
 const LUTHER = person("Martin Luther", ["Luther"]);
 const CALVIN = person(
@@ -60,6 +47,24 @@ describe("personNamed", () => {
     expect(found("Calvin", OTHER)).toEqual({ person: null, problem: null });
     expect(found("John Calvin", OTHER).person).toBe(CALVIN);
     expect(found("Calvin").person).toBe(CALVIN);
+  });
+});
+
+describe("a name two people share", () => {
+  // Ruling one out doesn't say it's the other: it may be a third.
+  it("finds neither where an Episode means someone else than one of them", () => {
+    const ruledOut = person(
+      "Jonathan Edwards",
+      ["Edwards"],
+      [{ name: "Edwards", episode: OTHER }]
+    );
+    expect(personNamed([ruledOut, DOUGLAS], "Edwards", OTHER)).toEqual({
+      person: null,
+      problem: null,
+    });
+    expect(personNamed([ruledOut, DOUGLAS], "Edwards", EPISODE).person).toBe(
+      null
+    );
   });
 });
 

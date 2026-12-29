@@ -3,11 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { content } from "@/content";
 import { MarginNoteView } from "@/components/margin-note-view";
-import type { ShownNamedNote } from "@/lib/margin-notes";
+import type { ShownPersonNote } from "@/lib/margin-notes";
 
 const copy = content.episodePage.transcript;
 
-const LUTHER: ShownNamedNote = {
+const LUTHER: ShownPersonNote = {
   kind: "person",
   startSeconds: 24,
   name: "Luther",
@@ -20,7 +20,7 @@ const LUTHER: ShownNamedNote = {
   },
 };
 
-const setup = (note: ShownNamedNote = LUTHER, inline = false) => {
+const setup = (note: ShownPersonNote = LUTHER, inline = false) => {
   render(<MarginNoteView note={note} copy={copy} inline={inline} />);
   return userEvent.setup();
 };

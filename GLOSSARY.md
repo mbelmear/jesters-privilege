@@ -41,7 +41,7 @@ A titled stretch of an Episode, written by AI, opened by a Moment link to where 
 _Avoid_: Section, segment, takeaway
 
 **Margin note**:
-A pointer beside what was said in an Episode, naming the passage, book, or person being quoted, paraphrased, or mentioned, with a link where there is one. It points; it never says what anyone meant.
+A pointer beside what was said in an Episode, naming the passage, book, or person being quoted, paraphrased, or mentioned, with a link or a Person card where there is one. It points; it never says what anyone meant.
 _Avoid_: Annotation, gloss, footnote, reference
 
 **Book card**:

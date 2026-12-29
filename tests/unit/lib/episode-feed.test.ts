@@ -14,6 +14,7 @@ import {
 import type { Person } from "@/lib/people";
 import type { SpotifyKey } from "@/lib/spotify-lookup";
 import { madeUpResponse } from "../../fake-fetch";
+import { madeUpPerson as person } from "../../person";
 
 const SHOW = {
   "apple-podcasts":
@@ -125,6 +126,7 @@ async function snapshotted(
   const feed = createEpisodeFeed(source, store, {
     listen: SHOW,
     droppedLinks,
+    people: [],
     warn: quiet,
   });
   await store.write(await feed.lookUp({ warn: quiet }));
@@ -132,6 +134,7 @@ async function snapshotted(
   return createEpisodeFeed(source, store, {
     listen: SHOW,
     droppedLinks,
+    people: [],
     warn: quiet,
   });
 }
@@ -175,6 +178,7 @@ describe("createEpisodeFeed", () => {
       const feed = createEpisodeFeed(source, store, {
         listen: SHOW,
         droppedLinks,
+        people: [],
         warn,
       });
       await store.write(await feed.lookUp());
@@ -290,6 +294,7 @@ describe("createEpisodeFeed", () => {
       const feed = createEpisodeFeed(source, memoryFiles().store, {
         listen: SHOW,
         droppedLinks,
+        people: [],
         warn: quiet,
       });
       const snapshot = await feed.lookUp({ warn });
@@ -635,6 +640,7 @@ describe("createEpisodeFeed", () => {
       const feed = createEpisodeFeed(source, memoryFiles().store, {
         listen: SHOW,
         droppedLinks,
+        people: [],
         warn,
       });
       await feed.lookUp();
@@ -679,6 +685,7 @@ describe("createEpisodeFeed", () => {
       const feed = createEpisodeFeed(source, store, {
         listen: SHOW,
         droppedLinks,
+        people: [],
         warn,
       });
       await store.write(await feed.lookUp());
@@ -871,19 +878,6 @@ describe("createEpisodeFeed", () => {
       ]);
     });
 
-    const person = (
-      name: string,
-      aliases: string[],
-      meansSomeoneElse?: Person["meansSomeoneElse"]
-    ): Person => ({
-      name,
-      aliases,
-      years: null,
-      about: { text: [`About ${name}.`], draft: true },
-      link: { href: "https://example.com/more", site: "Example" },
-      sources: [{ url: "https://example.com/more", supports: "all of it" }],
-      ...(meansSomeoneElse && { meansSomeoneElse }),
-    });
     const CORNELIUS = person("Cornelius Van Til", ["Van Til"]);
     const CARD = {
       name: "Cornelius Van Til",
@@ -1092,6 +1086,7 @@ describe("createEpisodeFeed", () => {
       const feed = createEpisodeFeed(source, store, {
         listen: SHOW,
         droppedLinks,
+        people: [],
         warn: quiet,
       });
       const warn = jest.fn<void, [string]>();
@@ -1247,6 +1242,7 @@ describe("createEpisodeFeed", () => {
     const forCheck = createEpisodeFeed(source, memoryFiles().store, {
       listen: SHOW,
       droppedLinks,
+      people: [],
       warn: quiet,
     });
     const snapshot = await forCheck.lookUp({ warn: quiet });
@@ -1286,6 +1282,7 @@ describe("createEpisodeFeed", () => {
     const feed = createEpisodeFeed(memorySource(), memoryFiles().store, {
       listen: SHOW,
       droppedLinks,
+      people: [],
       warn: quiet,
     });
     await feed.lookUp({ warn });
@@ -1299,6 +1296,7 @@ describe("createEpisodeFeed", () => {
     const feed = createEpisodeFeed(memorySource(), memoryFiles().store, {
       listen: SHOW,
       droppedLinks,
+      people: [],
       warn,
     });
     await feed.lookUp({ warn });
@@ -1320,12 +1318,14 @@ describe("createEpisodeFeed", () => {
       await createEpisodeFeed(source, store, {
         listen: SHOW,
         droppedLinks,
+        people: [],
         warn: quiet,
       }).lookUp({ warn: quiet })
     );
     const feed = createEpisodeFeed(source, store, {
       listen: SHOW,
       droppedLinks,
+      people: [],
       warn,
     });
     await feed.listenLinks((await feed.episodes())[2]);
@@ -1348,6 +1348,7 @@ describe("createEpisodeFeed", () => {
     const feed = createEpisodeFeed(memorySource(), memoryFiles().store, {
       listen: SHOW,
       droppedLinks,
+      people: [],
       warn: quiet,
     });
     await expect(feed.episodes()).rejects.toThrow(
@@ -1364,6 +1365,7 @@ describe("createEpisodeFeed", () => {
       {
         listen: SHOW,
         droppedLinks,
+        people: [],
         warn: quiet,
       }
     );
@@ -1374,6 +1376,7 @@ describe("createEpisodeFeed", () => {
     const feed = createEpisodeFeed(memorySource(), memoryFiles().store, {
       listen: SHOW,
       droppedLinks,
+      people: [],
       warn: quiet,
     });
     expect(await feed.freshEpisodes()).toHaveLength(3);
@@ -1383,7 +1386,7 @@ describe("createEpisodeFeed", () => {
     const feed = createEpisodeFeed(
       memorySource({ draft: true }),
       memoryFiles().store,
-      { listen: SHOW, droppedLinks }
+      { listen: SHOW, droppedLinks, people: [] }
     );
     expect(feed.address).toBe("https://www.spreaker.com/show/1/episodes/feed");
     expect(feed.draft).toBe(true);
@@ -1403,6 +1406,7 @@ describe("createEpisodeFeed", () => {
       const feed = createEpisodeFeed(memorySource(), memoryFiles().store, {
         listen: SHOW,
         droppedLinks,
+        people: [],
         warn: quiet,
       });
       expect((await feed.lookUp({ warn: quiet })).lookups.spotify).toBe(
@@ -1418,6 +1422,7 @@ describe("createEpisodeFeed", () => {
         {
           listen: SHOW,
           droppedLinks,
+          people: [],
           warn: quiet,
         }
       );

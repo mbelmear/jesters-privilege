@@ -292,41 +292,15 @@ test.describe("Scripture Margin notes", () => {
       panel.getByRole("link", { name: passage.link.text })
     ).toHaveAttribute("href", "https://www.esv.org/Ecclesiastes+3:4/");
   });
-
-  // The panel fades in by CSS, which globals.css ends at once under reduced
-  // motion. Read from its computed style rather than timed, so a slow frame
-  // can't decide it; the sibling case finds the fade.
-  for (const [reducedMotion, still] of [
-    ["reduce", true],
-    ["no-preference", false],
-  ] as const) {
-    test(`open ${still ? "without" : "with"} the panel's fade under reducedMotion: ${reducedMotion}`, async ({
-      browser,
-    }) => {
-      const context = await browser.newContext({
-        reducedMotion,
-        baseURL: test.info().project.use.baseURL,
-      });
-      const page = await context.newPage();
-      await stubPassage(page, 200, PASSAGE);
-      await openInFull(page);
-      await scriptureNote(page).click();
-      const panel = page.getByRole("dialog", { name: "Ecclesiastes 3:4" });
-      await expect(panel).toBeVisible();
-      const seconds = await panel.evaluate((element) =>
-        parseFloat(getComputedStyle(element).animationDuration)
-      );
-      if (still) expect(seconds).toBeLessThan(0.001);
-      else expect(seconds).toBeGreaterThan(0.1);
-      await context.close();
-    });
-  }
 });
 
 // The fixture's one person note, whose card is src/content/people.ts's.
 const everyone: readonly Person[] = content.people;
 const aquinas = everyone.find(({ name }) => name === "Thomas Aquinas");
 if (!aquinas) throw new Error("src/content/people.ts has no Thomas Aquinas");
+const aboutAquinas = aquinas.about.text
+  .map((run) => (typeof run === "string" ? run : run.em))
+  .join("");
 const personNote = (page: Page, section: string) =>
   page
     .getByRole("region", { name: section })
@@ -345,7 +319,7 @@ test.describe("Person cards", () => {
       await note.click();
       const card = personCard(page);
       await expect(card).toContainText(aquinas.years ?? "");
-      await expect(card.locator("em")).toHaveText("Summa Theologiae");
+      await expect(card).toContainText(aboutAquinas);
       await expect(
         card.getByRole("link", { name: /Wikipedia$/ })
       ).toHaveAttribute("href", aquinas.link.href);
@@ -380,13 +354,28 @@ test.describe("Person cards", () => {
     expect(box.x + box.width).toBeLessThanOrEqual(screen.width);
     expect(box.y + box.height).toBeLessThanOrEqual(screen.height);
   });
+});
 
-  // As the passage panel's fade is read, above.
+// A panel fades in by CSS, which globals.css ends at once under reduced motion.
+// Read from its computed style rather than timed, so a slow frame can't decide
+// it; the sibling case finds the fade.
+for (const [name, note, panelOf] of [
+  [
+    "The passage panel",
+    scriptureNote,
+    (page: Page) => page.getByRole("dialog", { name: "Ecclesiastes 3:4" }),
+  ],
+  [
+    "The Person card",
+    (page: Page) => personNote(page, "Transcript"),
+    personCard,
+  ],
+] as const) {
   for (const [reducedMotion, still] of [
     ["reduce", true],
     ["no-preference", false],
   ] as const) {
-    test(`open ${still ? "without" : "with"} a fade under reducedMotion: ${reducedMotion}`, async ({
+    test(`${name} opens ${still ? "without" : "with"} its fade under reducedMotion: ${reducedMotion}`, async ({
       browser,
     }) => {
       const context = await browser.newContext({
@@ -394,10 +383,12 @@ test.describe("Person cards", () => {
         baseURL: test.info().project.use.baseURL,
       });
       const page = await context.newPage();
+      await stubPassage(page, 200, PASSAGE);
       await openInFull(page);
-      await personNote(page, "Transcript").click();
-      await expect(personCard(page)).toBeVisible();
-      const seconds = await personCard(page).evaluate((element) =>
+      await note(page).click();
+      const panel = panelOf(page);
+      await expect(panel).toBeVisible();
+      const seconds = await panel.evaluate((element) =>
         parseFloat(getComputedStyle(element).animationDuration)
       );
       if (still) expect(seconds).toBeLessThan(0.001);
@@ -405,4 +396,4 @@ test.describe("Person cards", () => {
       await context.close();
     });
   }
-});
+}

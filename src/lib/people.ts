@@ -32,9 +32,10 @@ export type Person = PersonCard & {
 
 type Source = { readonly url: string; readonly supports: string };
 
-// Whoever a note's name means in an Episode, or null with why it finds no one.
-// There is no problem to report when the file says the Episode means someone
-// else.
+// Whoever a note's name means in an Episode, or null with why there's no one.
+// Where the file says the Episode uses the name for someone else, it finds no
+// one and there's no problem to report: that is a choice, and it doesn't say
+// who else is meant, so it doesn't settle a name two people share either.
 export function personNamed(
   people: readonly Person[],
   name: string,
@@ -43,18 +44,15 @@ export function personNamed(
   { person: Person; problem: null } | { person: null; problem: string | null } {
   const key = nameKey(name);
   const fitting = people.filter((person) => keysOf(person).has(key));
-  const meant = fitting.filter(
-    ({ meansSomeoneElse = [] }) =>
-      !meansSomeoneElse.some(
-        (other) => other.episode === episode && nameKey(other.name) === key
-      )
+  const isSomeoneElse = fitting.some(({ meansSomeoneElse = [] }) =>
+    meansSomeoneElse.some(
+      (other) => other.episode === episode && nameKey(other.name) === key
+    )
   );
-  const [person, another] = meant;
+  if (isSomeoneElse) return { person: null, problem: null };
+  const [person, another] = fitting;
   if (person === undefined) {
-    return {
-      person: null,
-      problem: fitting.length > 0 ? null : "no entry in src/content/people.ts",
-    };
+    return { person: null, problem: "no entry in src/content/people.ts" };
   }
   if (another !== undefined) {
     return {

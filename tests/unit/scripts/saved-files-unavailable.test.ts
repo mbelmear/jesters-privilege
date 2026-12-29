@@ -61,6 +61,7 @@ beforeEach(() => {
     feed: createEpisodeFeed(source, store, {
       listen: {},
       droppedLinks: [],
+      people: [],
       warn: () => {},
     }),
   }));

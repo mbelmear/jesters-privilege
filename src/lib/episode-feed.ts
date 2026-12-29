@@ -135,11 +135,12 @@ export type EpisodeFeed = {
   // missing, a piece marked failed, a host's Transcript that can't be had and a
   // failed lookup never throw: `warn` names each Episode left without its
   // Transcript, Recap, Show notes, Chapters, Margin notes or Book cards, each
-  // note that doesn't fit its Transcript, each person noted who has no Person
-  // card, each book without a cover, each
-  // whose cleaned Transcript failed, each whose Feed notes keep their footer,
-  // and each app whose lookup failed. Covers are looked up only with `covers`
-  // to save them in, so the feed check, which shows none, asks for none.
+  // note that doesn't fit its Transcript, each person noted who is left
+  // without a Person card (`personNamed`, src/lib/people.ts), each book without
+  // a cover, each whose cleaned Transcript failed, each whose Feed notes keep
+  // their footer, and each app whose lookup failed. Covers are looked up only
+  // with `covers` to save them in, so the feed check, which shows none, asks
+  // for none.
   lookUp(options?: {
     warn?: (message: string) => void;
     covers?: CoverFiles;
@@ -155,14 +156,14 @@ export function createEpisodeFeed(
   {
     listen,
     droppedLinks,
-    people = [],
+    people,
     warn = (message) => console.warn(message),
   }: {
     listen: Site["listen"];
     // The links no Show notes hold (src/content/dropped-links.ts).
     droppedLinks: readonly RegExp[];
     // Whoever has a Person card (src/content/people.ts).
-    people?: readonly Person[];
+    people: readonly Person[];
     warn?: (message: string) => void;
   }
 ): EpisodeFeed {
@@ -340,7 +341,8 @@ function fittingChapters(
 // why each other one doesn't: a hand edit can move one off its cue, write a
 // reference the passage route refuses, or give a link that isn't a web
 // address. The ESV isn't asked again, nor are a name's sources. `whoIs` finds
-// the person a person note names, and `cardless` lists each it can't, and why.
+// the person a person note names, and `cardless` lists each it can't, and why,
+// but for one the file says is someone else.
 function fittingNotes(
   text: TranscriptText | undefined,
   pieces: EpisodePieces | undefined,
@@ -367,13 +369,20 @@ function fittingNotes(
       notes.set(key, { ...note, url: esvUrl(note.reference) });
       continue;
     }
-    const shown = { ...note, url: note.url ?? null };
-    const who = note.kind === "person" ? whoIs(note.name) : null;
-    if (who?.problem) cardless.add(`${note.name} (${who.problem})`);
-    notes.set(
-      key,
-      who?.person ? { ...shown, card: cardOf(who.person) } : shown
-    );
+    const { startSeconds, name, url = null } = note;
+    if (note.kind === "book") {
+      notes.set(key, { kind: "book", startSeconds, name, url });
+      continue;
+    }
+    const { person, problem: unknown } = whoIs(name);
+    if (unknown !== null) cardless.add(`${name} (${unknown})`);
+    notes.set(key, {
+      kind: "person",
+      startSeconds,
+      name,
+      url,
+      ...(person && { card: cardOf(person) }),
+    });
   }
   return {
     notes: [...notes.values()].sort((a, b) => a.startSeconds - b.startSeconds),

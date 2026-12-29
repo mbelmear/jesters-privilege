@@ -17,7 +17,7 @@ export function MarginNoteView({ note, copy, inline = false }: Props) {
   if (note.kind === "scripture") {
     return <ScriptureNote note={note} copy={copy} inline={inline} />;
   }
-  return note.card ? (
+  return note.kind === "person" && note.card ? (
     <PersonNote card={note.card} copy={copy} inline={inline} />
   ) : (
     <NamedNote note={note} copy={copy} inline={inline} />

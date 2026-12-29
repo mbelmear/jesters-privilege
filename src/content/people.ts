@@ -2,8 +2,8 @@ import type { Person } from "@/lib/people";
 
 // The people behind the Person cards (GLOSSARY.md): a person Margin note that
 // names one shows their full name and opens their card. A note naming anyone
-// else stays a plain name, and the build log says who
-// (src/lib/episode-feed.ts), so an entry can come later or never.
+// else stays a plain name, and the build log names each person with no entry
+// (src/lib/episode-feed.ts), so one can come later or never.
 //
 // To add someone (docs/episode-writer.md, Person cards and the Lexicon):
 // - `name` in full, and in `aliases` each other name a note may use for them. A
@@ -311,7 +311,7 @@ export const people = [
     years: "1897–1990",
     about: {
       text: [
-        'Missionary to India and missiologist, and founding dean of the School of World Mission at Fuller Theological Seminary in California. His "homogeneous unit principle" holds that people are likelier to become Christians together with others like themselves.',
+        "Missionary to India and missiologist, and founding dean of the School of World Mission at Fuller Theological Seminary in California. His homogeneous unit principle holds that people are likelier to become Christians together with others like themselves.",
       ],
       draft: true,
     },

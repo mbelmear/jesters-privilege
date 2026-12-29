@@ -65,9 +65,14 @@ export type ShownScriptureNote = ScriptureMarginNote & {
 
 // With its link, or null for none, and, for a person src/content/people.ts
 // knows, their Person card, which the note opens in place of its link.
-export type ShownNamedNote = Omit<NamedMarginNote, "url"> & {
-  url: string | null;
+export type ShownNamedNote = ShownBookNote | ShownPersonNote;
+type ShownBookNote = ShownName & { kind: "book" };
+export type ShownPersonNote = ShownName & {
+  kind: "person";
   card?: PersonCard;
+};
+type ShownName = Omit<NamedMarginNote, "kind" | "url"> & {
+  url: string | null;
 };
 
 // What the guard made of the model's Scripture notes: those it keeps, as
