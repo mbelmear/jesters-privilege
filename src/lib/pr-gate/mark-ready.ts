@@ -8,7 +8,8 @@
 // only when every check passes, the previews are built from the head, and the
 // PR merges cleanly with main, so a Jester never reviews a preview that can't
 // merge. A push during that wait is refused, as its head was never checked.
-// Last, it names the draft copy the PR adds, for the Jester to approve.
+// Last, it names each content file the PR leaves with more draft marks, whose
+// wording the Jester is asked to approve (added-drafts.ts).
 import { addedDrafts, draftsLine } from "./added-drafts";
 import { requireNamedClosures } from "./closing-issues";
 import { requireFirstScreenCost, type FirstScreen } from "./first-screen-cost";

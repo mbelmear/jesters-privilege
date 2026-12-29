@@ -31,6 +31,11 @@ export interface Git {
    * hasn't that path. Throws, naming the read, when git can't read the commit.
    */
   fileAt(commit: string, path: string): string | undefined;
+  /**
+   * The commit a head left main at: the last of origin/main's it holds. Throws,
+   * naming the read, when git can't say.
+   */
+  leftMainAt(head: string): string;
   /** Whether a commit of that name is here. */
   has(commit: string): boolean;
   /** Whether `ancestor` is part of `commit`'s history. */

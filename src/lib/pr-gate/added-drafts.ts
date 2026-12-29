@@ -5,12 +5,16 @@ import type { Git } from "./git";
 
 export type AddedDrafts = { file: string; count: number };
 
-/** Each content file with more draft marks at `head` than on main. */
+/**
+ * Each content file the PR leaves with more draft marks than it had where the
+ * PR left main, so what main gained or lost since doesn't count.
+ */
 export function addedDrafts(
-  git: Pick<Git, "fileAt">,
+  git: Pick<Git, "fileAt" | "leftMainAt">,
   head: string,
   files: readonly string[]
 ): AddedDrafts[] {
+  const before = git.leftMainAt(head);
   const marks = (commit: string, file: string) =>
     (git.fileAt(commit, file) ?? "")
       .split("\n")
@@ -21,7 +25,7 @@ export function addedDrafts(
     .filter((file) => file.startsWith("src/content/"))
     .map((file) => ({
       file,
-      count: marks(head, file) - marks("origin/main", file),
+      count: marks(head, file) - marks(before, file),
     }))
     .filter(({ count }) => count > 0);
 }

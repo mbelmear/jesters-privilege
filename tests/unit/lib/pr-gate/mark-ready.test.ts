@@ -79,6 +79,29 @@ describe("mark-ready", () => {
     );
   });
 
+  // As #429's head was once #430 had taken its marks off main.
+  it("names none for marks main has changed since the PR left it", async () => {
+    const t = setup();
+    const page = "src/content/people.ts";
+    const other = "src/content/home.ts";
+    git(t.dir, "switch", "--quiet", "main");
+    mkdirSync(join(t.dir, "src/content"), { recursive: true });
+    t.commitFiles({ [page]: '{ text: "A", draft: true }\n' }, "On main");
+    git(t.dir, "push", "--quiet", "origin", "main");
+    git(t.dir, "switch", "--quiet", "ticket");
+    git(t.dir, "merge", "--quiet", "--no-edit", "origin/main");
+    const head = t.commitFiles({ [other]: '{ text: "B" }\n' }, "Copy");
+    git(t.dir, "push", "--quiet", "origin", "ticket");
+    mainGains(t, page, '{ text: "A" }\n');
+    t.github.pr.head = head;
+    // Made up.
+    t.github.commentBodies = [passedAt(head), previewOf(head)];
+    t.github.prContents.files = [page, other];
+
+    expect(await t.run()).toBe(0);
+    expect(t.err.at(-1)).toBe("Merges cleanly with main: yes");
+  });
+
   it("refuses a head GitHub doesn't show yet", async () => {
     const t = setup();
     writeFileSync(join(t.dir, "ticket.md"), "more\n");

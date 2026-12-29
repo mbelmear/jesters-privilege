@@ -19,7 +19,7 @@ Every PR is reviewed before it merges, on committed work only.
 By default, `/code-review` reviews it. These are reviewed inline instead, without subagents, against the same standards and its ticket, each figure checked against its source:
 
 - a docs-only PR under 20 changed lines, and any fix round on one;
-- a PR, or a fix round, that only takes `draft: true` marks off wording a Jester approved, with its version bump;
+- a PR, or a fix round, that only takes `draft: true` marks off wording a Jester approved, with its version bump and any comment about the marks;
 - a fix round on any PR that changes only docs, under 20 lines;
 - a fix round on any PR that only adds lines to files in `tests/`, at most 20 and none removed (`git diff --numstat <reviewed> <head>`; an edited line counts as removed).
 
@@ -96,7 +96,7 @@ Check it with `npm run screenshots -- <path>`: phone and desktop, light and dark
 
 ### Before review: something new for visitors
 
-A PR that gives visitors something new to look at or use (a card, a section, a form) shows a Jester one phone screenshot in the session, with real content in it, before its first review, and asks whether it's what they want. The Person cards went live before Michael saw one with real content; he then dropped their link and asked for pictures, which took a second ticket (#431).
+A PR that gives visitors something new to look at or use (a card, a section, a form) shows a Jester one phone screenshot in the session, with real content in it, before its first review, and asks whether it's what they want, since a change of mind costs a ticket once it has merged.
 
 ### Before review: first-screen cost
 
@@ -187,7 +187,7 @@ Each push after a review needs its own review first, except clean merges of main
 
 ### Work that follows an open PR
 
-Put it in that PR, or wait for the merge and branch from the new main. A branch made from the open PR's needs a merge of main, a CI run and a review record of its own once that PR is squashed onto main (#432, on #430), and the gate is right to ask: a merge can keep a PR's files as they were by dropping main's change to them.
+Put it in that PR, or wait for the merge and branch from the new main. A branch made from the open PR's needs a merge of main, a CI run and a review record of its own once that PR is squashed onto main, and the gate is right to ask: a merge can keep a PR's files as they were by dropping main's change to them.
 
 ## Visual PRs
 
@@ -202,7 +202,7 @@ Its screenshots come before review (Before review: screenshots of a visual PR, a
    - **The sample of any AI writing** the PR changes the request for, linked from its own comment (Before review: a sample of AI writing, above).
    - **What they aren't approving yet**: draft wording, a piece a later ticket builds. Say so when nothing is.
    - **Where to look**, as full links that open the page itself. CI posts two previews: `https://pr-<n>-jesters-privilege-preview.jestersprivilege.workers.dev` reads the live feed, and `https://pr-<n>-fixture-jesters-privilege-preview.jestersprivilege.workers.dev` the fixture's made-up Episodes, for what no live Episode has yet. `pr-status` and `mark-ready` print both; link the one that shows the change.
-3. **Apply the `ready-for-human` label** with `npm run mark-ready -- <n>`, which ends by naming any draft copy the PR adds (`src/lib/pr-gate/added-drafts.ts`): say in the reply to the Jester that its marks come off before the merge, once they approve it (`scripts/mark-ready.ts`, its logic in `src/lib/pr-gate/mark-ready.ts`; it reads the first-screen files through `scripts/pr-gate-first-screen.ts`). It refuses an unreviewed head, waits for the head's checks and preview, and refuses unless all pass and it merges cleanly.
+3. **Apply the `ready-for-human` label** with `npm run mark-ready -- <n>` (`scripts/mark-ready.ts`, its logic in `src/lib/pr-gate/mark-ready.ts`; it reads the first-screen files through `scripts/pr-gate-first-screen.ts`). It refuses an unreviewed head, waits for the head's checks and preview, and refuses unless all pass and it merges cleanly. It ends by naming each content file the PR leaves with more `draft: true` marks (`src/lib/pr-gate/added-drafts.ts`): ask the Jester to approve that wording, and take its marks off before the merge.
 4. **Wait for a Jester to approve.** Do not merge them yourself.
 
 `npm run pr-status -- <n>` runs the same wait without labelling. Both run on the PR gate in `src/lib/pr-gate/`, as `review-passed` and the `PR gate` status do. The PR gate decides "merges cleanly" with `git merge-tree` against a fresh fetch of main, and says `unknown (couldn't fetch)` and fails when that fetch fails.
