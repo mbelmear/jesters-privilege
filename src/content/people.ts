@@ -12,7 +12,8 @@ import type { Person } from "@/lib/people";
 // - `about` says who they are and what they're known for, neutrally: no praise,
 //   no verdict. Someone widely known for a controversy, or whose ministry ended
 //   in one, gets one sentence more: documented events, never rumour, and
-//   criticism credited to whoever makes it, never in the site's own voice.
+//   criticism credited to whoever makes it, never in the site's own voice. It
+//   is `draft: true` until a Jester approves it.
 // - `sources` holds a page for every fact. All were read on 2026-12-29.
 // - `meansSomeoneElse` names an Episode, by feed GUID, where one of their names
 //   is someone else's, such as a friend called Calvin.
@@ -40,7 +41,6 @@ export const people = [
       text: [
         "American theologian and author who was a pastor of Bethlehem Baptist Church in Minneapolis for 33 years. He founded the ministry Desiring God, named after his book of 1986.",
       ],
-      draft: true,
     },
     link: wikipedia("John_Piper_(theologian)"),
     sources: allOf("John_Piper_(theologian)"),
@@ -55,7 +55,6 @@ export const people = [
         { em: "The MacArthur Study Bible" },
         ".",
       ],
-      draft: true,
     },
     link: wikipedia("John_MacArthur_(American_pastor)"),
     sources: allOf("John_MacArthur_(American_pastor)"),
@@ -72,7 +71,6 @@ export const people = [
         { em: "The Rise and Fall of Mars Hill" },
         " tells the story.",
       ],
-      draft: true,
     },
     link: wikipedia("Mark_Driscoll"),
     sources: [
@@ -106,7 +104,6 @@ export const people = [
         { em: "The Prodigal God" },
         ".",
       ],
-      draft: true,
     },
     link: wikipedia("Tim_Keller_(pastor)"),
     sources: allOf("Tim_Keller_(pastor)"),
@@ -119,7 +116,6 @@ export const people = [
       text: [
         "American pastor who founded Elevation Church in Charlotte, North Carolina, in 2006, and writes songs with Elevation Worship. Critics, including the theologian Owen Strachan, call his teaching false: Strachan objected in 2021 when Furtick wrote that following Jesus doesn't change you into something else but \"reveals who you've been all along\".",
       ],
-      draft: true,
     },
     link: wikipedia("Steven_Furtick"),
     sources: [
@@ -141,7 +137,6 @@ export const people = [
       text: [
         "American pastor and author, and a grandson of Billy Graham. He resigned from Coral Ridge Presbyterian Church in Florida in 2015 after admitting an affair, and his presbytery removed him from ministry; he started another church, The Sanctuary, in 2019.",
       ],
-      draft: true,
     },
     link: wikipedia("Tullian_Tchividjian"),
     sources: [
@@ -169,7 +164,6 @@ export const people = [
         { em: "Preaching and Preachers" },
         " sets out his views on preaching.",
       ],
-      draft: true,
     },
     link: wikipedia("Martyn_Lloyd-Jones"),
     sources: allOf("Martyn_Lloyd-Jones"),
@@ -182,7 +176,6 @@ export const people = [
       text: [
         'American pastor of Lakewood Church in Houston, Texas, since 1999, known for his televised services and best-selling books. Critics, including the theologian Michael Horton, who called his message "a cotton candy gospel" on CBS in 2007, say it leaves out sin, suffering and redemption.',
       ],
-      draft: true,
     },
     link: wikipedia("Joel_Osteen"),
     sources: [
@@ -206,7 +199,6 @@ export const people = [
         { em: "Southern Baptist Theological Seminary, 1859–2009" },
         ".",
       ],
-      draft: true,
     },
     link: {
       href: "https://www.sbts.edu/faculty/greg-wills/",
@@ -231,7 +223,6 @@ export const people = [
       text: [
         "American evangelist who preached to stadium crowds around the world, and on radio and television, in a career of more than six decades.",
       ],
-      draft: true,
     },
     link: wikipedia("Billy_Graham"),
     sources: allOf("Billy_Graham"),
@@ -248,7 +239,6 @@ export const people = [
         { em: "Dominion" },
         " is about the Christian roots of Western morality.",
       ],
-      draft: true,
     },
     link: wikipedia("Tom_Holland_(author)"),
     sources: allOf("Tom_Holland_(author)"),
@@ -261,7 +251,6 @@ export const people = [
       text: [
         'Church Father and Archbishop of Constantinople, known for his preaching, particularly on the poor. Chrysostom means "golden-mouthed".',
       ],
-      draft: true,
     },
     link: wikipedia("John_Chrysostom"),
     sources: allOf("John_Chrysostom"),
@@ -274,7 +263,6 @@ export const people = [
       text: [
         "Roman emperor from AD 54 until his death. The historian Tacitus writes that he blamed Christians for the Great Fire of Rome in 64 and had many of them killed.",
       ],
-      draft: true,
     },
     link: wikipedia("Nero"),
     sources: allOf("Nero"),
@@ -287,7 +275,6 @@ export const people = [
       text: [
         "American conservative activist and broadcaster who co-founded the student organisation Turning Point USA in 2012. He was assassinated while speaking at a university in Utah.",
       ],
-      draft: true,
     },
     link: wikipedia("Charlie_Kirk"),
     sources: allOf("Charlie_Kirk"),
@@ -300,7 +287,6 @@ export const people = [
       text: [
         "Genevan philosopher, writer and composer whose political thought influenced the Enlightenment and the French Revolution.",
       ],
-      draft: true,
     },
     link: wikipedia("Jean-Jacques_Rousseau"),
     sources: allOf("Jean-Jacques_Rousseau"),
@@ -313,7 +299,6 @@ export const people = [
       text: [
         "Missionary to India and missiologist, and founding dean of the School of World Mission at Fuller Theological Seminary in California. His homogeneous unit principle holds that people are likelier to become Christians together with others like themselves.",
       ],
-      draft: true,
     },
     link: wikipedia("Donald_McGavran"),
     sources: allOf("Donald_McGavran"),
@@ -328,7 +313,6 @@ export const people = [
         { em: "Left Behind" },
         ", a series of novels about the end times.",
       ],
-      draft: true,
     },
     link: wikipedia("Tim_LaHaye"),
     sources: allOf("Tim_LaHaye"),
@@ -341,7 +325,6 @@ export const people = [
       text: [
         "Dutch-American Reformed theologian who taught at Westminster Theological Seminary for 43 years. He is credited with originating modern presuppositional apologetics.",
       ],
-      draft: true,
     },
     link: wikipedia("Cornelius_Van_Til"),
     sources: allOf("Cornelius_Van_Til"),
@@ -356,7 +339,6 @@ export const people = [
         { em: "First Apology" },
         " asked the Roman emperor to stop persecuting the church, and he died a martyr in Rome.",
       ],
-      draft: true,
     },
     link: wikipedia("Justin_Martyr"),
     sources: allOf("Justin_Martyr"),
@@ -371,7 +353,6 @@ export const people = [
         { em: "Against Heresies" },
         " to refute the teachings of the Gnostics.",
       ],
-      draft: true,
     },
     link: wikipedia("Irenaeus"),
     sources: allOf("Irenaeus"),
@@ -384,7 +365,6 @@ export const people = [
       text: [
         "Christian writer from Carthage in Roman Africa, and the first to leave a large body of Christian writing in Latin. He wrote to defend the faith and to oppose what he saw as heresy.",
       ],
-      draft: true,
     },
     link: wikipedia("Tertullian"),
     sources: allOf("Tertullian"),
@@ -401,7 +381,6 @@ export const people = [
         { em: "The City of God" },
         ". He is widely counted among the most influential thinkers of the Western church.",
       ],
-      draft: true,
     },
     link: wikipedia("Augustine_of_Hippo"),
     sources: allOf("Augustine_of_Hippo"),
@@ -414,7 +393,6 @@ export const people = [
       text: [
         'American poet and mission worker, blind from infancy, who wrote more than 8,000 hymns and gospel songs. "Blessed Assurance" is one of hers.',
       ],
-      draft: true,
     },
     link: wikipedia("Fanny_Crosby"),
     sources: allOf("Fanny_Crosby"),
@@ -429,7 +407,6 @@ export const people = [
         { em: "A Promise Kept" },
         ".",
       ],
-      draft: true,
     },
     link: {
       href: "https://www.christianitytoday.com/2016/06/died-robertson-mcquilkin-columbia-president-alzheimers-ciu/",
@@ -456,7 +433,6 @@ export const people = [
         { em: "Love Wins" },
         ", including the pastor Kevin DeYoung, say it denies that hell lasts for ever.",
       ],
-      draft: true,
     },
     link: wikipedia("Rob_Bell"),
     sources: [
@@ -478,7 +454,6 @@ export const people = [
       text: [
         "Greek philosopher who founded the Academy, his school in Athens, and wrote in the form of dialogues. He is often called the foundational thinker of Western philosophy.",
       ],
-      draft: true,
     },
     link: wikipedia("Plato"),
     sources: allOf("Plato"),
@@ -491,7 +466,6 @@ export const people = [
       text: [
         "Greek philosopher who studied at Plato's Academy, then founded a school of his own in Athens, the Lyceum. He wrote on nearly everything, from logic and ethics to politics and animals.",
       ],
-      draft: true,
     },
     link: wikipedia("Aristotle"),
     sources: allOf("Aristotle"),
@@ -506,7 +480,6 @@ export const people = [
         { em: "Revival and Revivalism" },
         " is a history of American evangelicalism from 1750.",
       ],
-      draft: true,
     },
     link: wikipedia("Iain_Murray_(author)"),
     sources: allOf("Iain_Murray_(author)"),
@@ -519,7 +492,6 @@ export const people = [
       text: [
         "German priest, professor and former friar whose protest against the sale of indulgences in 1517 began the Protestant Reformation. He also translated the Bible into German.",
       ],
-      draft: true,
     },
     link: wikipedia("Martin_Luther"),
     sources: allOf("Martin_Luther"),
@@ -534,7 +506,6 @@ export const people = [
         { em: "Institutes of the Christian Religion" },
         " set out the teaching later called Calvinism.",
       ],
-      draft: true,
     },
     link: wikipedia("John_Calvin"),
     sources: allOf("John_Calvin"),
@@ -547,7 +518,6 @@ export const people = [
       text: [
         "Swiss theologian who led the Reformation in Zurich, where he began preaching straight through the Gospel of Matthew in 1519. He died in battle.",
       ],
-      draft: true,
     },
     link: wikipedia("Huldrych_Zwingli"),
     sources: allOf("Huldrych_Zwingli"),
@@ -562,7 +532,6 @@ export const people = [
         { em: "Systematic Theology" },
         ".",
       ],
-      draft: true,
     },
     link: wikipedia("Wayne_Grudem"),
     sources: allOf("Wayne_Grudem"),
@@ -575,7 +544,6 @@ export const people = [
       text: [
         "American theologian and philosopher who taught at Westminster and Reformed theological seminaries. He is known for his work on ethics, systematic theology and the thought of Cornelius Van Til.",
       ],
-      draft: true,
     },
     link: wikipedia("John_Frame_(theologian)"),
     sources: allOf("John_Frame_(theologian)"),
@@ -590,7 +558,6 @@ export const people = [
         { em: "Reformed Dogmatics" },
         ".",
       ],
-      draft: true,
     },
     link: wikipedia("Herman_Bavinck"),
     sources: allOf("Herman_Bavinck"),
@@ -603,7 +570,6 @@ export const people = [
       text: [
         "American journalist and blogger who writes about economics and politics. He co-founded the news website Vox in 2014.",
       ],
-      draft: true,
     },
     link: wikipedia("Matthew_Yglesias"),
     sources: allOf("Matthew_Yglesias"),
@@ -616,7 +582,6 @@ export const people = [
       text: [
         "American Reformed theologian and author, and senior pastor of Christ Covenant Church in Matthews, North Carolina.",
       ],
-      draft: true,
     },
     link: wikipedia("Kevin_DeYoung"),
     sources: allOf("Kevin_DeYoung"),
@@ -631,7 +596,6 @@ export const people = [
         { em: "Summa Theologiae" },
         ".",
       ],
-      draft: true,
     },
     link: wikipedia("Thomas_Aquinas"),
     sources: allOf("Thomas_Aquinas"),
