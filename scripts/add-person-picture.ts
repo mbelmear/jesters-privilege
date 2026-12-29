@@ -162,10 +162,10 @@ async function named(page: CommonsPage): Promise<{
   crops: string[];
   unread: string[];
 }> {
-  const { files: written, crops, onlyInWords } = filesNamed(page);
+  const { files: written, crops, unlinked } = filesNamed(page);
   const seen = new Set([page.file.fileTitle]);
   const files: CommonsFile[] = [];
-  const unread = onlyInWords.map((name) => `"${name}" (named only in words)`);
+  const unread = unlinked.map(asUnlinked);
   let next = written;
   while (next.length > 0) {
     const fresh = [...new Set(next)].filter((title) => !seen.has(title));
@@ -186,10 +186,15 @@ async function named(page: CommonsPage): Promise<{
     );
     others.forEach(({ file }) => seen.add(file.fileTitle));
     files.push(...others.map(({ file }) => file));
-    next = others.flatMap((other) => filesNamed(other).files);
+    const theirs = others.map(filesNamed);
+    unread.push(...theirs.flatMap((one) => one.unlinked.map(asUnlinked)));
+    next = theirs.flatMap((one) => one.files);
   }
   return { files, crops, unread };
 }
+
+const asUnlinked = (name: string) =>
+  `"${name}" (from a page's words, so it may be one above)`;
 
 const exists = (file: string) =>
   access(file).then(

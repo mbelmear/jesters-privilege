@@ -55,7 +55,7 @@ describe("filesNamed", () => {
     expect(named(text, linked)).toEqual({
       files,
       crops: [],
-      onlyInWords: [],
+      unlinked: [],
     });
   });
 
@@ -93,13 +93,42 @@ describe("filesNamed", () => {
     expect(named(text, [])).toEqual({
       files: ["File:A b c.jpg"],
       crops: [],
-      onlyInWords: [],
+      unlinked: [],
     });
   });
 
-  it("keeps an address's own brackets", () => {
+  // Made up.
+  it.each([
+    ["Cropped from Charlie Kirk.jpg", [], ["Cropped from Charlie Kirk.jpg"]],
+    ["{{Extracted from|Kirk.jpg}}", [], ["Kirk.jpg"]],
+    [
+      "From A one.jpg and Other person.jpg [[File:A one.jpg]]",
+      ["File:A one.jpg"],
+      ["From A one.jpg and Other person.jpg"],
+    ],
+  ])("says what of %s it can't tell is linked", (text, linked, unlinked) => {
+    expect(named(text, linked, "File:Charlie Kirk (b).jpg").unlinked).toEqual(
+      unlinked
+    );
+    expect(named(text, linked, "File:Irk.jpg").unlinked).toEqual(unlinked);
+  });
+
+  it("lists none for a gallery's lines, which Commons links", () => {
     expect(
-      named("https://commons.wikimedia.org/wiki/File:A_(b).jpg", []).files
+      named("<gallery>\nA one.jpg|First\nFile:B two.jpg\n</gallery>", [
+        "File:A one.jpg",
+        "File:B two.jpg",
+      ])
+    ).toEqual({
+      files: ["File:A one.jpg", "File:B two.jpg"],
+      crops: [],
+      unlinked: [],
+    });
+  });
+
+  it("keeps an address's own brackets, not its sentence's", () => {
+    expect(
+      named("(https://commons.wikimedia.org/wiki/File:A_(b).jpg).", []).files
     ).toEqual(["File:A (b).jpg"]);
   });
 
@@ -111,7 +140,7 @@ describe("filesNamed", () => {
     ).toEqual({
       files: ["File:Other one.jpg"],
       crops: [],
-      onlyInWords: ["Cropped from Their Portrait.jpg"],
+      unlinked: ["Cropped from Their Portrait.jpg"],
     });
   });
 
@@ -124,7 +153,7 @@ describe("filesNamed", () => {
     ).toEqual({
       files: ["File:Charlie Kirk.jpg"],
       crops: ["File:Charlie Kirk (cropped2).jpg"],
-      onlyInWords: [],
+      unlinked: [],
     });
   });
 
