@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-import { compareSites } from "@/lib/site-diff";
+import { changedWords, compareSites } from "@/lib/site-diff";
 
 // Build IDs as Next makes them.
 const BEFORE = "hCrNpYhxvPHYcJBthznjU";
@@ -24,6 +24,94 @@ const compare = (
   before: Record<string, string>,
   after: Record<string, string>
 ) => compareSites(site(BEFORE, before), site(AFTER, after));
+
+describe("changedWords", () => {
+  const words = (
+    before: Record<string, string>,
+    after: Record<string, string>
+  ) => changedWords(site(BEFORE, before), site(AFTER, after));
+  // latin1, as the script reads a file.
+  const latin1 = (text: string) => Buffer.from(text).toString("latin1");
+
+  it("counts the words that came and went, on the pages they did", () => {
+    expect(
+      words(
+        { "a.html": page("<p>Humor and more humor</p>"), "b.html": page("B") },
+        { "a.html": page("<p>Humour and more humour</p>"), "b.html": page("B") }
+      )
+    ).toEqual([
+      {
+        pages: ["a.html"],
+        gone: ["Humor", "humor"],
+        came: ["Humour", "humour"],
+      },
+    ]);
+  });
+
+  it("puts pages that changed alike together, and says how often", () => {
+    const pages = (word: string) => ({
+      "a.html": page(`<p>A ${word}</p><footer>${word}</footer>`),
+      "b.html": page(`<p>B ${word}</p><footer>${word}</footer>`),
+    });
+    expect(words(pages("theology-and-humor"), pages("old"))).toEqual([
+      {
+        pages: ["a.html", "b.html"],
+        gone: ["theology-and-humor ×2"],
+        came: ["old ×2"],
+      },
+    ]);
+  });
+
+  it.each([
+    ["alt text", page('<img alt="graying" src="/x.webp">')],
+    ["a label", page('<button aria-label="graying"></button>')],
+    ["a hint", page('<input placeholder="graying">')],
+    ["the tab title", page("", "<title>graying</title>")],
+    ["a description", page("", '<meta name="description" content="graying">')],
+    [
+      "structured data",
+      page('<script type="application/ld+json">{"name":"graying"}</script>'),
+    ],
+  ])("reads the words in %s", (_, before) => {
+    expect(
+      words(
+        { "a.html": before },
+        { "a.html": before.replace("graying", "grey") }
+      )
+    ).toEqual([{ pages: ["a.html"], gone: ["graying"], came: ["grey"] }]);
+  });
+
+  it("keeps an accented word whole", () => {
+    expect(
+      words(
+        { "a.html": page(latin1("<p>Stanczyk’s</p>")) },
+        { "a.html": page(latin1("<p>Stańczyk’s</p>")) }
+      )
+    ).toEqual([
+      { pages: ["a.html"], gone: ["Stanczyk’s"], came: ["Stańczyk’s"] },
+    ]);
+  });
+
+  it("passes over code, classes, addresses and words only moved", () => {
+    const of = (cls: string, code: string, src: string, body: string) =>
+      page(
+        `<p class="${cls}">${body}</p><script>${code}</script><img alt="" src="${src}">`,
+        `<style>${cls}</style><meta property="og:image" content="https://a.test/${src}">`
+      );
+    expect(
+      words(
+        { "a.html": of("red", "one()", "x.png", "one two") },
+        { "a.html": of("blue", "two()", "y.png", "two one") }
+      )
+    ).toEqual([]);
+  });
+
+  it("gives a page only one side has all its words", () => {
+    expect(words({}, { "new.html": page("Hear ye", "") })).toEqual([
+      { pages: ["new.html (only after)"], gone: [], came: ["Hear", "ye"] },
+    ]);
+  });
+});
 
 describe("compareSites", () => {
   it("finds two builds of the same site the same, whatever their build IDs", () => {

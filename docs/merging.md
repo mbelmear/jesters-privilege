@@ -69,6 +69,13 @@ A new piece has a checklist: `docs/episode-writer.md`, Adding an AI-written piec
 
 Try a new or changed guard, or a change to what it reads (the Feed notes, the Transcript), on the live Episodes before review, and put the output in the PR body: `npm run try-recap -- <file>` for the Recap's, `npm run try-show-notes -- <file>` for the Show notes', `npm run try-chapters -- <transcript.vtt> <file>` for the Chapters', `npm run try-margin-notes -- <transcript.vtt> <file>` for the Margin notes' (with the ESV key, through the "Try the Margin notes guard" workflow: `docs/episode-writer.md`, Margin notes), `npm run try-book-cards -- <transcript.vtt> <file>` for the Book cards', `npm run try-cleanup -- <raw.vtt> <cleaned.vtt>` for the cleaned Transcript's (CODING_STANDARDS.md, TypeScript, says what to try).
 
+### Before review: a word list or pattern over prose
+
+Code that judges prose by a word list or a pattern (the American spellings in `src/lib/british-spelling.ts`, say) is tried two ways before review, with what each gave in the PR body:
+
+- **On real prose:** run it over the live Episodes' cleaned Transcripts (Before review: a sample of AI writing, below, says how to list and print them) and account for every hit.
+- **On each word that is right in one use and wrong in another** ("license" is the American noun but the British verb), which Transcripts hold too few of: write correct sentences for it as a statement, a question, a negative and a list, with other words between it and what the pattern looks for, and put any it wrongly names in its test.
+
 ### Before review: a sample of AI writing
 
 A PR that changes a prompt or a job's model also needs the eval's counts in its body, and it costs money, so ask Michael to run it (`docs/episode-writer.md`, The eval).

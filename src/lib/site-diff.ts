@@ -1,3 +1,4 @@
+import { isTag, isText, type ChildNode } from "domhandler";
 import { getElementsByTagName, getOuterHTML } from "domutils";
 import { parseDocument } from "htmlparser2";
 
@@ -43,6 +44,88 @@ export function compareSites(before: Site, after: Site): SiteDiff {
     } else diff.different.push(path);
   }
   return diff;
+}
+
+/** Pages whose words changed alike, with each word that went or came. */
+export type WordChange = { pages: string[]; gone: string[]; came: string[] };
+
+/**
+ * The words a change to copy takes from each page and gives it, however many
+ * files repeat them: what's in a page's HTML, its alt text and labels, its
+ * title and descriptions, and the web manifest. Words only moved don't show,
+ * nor do those that reach a page through its scripts alone, such as a form's
+ * error messages.
+ */
+export function changedWords(before: Site, after: Site): WordChange[] {
+  const changes = new Map<string, WordChange>();
+  for (const path of [...new Set([...before.keys(), ...after.keys()])].sort()) {
+    if (!/\.(?:html|webmanifest)$/.test(path)) continue;
+    const was = before.get(path);
+    const is = after.get(path);
+    if (was === is) continue;
+    const old = countWords(path, was);
+    const now = countWords(path, is);
+    const gone = extra(old, now);
+    const came = extra(now, old);
+    if (gone.length + came.length === 0) continue;
+    const page =
+      was === undefined
+        ? `${path} (only after)`
+        : is === undefined
+          ? `${path} (only before)`
+          : path;
+    const key = JSON.stringify([gone, came]);
+    const alike = changes.get(key);
+    if (alike) alike.pages.push(page);
+    else changes.set(key, { pages: [page], gone, came });
+  }
+  return [...changes.values()];
+}
+
+type Count = ReadonlyMap<string, number>;
+
+// The words `some` has more of than `others`, with how many more past one.
+function extra(some: Count, others: Count): string[] {
+  return [...some].flatMap(([word, count]) => {
+    const more = count - (others.get(word) ?? 0);
+    if (more <= 0) return [];
+    return more === 1 ? word : `${word} ×${more}`;
+  });
+}
+
+// A word, whole through its hyphens and apostrophes.
+const WORD = /[\p{L}\p{N}]+(?:[-'’][\p{L}\p{N}]+)*/gu;
+
+function countWords(path: string, latin1 = ""): Count {
+  const source = Buffer.from(latin1, "latin1").toString("utf8");
+  const texts = path.endsWith(".html")
+    ? textsIn(parseDocument(source).children)
+    : [source];
+  const count = new Map<string, number>();
+  for (const text of texts) {
+    // A file's address isn't copy, and may be named for its contents.
+    const copy = text.replace(/https?:\/\/[^\s"]+/g, " ");
+    for (const [word] of copy.matchAll(WORD)) {
+      count.set(word, (count.get(word) ?? 0) + 1);
+    }
+  }
+  return count;
+}
+
+// The attributes a visitor reads or hears; a `content` is a <meta> tag's.
+const SPOKEN = ["alt", "aria-label", "title", "placeholder", "content"];
+
+function textsIn(nodes: readonly ChildNode[]): string[] {
+  return nodes.flatMap((node) => {
+    if (isText(node)) return node.data;
+    if (!isTag(node)) return [];
+    const { name, attribs, children } = node;
+    const code =
+      name === "style" ||
+      (name === "script" && attribs.type !== "application/ld+json");
+    if (code) return [];
+    return [...SPOKEN.map((key) => attribs[key] ?? ""), ...textsIn(children)];
+  });
 }
 
 // The site with its build ID, in file names and contents, made the same for
