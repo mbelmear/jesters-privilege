@@ -41,12 +41,24 @@ A titled stretch of an Episode, written by AI, opened by a Moment link to where 
 _Avoid_: Section, segment, takeaway
 
 **Margin note**:
-A pointer beside what was said in an Episode, naming the passage, book, or person being quoted or mentioned, with a link. It points; it never says what anyone meant.
+A pointer beside what was said in an Episode, naming the passage, book, or person being quoted, paraphrased, or mentioned, with a link where there is one. It points; it never says what anyone meant.
 _Avoid_: Annotation, gloss, footnote, reference
 
 **Book card**:
 A book mentioned in an Episode, shown with its cover, title, author, and the Jesters' link to it.
 _Avoid_: Link preview, product card
+
+**Person card**:
+A short, sourced account of someone named in a Margin note: who they are and what they're known for.
+_Avoid_: People card, bio (a Jester's), profile
+
+**King's Word**:
+The Scripture passage a Jester reads to close an Episode. The sign-off that follows it, "Keep the King's word", is not one.
+_Avoid_: Closing verse, final word
+
+**Lexicon**:
+The theological terms the show uses, each with a neutral definition, kept for the AI that writes for the site. Visitors never see it, and it is not this glossary, which holds the project's own words.
+_Avoid_: Glossary (for these terms), dictionary
 
 **Transcript**:
 The text of what was said in an Episode, made by machine and cleaned by AI, shown on the Episode page.
@@ -101,3 +113,7 @@ _Avoid_: Fool confession (in code and copy), story
 **Topic idea**:
 A Submission suggesting a subject for a future episode.
 _Avoid_: Suggestion, pitch
+
+**Correction**:
+A Submission pointing out a mistake on the site, private unless the listener says otherwise.
+_Avoid_: Feedback, report, bug
