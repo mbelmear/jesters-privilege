@@ -5,6 +5,7 @@ import {
   detailRect,
   paintingEntry,
   parseCommonsFile,
+  parseCommonsPages,
   parseDetail,
 } from "@/lib/commons";
 
@@ -91,6 +92,7 @@ describe("parseCommonsFile", () => {
     ]);
   });
 
+  // Made up, as Commons answers for a file it hasn't.
   it("refuses a title Commons has no file for", () => {
     expect(() =>
       parseCommonsFile({
@@ -99,6 +101,7 @@ describe("parseCommonsFile", () => {
     ).toThrow("Commons has no file File:Nobody.jpg");
   });
 
+  // Made up.
   it("refuses an answer that isn't the shape it expects", () => {
     expect(() => parseCommonsFile({ error: { code: "badtitle" } })).toThrow(
       "Commons answered without a file page"
@@ -114,6 +117,73 @@ describe("parseCommonsFile", () => {
         query: { pages: [{ ...page, imageinfo: [sizeless] }] },
       })
     ).toThrow("Commons gave no width for File:Jan Matejko, Stańczyk.jpg");
+  });
+});
+
+describe("parseCommonsPages", () => {
+  const [page] = stanczyk.query.pages;
+  // Made up around the recorded answer, in the form prop=revisions, links and
+  // images give.
+  const whole = {
+    ...page,
+    revisions: [{ slots: { main: { content: "=={{int:filedesc}}==" } } }],
+    links: [{ ns: 6, title: "File:A.jpg" }],
+    images: [
+      { ns: 6, title: "File:A.jpg" },
+      { ns: 6, title: "File:PD-icon.svg" },
+    ],
+  };
+
+  it("reads each file with its page's text, and the files it links or shows", () => {
+    const { pages, unread } = parseCommonsPages({ query: { pages: [whole] } });
+    expect(pages).toEqual([
+      {
+        file: parseCommonsFile(stanczyk),
+        text: "=={{int:filedesc}}==",
+        linked: ["File:A.jpg", "File:PD-icon.svg"],
+      },
+    ]);
+    expect(unread).toEqual([]);
+  });
+
+  it("says why for each it can't read", () => {
+    const { pages, unread } = parseCommonsPages({
+      query: {
+        // Made up, as Commons answers for a file that's gone.
+        pages: [whole, { title: "File:Gone.jpg", missing: true }, page],
+      },
+    });
+    expect(pages).toHaveLength(1);
+    expect(unread).toEqual([
+      {
+        title: "File:Gone.jpg",
+        reason: "Commons has no file File:Gone.jpg",
+      },
+      {
+        title: "File:Jan Matejko, Stańczyk.jpg",
+        reason: "Commons gave no page text for File:Jan Matejko, Stańczyk.jpg",
+      },
+    ]);
+  });
+
+  // Made up, as Commons continues for a file with older versions.
+  it("passes one that only leaves out older versions", () => {
+    const answer = {
+      continue: { iistart: "2016-07-17T00:00:00Z", rvcontinue: "1|2" },
+      query: { pages: [whole] },
+    };
+    expect(parseCommonsPages(answer).pages).toHaveLength(1);
+  });
+
+  // Made up: either would otherwise read as a page that names nothing.
+  it.each([
+    [{ batchcomplete: true }, "Commons answered without any file page"],
+    [
+      { continue: { imcontinue: "1|A.jpg" }, query: { pages: [whole] } },
+      "Commons gave only part of a page's list of files",
+    ],
+  ])("refuses an answer that isn't whole: %j", (answer, message) => {
+    expect(() => parseCommonsPages(answer)).toThrow(message);
   });
 });
 
@@ -208,7 +278,7 @@ describe("assertSlug", () => {
     "refuses %p",
     (slug) => {
       expect(() => assertSlug(slug)).toThrow(
-        `A painting's slug is lowercase words joined by hyphens, such as will-somers, not "${slug}"`
+        `A slug is lowercase words joined by hyphens, such as will-somers, not "${slug}"`
       );
     }
   );

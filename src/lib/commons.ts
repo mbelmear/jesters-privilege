@@ -2,10 +2,10 @@ import { isTag, isText, type ChildNode } from "domhandler";
 import { parseDocument } from "htmlparser2";
 import type { Rect, Size } from "./images";
 
-// A painting's file on Wikimedia Commons, read from the API's image info
+// An image's file on Wikimedia Commons, read from the API's image info
 // (action=query, prop=imageinfo, iiprop=url|size|extmetadata, formatversion=2,
-// iiurlwidth and iiurlheight) for scripts/add-painting.ts. Metadata a file
-// page doesn't give is absent.
+// iiurlwidth and iiurlheight) for scripts/add-painting.ts and
+// scripts/add-person-picture.ts. Metadata a file page doesn't give is absent.
 export type CommonsFile = {
   // The Commons title, "File:…".
   readonly fileTitle: string;
@@ -21,6 +21,14 @@ export type CommonsFile = {
   readonly paintingTitle?: string;
   readonly artist?: string;
   readonly date?: string;
+};
+
+// A file, the wikitext of its page, and every file that page links to or shows,
+// its templates' icons included.
+export type CommonsPage = {
+  readonly file: CommonsFile;
+  readonly text: string;
+  readonly linked: readonly string[];
 };
 
 // A file's title from what a person pastes: the title itself, or the file
@@ -82,11 +90,61 @@ export function parseCommonsFile(response: unknown): CommonsFile {
   };
 }
 
-// A painting's slug names its file and its catalogue entry.
+// Every file in an answer that gives each page's text and files too
+// (prop=revisions|links|images, rvprop=content, rvslots=main, plnamespace=6),
+// and each it can't read, such as one that's gone, with why. Throws on an
+// answer Commons cut short, whose missing part would look like nothing there.
+export function parseCommonsPages(response: unknown): {
+  pages: CommonsPage[];
+  unread: { title: string; reason: string }[];
+} {
+  // It continues for a file's older versions too, which don't matter here.
+  const more = field(response, "continue");
+  if (["plcontinue", "imcontinue"].some((list) => field(more, list))) {
+    throw new Error("Commons gave only part of a page's list of files");
+  }
+  const found = field(field(response, "query"), "pages");
+  if (!Array.isArray(found)) {
+    throw new Error("Commons answered without any file page");
+  }
+  const answers: unknown[] = found;
+  const pages: CommonsPage[] = [];
+  const unread: { title: string; reason: string }[] = [];
+  for (const page of answers) {
+    try {
+      const file = parseCommonsFile({ query: { pages: [page] } });
+      const revision = first(field(page, "revisions"));
+      const text = field(field(field(revision, "slots"), "main"), "content");
+      if (typeof text !== "string") {
+        throw new Error(`Commons gave no page text for ${file.fileTitle}`);
+      }
+      const linked = [
+        ...titlesIn(field(page, "links")),
+        ...titlesIn(field(page, "images")),
+      ];
+      pages.push({ file, text, linked: [...new Set(linked)] });
+    } catch (error: unknown) {
+      unread.push({
+        title: String(field(page, "title")),
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+  return { pages, unread };
+}
+
+function titlesIn(list: unknown): string[] {
+  const items: unknown[] = Array.isArray(list) ? list : [];
+  return items
+    .map((item) => field(item, "title"))
+    .filter((title) => typeof title === "string");
+}
+
+// A slug names the image's file, and a painting's catalogue entry.
 export function assertSlug(slug: string): void {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
     throw new Error(
-      `A painting's slug is lowercase words joined by hyphens, such as will-somers, not "${slug}"`
+      `A slug is lowercase words joined by hyphens, such as will-somers, not "${slug}"`
     );
   }
 }
