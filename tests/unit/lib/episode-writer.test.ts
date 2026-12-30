@@ -17,6 +17,8 @@ const daysAgo = (days: number) =>
 const prophets: WritableEpisode = {
   guid: "ep-3",
   title: "Mockery and the Prophets",
+  type: "full",
+  durationSeconds: 1800,
   publishedAt: daysAgo(2),
   transcriptUrl: null,
   feedNotesHtml:
@@ -178,7 +180,15 @@ const copy = {
   jesters: content.jesters.map(({ name }) => name),
   neverNamed: ["Redeemer"],
   droppedLinks,
-  spellings: ["Stańczyk", "Van Til", "Redeemer"],
+  names: ["Stańczyk", "Van Til", "Redeemer"],
+  lexicon: [
+    {
+      term: "amillennialism",
+      forms: ["amill"],
+      mishearings: ["all male"],
+      definition: "The view that the thousand years stand for the present age.",
+    },
+  ],
 };
 const scheduled = { now, anyAge: false, pullRequest: false };
 
@@ -626,7 +636,7 @@ describe("runEpisodeWriter", () => {
       await runEpisodeWriter([prophets], io, copy, scheduled);
       expect(asked.map(({ job }) => job)).toEqual(["cleanup", "writing"]);
       const [cleanup, writing] = asked;
-      for (const name of [...copy.spellings, ...copy.jesters]) {
+      for (const name of [...copy.names, ...copy.jesters]) {
         expect(cleanup.system).toContain(name);
       }
       expect(cleanup.prompt).toContain(
@@ -1218,20 +1228,59 @@ describe("runEpisodeWriter", () => {
       feedNotesHtml: `Elijah mocks the prophets of Baal. Read <a href="${BOOK.replace("&", "&amp;")}">Frame</a> at frame.org<br /><br /><a href="${SOCIAL}">Instagram</a>`,
     };
     const KEPT = `Read <a href="${BOOK.replace("&", "&amp;")}">Frame</a>.`;
-    async function pieceFor(...showNotes: string[]) {
+    async function pieceOf(episode: WritableEpisode, showNotes: string[]) {
       const written = branch({ answers: [answer(PASSING, {}, showNotes)] });
       expect(
-        await runEpisodeWriter([linked], written.io, copy, scheduled)
+        await runEpisodeWriter([episode], written.io, copy, scheduled)
       ).toBe(0);
       return { ...written, piece: written.showNotes("ep-3") };
     }
+    const pieceFor = (...showNotes: string[]) => pieceOf(linked, showNotes);
 
-    it("asks for three full paragraphs, with no Jester credited on a guess and no family named", async () => {
+    it("asks for three paragraphs of a full Episode, the King's Word among them, with no Jester credited on a guess and no family named", async () => {
       const { asked } = await pieceFor(KEPT);
-      expect(asked[0].prompt).toContain("3 paragraphs");
-      expect(asked[0].prompt).toContain("150 to 250 words");
+      expect(asked[0].prompt).toContain("Write three paragraphs");
+      expect(asked[0].prompt).toContain("200 to 300 words");
+      expect(asked[0].prompt).toContain("the King's Word");
       expect(asked[0].prompt).toContain("doesn't say who is speaking");
       expect(asked[0].prompt).toContain("the Jesters' families");
+    });
+
+    it.each([
+      ["a Bonus Episode", "bonus", 317],
+      ["a trailer", "trailer", 60],
+      ["a Bonus Episode just under 15 minutes", "bonus", 899],
+    ] as const)(
+      "asks for one paragraph of %s, and refuses two",
+      async (_, type, durationSeconds) => {
+        const short = { ...linked, type, durationSeconds };
+        const { asked, piece } = await pieceOf(short, [KEPT]);
+        expect(asked[0].prompt).toContain("Write one paragraph");
+        expect(asked[0].prompt).toContain("60 to 120 words");
+        expect(piece).toMatchObject({ status: "written" });
+        expect((await pieceOf(short, [KEPT, "Two."])).piece).toEqual({
+          status: "failed",
+          reason: "they have 2 paragraphs, more than 1",
+          tries: 1,
+        });
+      }
+    );
+
+    it("lets a Bonus Episode of 15 minutes have up to three, and a short full Episode too", async () => {
+      const three = [KEPT, "Two.", "Three."];
+      for (const episode of [
+        { ...linked, type: "bonus" as const, durationSeconds: 900 },
+        { ...linked, durationSeconds: 300 },
+      ]) {
+        expect((await pieceOf(episode, three)).piece).toMatchObject({
+          status: "written",
+        });
+        expect((await pieceOf(episode, [...three, "Four."])).piece).toEqual({
+          status: "failed",
+          reason: "they have 4 paragraphs, more than 3",
+          tries: 1,
+        });
+      }
     });
 
     it("gives the model each link to keep, with its exact address, and none to drop", async () => {
@@ -1385,25 +1434,25 @@ describe("runEpisodeWriter", () => {
     });
   });
 
-  // Each is checked against the cue times of `nine`, below.
+  // Each is checked against the cue times of `many`, below.
   describe("the Chapters' guard", () => {
     async function pieceFor(chapters: unknown[]) {
       const written = branch({
         answers: [answer(PASSING, { jesters: ["Dan"] }, undefined, chapters)],
-        transcripts: { "ep-3": nine },
-        cleaned: { "ep-3": nine },
+        transcripts: { "ep-3": many },
+        cleaned: { "ep-3": many },
       });
       expect(
         await runEpisodeWriter([prophets], written.io, copy, scheduled)
       ).toBe(0);
       return { ...written, piece: written.chapters("ep-3") };
     }
-    // Nine cues, one every 5.25 seconds from 0.08.
+    // Cues every 5.25 seconds from 0.08.
     const at = (i: number) => Math.round((0.08 + i * 5.25) * 1000) / 1000;
     const stamp = (seconds: number) =>
-      `00:${seconds.toFixed(3).padStart(6, "0")}`;
-    const nine = `WEBVTT\n\n${Array.from(
-      { length: 9 },
+      `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${(seconds % 60).toFixed(3).padStart(6, "0")}`;
+    const many = `WEBVTT\n\n${Array.from(
+      { length: 21 },
       (_, i) =>
         `${stamp(at(i))} --> ${stamp(at(i) + 5)}\nElijah mocks, and Dan quotes Martin Luther.\n`
     ).join("\n")}`;
@@ -1412,15 +1461,17 @@ describe("runEpisodeWriter", () => {
     const first = (count: number) =>
       chaptersAt(...Array.from({ length: count }, (_, i) => at(i)));
 
-    it("asks for 4 to 8, each copying a line's start", async () => {
+    it("asks for as many as the talk has turns, each copying a line's start", async () => {
       const { asked } = await pieceFor(first(4));
-      expect(asked[0].prompt).toContain("4 to 8 Chapters");
+      expect(asked[0].prompt).toContain("as many as the discussion has turns");
+      expect(asked[0].prompt).toContain("never more than 20");
       expect(asked[0].prompt).toContain("[5.33] Elijah mocks");
     });
 
     it.each([
-      ["4", first(4)],
-      ["8", first(8)],
+      ["none", []],
+      ["1", first(1)],
+      ["20", first(20)],
       ["4 spread out", chaptersAt(at(1), at(3), at(4), at(8))],
     ])("passes %s", async (_, chapters) => {
       expect((await pieceFor(chapters)).piece).toEqual({
@@ -1444,8 +1495,8 @@ describe("runEpisodeWriter", () => {
     });
 
     it("saves a failure with its reason, keeping the rest, and says so", async () => {
-      const { piece, recap, showNotes, log } = await pieceFor(first(3));
-      const reason = "there are 3, not 4 to 8";
+      const { piece, recap, showNotes, log } = await pieceFor(first(21));
+      const reason = "there are 21, more than 20";
       expect(piece).toEqual({ status: "failed", reason, tries: 1 });
       expect(recap("ep-3")).toMatchObject({ status: "written" });
       expect(showNotes("ep-3")).toMatchObject({ status: "written" });
@@ -1455,8 +1506,6 @@ describe("runEpisodeWriter", () => {
     });
 
     it.each([
-      ["none", [], "there are 0, not 4 to 8"],
-      ["more than 8", first(9), "there are 9, not 4 to 8"],
       [
         "one between two cues",
         chaptersAt(at(0), at(1), 12, at(3)),
@@ -1641,7 +1690,7 @@ describe("runEpisodeWriter", () => {
     // Words of a passage, made up, that a cue of SPOKEN quotes.
     const QUOTED = found(
       "Ephesians 2:9",
-      "And then the grave robbers fable proves the lamp was lit, said the fake.",
+      "And then the grave robbers fable proves the lamp was lit, and so it was done to them.",
       [
         [2, 9],
         [2, 9],
@@ -1742,7 +1791,7 @@ describe("runEpisodeWriter", () => {
           ...Array.from({ length: 12 }, () => "and so they laugh")
         ),
       ],
-      ["five words of it", spoken("the grave robbers fable proves and so")],
+      ["five words of it", spoken("and so it was done, or so he said")],
     ])(
       "drops one neither said aloud nor quoted near its cue, as with %s",
       async (_, transcript) => {
@@ -1755,7 +1804,7 @@ describe("runEpisodeWriter", () => {
         );
         expect(piece).toEqual({ status: "written", notes: [] });
         expect(log).toContain(
-          `::notice::Left out the Margin note on Ephesians 2:9 at ${last} seconds in "Mockery and the Prophets": it isn't said aloud there, nor are its words quoted`
+          `::notice::Left out the Margin note on Ephesians 2:9 at ${last} seconds in "Mockery and the Prophets": it isn't said aloud there, nor are its words quoted or echoed`
         );
       }
     );
@@ -1814,9 +1863,21 @@ describe("runEpisodeWriter", () => {
       });
     });
 
-    it("asks for each passage quoted or named, in the forms the passage route takes", async () => {
+    it("keeps one a speaker echoes without quoting or naming it", async () => {
+      const { piece } = await notesFor(
+        [{ at: 0, reference: "Ephesians 2:9" }],
+        { "Ephesians 2:9": QUOTED },
+        spoken("some robbers in a grave, a fable if you ask me")
+      );
+      expect(piece).toMatchObject({
+        notes: [{ kind: "scripture", reference: "Ephesians 2:9" }],
+      });
+    });
+
+    it("asks for each passage quoted, named or alluded to, in the forms the passage route takes", async () => {
       const { asked } = await notesFor([], {});
       const { prompt } = asked[0];
+      expect(prompt).toContain("credits it to the wrong book");
       expect(prompt).toContain("Scripture Margin notes");
       for (const form of [
         "Ephesians 2:8-9",
@@ -1900,6 +1961,49 @@ describe("runEpisodeWriter", () => {
             url: LINK,
           },
         ],
+      });
+    });
+
+    it("saves a book's author when the Transcript names them, and otherwise keeps the note without, and says so", async () => {
+      const book = { at: 8, kind: "book", link: LINK };
+      const name = "The Abolition of Man";
+      const saved = { kind: "book", startSeconds: 8, name, url: LINK };
+      const confirmed = await notesFor([
+        { ...book, name, author: "C.S. Lewis" },
+      ]);
+      expect(confirmed.piece).toEqual({
+        status: "written",
+        notes: [{ ...saved, author: "C.S. Lewis" }],
+      });
+      const unconfirmed = await notesFor([
+        { ...book, name, author: "J.R.R. Tolkien" },
+      ]);
+      expect(unconfirmed.piece).toEqual({ status: "written", notes: [saved] });
+      expect(unconfirmed.log).toContain(
+        '::notice::Left J.R.R. Tolkien off the Margin note on The Abolition of Man at 8 seconds in "Mockery and the Prophets": neither the Feed notes nor the Transcript names them'
+      );
+    });
+
+    it("never saves an author with a person, nor a book by the Jesters' church", async () => {
+      const { piece } = await notesFor([
+        {
+          at: 4,
+          kind: "person",
+          name: "C.S. Lewis",
+          author: "C.S. Lewis",
+          link: null,
+        },
+        {
+          at: 8,
+          kind: "book",
+          name: "The Abolition of Man",
+          author: "Redeemer Church",
+          link: LINK,
+        },
+      ]);
+      expect(piece).toEqual({
+        status: "written",
+        notes: [{ kind: "person", startSeconds: 4, name: "C.S. Lewis" }],
       });
     });
 

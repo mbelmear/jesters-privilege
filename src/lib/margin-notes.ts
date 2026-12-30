@@ -1,14 +1,14 @@
-// The Margin notes (GLOSSARY.md): AI points at what a speaker quotes or names,
-// beside the cue where it's said. They publish with no one reading them first
-// (ADR 0006), so a note that can't be confirmed is left out, not shown wrong.
-// A Scripture note holds a Bible reference, whose passage the page's panel
-// fetches from the Worker's passage route (src/lib/passage.ts); a book or
-// person note holds the name said, with the Feed notes' link to it if they
-// give one.
-// A note only points: it holds the reference or the name, never words about
-// what anyone meant.
+// The Margin notes (GLOSSARY.md): AI points at what a speaker quotes, names or
+// alludes to, beside the cue where it's said. They publish with no one reading
+// them first (ADR 0006), so a note that can't be confirmed is left out, not
+// shown wrong. A Scripture note holds a Bible reference, whose passage the
+// page's panel fetches from the Worker's passage route (src/lib/passage.ts); a
+// book or person note holds the name said, with the Feed notes' link to it if
+// they give one. A note only points: it holds the reference or the name, never
+// words about what anyone meant.
 import { textContent } from "domutils";
 import { parseDocument } from "htmlparser2";
+import { isEchoed } from "./allusions";
 import {
   esvUrl,
   isWhatWasAsked,
@@ -39,6 +39,9 @@ export type NamedMarginNote = {
   startSeconds: number;
   // As the Feed notes or the Transcript write it: "Van Til".
   name: string;
+  // Who wrote a book, as the Feed notes or the Transcript name them; left out
+  // when neither does.
+  author?: string;
   // A link the Feed notes keep (`keptLinks`, src/lib/show-notes.ts); left
   // out when they give none.
   url?: string;
@@ -52,6 +55,8 @@ export type NamedAnswer = {
   at: number;
   kind: NamedKind;
   name: string;
+  // A book's, or null when neither source names one.
+  author: string | null;
   link: string | null;
 };
 
@@ -71,7 +76,7 @@ export type ShownPersonNote = ShownName & {
   kind: "person";
   card?: PersonCard;
 };
-type ShownName = Omit<NamedMarginNote, "kind" | "url"> & {
+type ShownName = Omit<NamedMarginNote, "kind" | "author" | "url"> & {
   url: string | null;
 };
 
@@ -103,16 +108,24 @@ export function namedNotesAnswered(value: unknown): NamedAnswer[] | null {
     const at = held.get("at");
     const kind = held.get("kind");
     const name = held.get("name");
+    const author = held.get("author") ?? "";
     const link = held.get("link");
     if (
       typeof at !== "number" ||
       !isNamedKind(kind) ||
       typeof name !== "string" ||
+      typeof author !== "string" ||
       (typeof link !== "string" && link !== null)
     ) {
       return null;
     }
-    notes.push({ at, kind, name: name.trim(), link: link?.trim() || null });
+    notes.push({
+      at,
+      kind,
+      name: name.trim(),
+      author: (kind === "book" && author.trim()) || null,
+      link: link?.trim() || null,
+    });
   }
   return notes;
 }
@@ -169,11 +182,14 @@ export function marginNotesSaved(value: unknown): MarginNote[] | null {
       continue;
     }
     const name = held.get("name");
+    const author = held.get("author") ?? "";
     const url = held.get("url");
     if (
       !isNamedKind(kind) ||
       typeof name !== "string" ||
       name.trim() === "" ||
+      typeof author !== "string" ||
+      (author !== "" && kind !== "book") ||
       (url !== undefined && typeof url !== "string")
     ) {
       return null;
@@ -182,6 +198,7 @@ export function marginNotesSaved(value: unknown): MarginNote[] | null {
       kind,
       startSeconds,
       name: name.trim(),
+      ...(author.trim() !== "" && { author: author.trim() }),
       ...(url !== undefined && { url }),
     });
   }
@@ -189,7 +206,12 @@ export function marginNotesSaved(value: unknown): MarginNote[] | null {
 }
 
 // What the guard made of the model's book and person notes.
-export type CheckedNames = { kept: NamedMarginNote[]; dropped: DroppedName[] };
+export type CheckedNames = {
+  kept: NamedMarginNote[];
+  dropped: DroppedName[];
+  // Kept, but without an author neither source names.
+  unauthored: { at: number; name: string; author: string }[];
+};
 
 // What a book or person note is checked against.
 export type NameSources = {
@@ -205,7 +227,8 @@ export type NameSources = {
 // when it sits at the start of a cue, the Feed notes or the Transcript within
 // NEAR_SECONDS of it say its name, word for word, it doesn't name the Jesters'
 // church, and any link it gives is one the Feed notes keep. So a note never
-// adds a source the Episode didn't mention.
+// adds a source the Episode didn't mention. A book whose author neither the
+// Feed notes nor the Transcript names is kept without them.
 export function checkNamedNotes(
   answers: readonly NamedAnswer[],
   cues: readonly Pick<Cue, "startSeconds" | "text">[],
@@ -213,10 +236,14 @@ export function checkNamedNotes(
 ): CheckedNames {
   const kept: NamedMarginNote[] = [];
   const dropped: DroppedName[] = [];
+  const unauthored: CheckedNames["unauthored"] = [];
+  const transcript = cues.map(({ text }) => text).join(" ");
   for (const answer of answers) {
-    const { at, kind, name, link } = answer;
+    const { at, kind, name, author, link } = answer;
     const named = words(name);
-    const banned = neverNamed.find((never) => holds(named, words(never)));
+    const banned = neverNamed.find((never) =>
+      [name, author ?? ""].some((text) => holds(words(text), words(never)))
+    );
     const reason =
       cueProblem(at, cues) ??
       (named.length === 0
@@ -229,19 +256,38 @@ export function checkNamedNotes(
             : link !== null && !links.includes(link)
               ? `the Feed notes don't hold its link, ${link}`
               : null);
-    if (reason === null) {
-      kept.push({
-        kind,
-        startSeconds: at,
-        name,
-        ...(link !== null && { url: link }),
-      });
-    } else {
+    if (reason !== null) {
       dropped.push({ ...answer, reason });
+      continue;
     }
+    const confirmed =
+      author !== null && isAuthorNamed(author, [feedNotes, transcript]);
+    if (author !== null && !confirmed) unauthored.push({ at, name, author });
+    kept.push({
+      kind,
+      startSeconds: at,
+      name,
+      ...(confirmed && { author }),
+      ...(link !== null && { url: link }),
+    });
   }
-  return { kept, dropped };
+  return { kept, dropped, unauthored };
 }
+
+// Whether each author in "C.S. Lewis and Martin Luther" is named by one of the
+// sources.
+export const isAuthorNamed = (author: string, sources: readonly string[]) =>
+  authorNames(author).every((name) =>
+    sources.some((source) => holds(words(source), words(name)))
+  );
+
+// Each author in "C.S. Lewis and Martin Luther". A comma before "Jr." is part
+// of a name.
+export const authorNames = (author: string): string[] =>
+  author
+    .split(/\s+and\s+|\s*[&;]\s*|,(?!\s*(?:jr|sr|i{2,3})\b)/i)
+    .map((name) => name.trim())
+    .filter((name) => name !== "");
 
 // Whether `text` says `named`'s words in a row, either one's possessive
 // "'s" aside: "Calvin's Institutes" names Calvin.
@@ -261,9 +307,9 @@ export function holds(
 // Each note checked against the Transcript's cues and the ESV API, which
 // confirms the reference: a note is kept only when the route that opens its
 // passage takes the reference, the ESV gives exactly the verses it names, and
-// it sits at the start of a cue, near where the reference is said aloud or
-// the passage's words are quoted. What the ESV API finds is compared here
-// and never kept. Throws when the ESV API can't answer.
+// it sits at the start of a cue, near where the reference is said aloud, or
+// the passage's words are quoted or echoed. What the ESV API finds is compared
+// here and never kept. Throws when the ESV API can't answer.
 export async function checkScriptureNotes(
   answers: readonly ScriptureAnswer[],
   cues: readonly Pick<Cue, "startSeconds" | "text">[],
@@ -299,9 +345,11 @@ async function checkNote(
   const near = words(nearText(cues, at));
   if (
     !isSaidAloud(found.reference, asEsv ?? reference, near) &&
-    !isQuoted(found, near)
+    !isQuotedOrEchoed(found, near)
   ) {
-    return { reason: "it isn't said aloud there, nor are its words quoted" };
+    return {
+      reason: "it isn't said aloud there, nor are its words quoted or echoed",
+    };
   }
   return {
     kind: "scripture",
@@ -475,16 +523,27 @@ function isSaidAloud(
   );
 }
 
-// Whether `near` says QUOTED_WORDS of the passage's words in a row, or all of
-// a shorter one. Verse numbers and Crossway's "(ESV)" aren't words of it.
-function isQuoted({ html }: FoundPassage, near: readonly string[]): boolean {
+// Whether `near` quotes the passage, QUOTED_WORDS of its words in a row or all
+// of a shorter one, or echoes it (`isEchoed`, src/lib/allusions.ts). Verse
+// numbers and Crossway's "(ESV)" aren't words of it.
+function isQuotedOrEchoed(
+  { html }: FoundPassage,
+  near: readonly string[]
+): boolean {
   const passage = words(textContent(parseDocument(html))).filter(
     (word) => !/\d/.test(word)
   );
   if (passage.at(-1) === "esv") passage.pop();
+  const spoken = near.filter((word) => !/\d/.test(word));
+  return isQuoted(passage, spoken) || isEchoed(passage, spoken);
+}
+
+function isQuoted(
+  passage: readonly string[],
+  spoken: readonly string[]
+): boolean {
   const needed = Math.min(QUOTED_WORDS, passage.length);
   if (needed === 0) return false;
-  const spoken = near.filter((word) => !/\d/.test(word));
   // The longest run of words both say in a row, by dynamic programming.
   let previous = new Array<number>(spoken.length + 1).fill(0);
   for (const word of passage) {

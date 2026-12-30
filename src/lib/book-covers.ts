@@ -5,9 +5,9 @@
 // match the card's. A book left without one gets the cover-less card, and
 // never fails the build.
 import { createHash } from "node:crypto";
-import { authorNames, type SavedBook } from "./book-cards";
+import type { SavedBook } from "./book-cards";
 import { errorMessage } from "./download";
-import { words } from "./margin-notes";
+import { authorNames, words } from "./margin-notes";
 
 // Where a Jester's own covers are, each named for its book's link
 // (`coverName`).

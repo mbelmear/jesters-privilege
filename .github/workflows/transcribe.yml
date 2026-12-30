@@ -42,18 +42,22 @@ on:
       - src/lib/transcribe.ts
       - scripts/episode-writer.ts
       - scripts/recap-rules.ts
+      - scripts/writer-copy.ts
       - scripts/failed-run.ts
       - src/lib/episode-writer.ts
       - src/lib/recap-guard.ts
       - src/lib/show-notes.ts
       - src/lib/chapters.ts
       - src/content/dropped-links.ts
+      - src/content/lexicon.ts
+      - src/content/people.ts
       - src/lib/transcript-cleanup.ts
       - src/lib/hard-names.ts
       - src/lib/episode-pieces.ts
       - src/lib/claude.ts
       - src/lib/model-prices.ts
       - src/lib/margin-notes.ts
+      - src/lib/allusions.ts
       - src/lib/book-cards.ts
       - src/lib/passage.ts
       - src/worker/adapters.ts

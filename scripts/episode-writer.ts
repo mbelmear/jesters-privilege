@@ -14,18 +14,15 @@
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { content } from "@/content";
-import { droppedLinks } from "@/content/dropped-links";
 import { feed } from "@/content/feed";
 import { claudeModel } from "@/lib/claude";
 import { fetchWithTimeout } from "@/lib/download";
 import { runEpisodeWriter } from "@/lib/episode-writer";
-import { SPELLINGS } from "@/lib/hard-names";
 import type { Spent } from "@/lib/model-prices";
 import { loadTranscriptText } from "@/lib/transcript";
 import { esvLookup } from "@/worker/adapters";
 import { fileReport } from "./failed-run";
-import { recapRules } from "./recap-rules";
+import { writerCopy } from "./writer-copy";
 
 const dir = process.env.TRANSCRIPTS_DIR;
 if (!dir) throw new Error("TRANSCRIPTS_DIR isn't set");
@@ -62,12 +59,7 @@ async function main(): Promise<number> {
       openIssue: async (title, body) => fileReport(title, body, false),
       log: (line) => console.log(line),
     },
-    {
-      voiceGuide: content.voiceGuide,
-      ...recapRules,
-      droppedLinks,
-      spellings: SPELLINGS,
-    },
+    writerCopy,
     {
       now: new Date(),
       anyAge: process.env.TRANSCRIBE_ANY_AGE === "true",

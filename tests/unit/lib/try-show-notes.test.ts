@@ -9,10 +9,17 @@ const rules = {
 };
 const pastors = {
   title: "Pastors",
+  type: "full" as const,
+  durationSeconds: 1800,
   feedNotesHtml:
     'Read <a href="https://example.org/">this</a>.<br /><a href="https://example.com">Us</a>',
 };
-const prophets = { title: "Mockery", feedNotesHtml: "Elijah mocks." };
+const prophets = {
+  title: "Mockery",
+  type: "bonus" as const,
+  durationSeconds: 300,
+  feedNotesHtml: "Elijah mocks.",
+};
 
 function run(text: string) {
   const log: string[] = [];
@@ -38,6 +45,14 @@ describe("tryShowNotes", () => {
       "  passes: <p>Elijah.</p>",
     ]);
     expect(code).toBe(0);
+  });
+
+  it("holds each Episode to the paragraphs its type and length allow", () => {
+    const { log } = run('["Elijah.", "Baal."]');
+    expect(log.at(-1)).toBe(
+      "  fails, as they have 2 paragraphs, more than 1: <p>Elijah.</p><p>Baal.</p>"
+    );
+    expect(log[2]).toMatch(/they lack the link/);
   });
 
   it.each(["nope", "{}", "[1]"])(

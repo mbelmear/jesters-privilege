@@ -2,14 +2,14 @@
 
 How AI writes six pieces of an Episode's page, what guards each one, and how to fix one by hand. Nobody reads a piece before it publishes ([ADR 0006](adr/0006-ai-written-episode-text-publishes-unreviewed.md)).
 
-| Piece              | What it is                                                                                            | Saved as                                   | When it fails, the page shows                   |
-| ------------------ | ----------------------------------------------------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------- |
-| Cleaned Transcript | The raw one with its misheard words and punctuation fixed                                             | `<guid>.cleaned.vtt`; failed: `transcript` | The raw Transcript                              |
-| Recap              | The two or three sentences that open the page                                                         | `recap`                                    | An excerpt of the Feed notes                    |
-| Show notes         | Three paragraphs on the Episode in the Jesters' voice                                                 | `showNotes`                                | The Feed notes, less the links it shows already |
-| Chapters           | 4 to 8 titles that each open the Episode where a subject starts                                       | `chapters`                                 | None                                            |
-| Margin notes       | Bible references, books and people, beside the Transcript's line and in parentheses in the Show notes | `marginNotes`                              | None                                            |
-| Book cards         | One for each book the Feed notes link                                                                 | `bookCards`                                | None                                            |
+| Piece              | What it is                                                                                                                      | Saved as                                   | When it fails, the page shows                   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------- |
+| Cleaned Transcript | The raw one with its misheard words and punctuation fixed                                                                       | `<guid>.cleaned.vtt`; failed: `transcript` | The raw Transcript                              |
+| Recap              | The two or three sentences that open the page                                                                                   | `recap`                                    | An excerpt of the Feed notes                    |
+| Show notes         | A write-up of the Episode in the Jesters' voice, one to three paragraphs by its type and length                                 | `showNotes`                                | The Feed notes, less the links it shows already |
+| Chapters           | Titles that each open the Episode where a subject starts, as many as it has, or none                                            | `chapters`                                 | None                                            |
+| Margin notes       | Bible passages quoted, named or alluded to, books and people, beside the Transcript's line and in parentheses in the Show notes | `marginNotes`                              | None                                            |
+| Book cards         | One for each book the Feed notes link                                                                                           | `bookCards`                                | None                                            |
 
 All are on the `transcripts` branch, beside the raw `<guid>.vtt`, which the writer only reads. Every piece but the cleaned Transcript is a key of `<guid>.json` (`src/lib/episode-pieces.ts`). `<guid>` is the Episode's, percent-encoded (`cleanedFileName` in `src/lib/transcript.ts`, `piecesFileName` in `src/lib/episode-pieces.ts`).
 
@@ -24,9 +24,9 @@ The writer (`src/lib/episode-writer.ts`, run by `scripts/episode-writer.ts`, `np
 
 The workflow's push and Start Deploy then publish what was saved ([`deploy.md`](deploy.md), Transcripts).
 
-**The cleanup's prompt** holds the raw Transcript's cues, each with its start time, and the names to spell (`SPELLINGS` in `src/lib/hard-names.ts`); the answer is each cue's start and its cleaned words.
+**The cleanup's prompt** holds the raw Transcript's cues, each with its start time, the names to spell, and the Lexicon (`src/content/lexicon.ts`), whose mishearings and definitions help it tell what was said; the answer is each cue's start and its cleaned words. The names are the show's own (`SHOW_NAMES` in `src/lib/hard-names.ts`) and everyone's in `src/content/people.ts`; `scripts/writer-copy.ts` puts both together for a run and for the eval. A Transcript keeps American spelling, since the speakers are American.
 
-**The other prompt** holds the voice guide (`src/content/voice-guide.ts`), the Feed notes without their footer, each link the Show notes must keep, and the cleaned Transcript with the same names but the Jesters' church, each cue with its start time for the Chapters to copy. It holds the raw Transcript, without those names, when the cleanup failed its guard or gave no answer three times. The answer is a Recap and the names in it, the Show notes' paragraphs, each Chapter's start and title, each Scripture Margin note's start and reference, each book or person Margin note's start, kind, name and link, if any (`namedNotes`), and each linked book's title, author and link (`books`).
+**The other prompt** holds the voice guide (`src/content/voice-guide.ts`), the Feed notes without their footer, each link the Show notes must keep, the Lexicon, and the cleaned Transcript with the same names but the Jesters' church, each cue with its start time for the Chapters to copy. It asks for British spelling in everything, names and titles aside. It holds the raw Transcript, without those names, when the cleanup failed its guard or gave no answer three times. The answer is a Recap and the names in it, the Show notes' paragraphs, each Chapter's start and title, each Scripture Margin note's start and reference, each book or person Margin note's start, kind, name, a book's author, and link, if any (`namedNotes`), and each linked book's title, author and link (`books`).
 
 **When the model gives no cleanup at all** (an error, or it declines), the other five wait for the next run too, so they aren't written from misheard names. Once the third try has failed, they are written from the raw Transcript.
 
@@ -60,7 +60,7 @@ A `::notice::` says each piece saved, and each that failed, with the reason and 
 - **No AI-written pieces, as the Transcript can't be used** (`::warning::`): the Episode's saved `.vtt` is invalid. Mend it too.
 - **A piece that couldn't be saved** (`::error::`) fails the run.
 
-A build names in its log each Episode without a Recap, Show notes, Chapters, Margin notes or Book cards, and each whose cleaned Transcript failed, and never fails for one. A saved file that can't be read or is invalid does fail it ([`deploy.md`](deploy.md), Transcripts).
+A build names in its log each Episode without a Recap, Show notes, Chapters, Margin notes or Book cards, and each whose cleaned Transcript failed, and never fails for one. It also names each American spelling in a Recap, the Show notes or a Chapter's title, with the British one (`americanSpellingsIn` in `src/lib/episode-pieces.ts`): mend it by hand if you like, since no code does. A saved file that can't be read or is invalid does fail it ([`deploy.md`](deploy.md), Transcripts).
 
 ## The pieces
 
@@ -86,7 +86,9 @@ Every guard refuses the name of the Jesters' church (`neverNamed`) but two: the 
 
 ### Show notes
 
-**Guard** (`showNotesProblem` in `src/lib/show-notes.ts`): they hold every link of the Feed notes but the dropped ones (`src/content/dropped-links.ts`), at its exact address, and no other; they have at most three paragraphs, a line break or a list item counting as a new one; and they spell out no web address the Feed notes don't (any with a path, or a bare domain with a common ending, either ending in lowercase: `ADDRESS`).
+**Guard** (`showNotesProblem` in `src/lib/show-notes.ts`): they hold every link of the Feed notes but the dropped ones (`src/content/dropped-links.ts`), at its exact address, and no other; they have at most three paragraphs, or one for a Bonus Episode or trailer under 15 minutes (`mostParagraphs`), a line break or a list item counting as a new one; and they spell out no web address the Feed notes don't (any with a path, or a bare domain with a common ending, either ending in lowercase: `ADDRESS`).
+
+**What only the prompt asks for** (`showNotesShape` in `src/lib/episode-writer.ts`): a full Episode gets three paragraphs, 200 to 300 words in all, on the question and why it matters, the meat of the discussion, and where the Jesters landed, with the King's Word and its passage; a short Bonus Episode or trailer gets one of 60 to 120 words; a longer one gets up to three. They never give a conclusion, an agreement or a King's Word the Episode doesn't have. The eval counts what it can of these.
 
 **Their Margin notes** are `<span data-note>`s the model writes beside the words they explain (`sanitizeShowNotes` in `src/lib/feed.ts` lets nothing else of them through). The guard reads the Show notes twice:
 
@@ -101,11 +103,11 @@ The kept notes are the Margin notes piece the page will have: the saved one when
 
 ### Chapters
 
-**Guard** (`chaptersProblem` in `src/lib/chapters.ts`): 4 to 8, each starting exactly where a cue of the Transcript does and later than the one before, each title with words in it. No code checks that a title fits what's said there: a visitor would hear something else under it, so a Jester reads the eval's titles.
+**Guard** (`chaptersProblem` in `src/lib/chapters.ts`): 20 at most (`MOST_CHAPTERS`), each starting exactly where a cue of the Transcript does and later than the one before, each title with words in it. None is a right answer for an Episode that never changes subject, and is saved as written. The page doesn't list a single one, which would repeat Play, but heads the Transcript with it. No code checks that a title fits what's said there: a visitor would hear something else under it, so a Jester reads the eval's titles.
 
 **Try it:** `npm run try-chapters -- <transcript.vtt> <file>` says whether a list passes, and the words each Chapter opens on, given the Transcript the page shows.
 
-**By hand:** edit a Chapter's `title`, or its `startSeconds`, which must be exactly where a cue of the Transcript starts, in seconds (`00:01:23.460` is 83.46). A build shows no Chapters, and its log says why, unless there are 4 to 8, in order, each on a cue and with words in its title.
+**By hand:** edit a Chapter's `title`, or its `startSeconds`, which must be exactly where a cue of the Transcript starts, in seconds (`00:01:23.460` is 83.46). A build shows no Chapters, and its log says why, unless there are 20 or fewer, in order, each on a cue and with words in its title.
 
 ### Margin notes
 
@@ -114,17 +116,19 @@ The kept notes are the Margin notes piece the page will have: the saved one when
 - the passage route takes its reference (`parseReference` in `src/lib/passage.ts`);
 - it starts exactly where a cue does;
 - the ESV API, asked with `ESV_API_KEY` (`esvLookup` in `src/worker/adapters.ts`), gives exactly the verses it names (`isWhatWasAsked`); and
-- within 45 seconds of its cue (`NEAR_SECONDS`) the reference is said aloud, its book then its chapter then any first verse, or 6 of the passage's words are said in a row (`QUOTED_WORDS`).
+- within 45 seconds of its cue (`NEAR_SECONDS`) the reference is said aloud, its book then its chapter then any first verse; or 6 of the passage's words are said in a row (`QUOTED_WORDS`); or the passage is echoed (below).
+
+**An echo** (`isEchoed` in `src/lib/allusions.ts`) lets in a passage someone paraphrases, quotes loosely, or credits to the wrong book: "my people perish for lack of knowledge" is Hosea 4:6. Within 15 words of speech, three distinctive words of the passage are said, or two within three words of each other, and in the passage they sit within 30 words. Words common in Scripture, everyday words, and the faith's own ("grace", "repent", "eternal") aren't distinctive, so talk about a doctrine doesn't bring in a verse. It favours precision: an allusion with little of the passage's wording is left out. Two verses that share the words said ("lack of knowledge" is in Isaiah 5:13 too) both pass, so the choice between them is the model's.
 
 The passage's text is compared in code and goes nowhere else: not to the model, which is asked before it, nor into a file or the log.
 
-**Book and person guard** (`checkNamedNotes` in the same file). A note holds only a name and, when the Feed notes give one, a link. It is kept only when it starts exactly where a cue does; the Feed notes, or the Transcript within 45 seconds of its cue, say its name word for word (a possessive "'s" aside); and its link, if any, is one the Show notes keep (`keptLinks`). It can't tell a theologian from someone's child of the same name, nor a short title from a fuller one the Feed notes hold, which only the prompt forbids.
+**Book and person guard** (`checkNamedNotes` in the same file). A note holds only a name, a book's author when a source names them, and, when the Feed notes give one, a link. It is kept only when it starts exactly where a cue does; the Feed notes, or the Transcript within 45 seconds of its cue, say its name word for word (a possessive "'s" aside); and its link, if any, is one the Show notes keep (`keptLinks`). It can't tell a theologian from someone's child of the same name, nor a short title from a fuller one the Feed notes hold, nor a name offered as a wrong guess at someone else's, which only the prompt forbids. An author neither the Feed notes nor the Transcript names is left off, and the note kept, as on a Book card; the page doesn't show an author yet (#425).
 
 **One note refused is left out,** the log naming its reference or name, its cue's start and why, and the rest are saved. The piece fails only when the ESV API can't answer, or the step had no `ESV_API_KEY`, which it gets from the repository secret as the Passage endpoint does (pull requests get none).
 
 **Try it:** `npm run try-margin-notes -- <transcript.vtt> <file>`. With `ESV_API_KEY` in its environment it asks the ESV API as the writer does, printing none of a passage's text; without it, it says only whether each reference is said aloud. No agent holds the key, so to try a list with it start the "Try the Margin notes guard" workflow (`.github/workflows/try-margin-notes.yml`): `gh workflow run try-margin-notes.yml -f episode=<Spreaker id> -f notes='<JSON list>'`, then `gh run watch` and `gh run view --log`. Michael approved that use of the key for any agent (2026-12-20), on main's code only, so start it with no `--ref` (the job skips another ref, unless that branch's copy of the workflow drops the check); its log is public and shows what the script prints.
 
-**By hand:** edit a note's `reference` (Scripture), its `name` or `url` (a book or person), or its `startSeconds`, or take it out of `notes`. A build leaves out, and its log names, any note not on a cue, with a reference the Passage endpoint refuses or a `url` that isn't an `http` or `https` address, or repeating another on its cue, but nothing asks the ESV again or reads a name's sources.
+**By hand:** edit a note's `reference` (Scripture), its `name` or `url` (a book or person), a book's `author`, or its `startSeconds`, or take it out of `notes`. A build leaves out, and its log names, any note not on a cue, with a reference the Passage endpoint refuses or a `url` that isn't an `http` or `https` address, or repeating another on its cue, but nothing asks the ESV again or reads a name's sources.
 
 ### Book cards
 
@@ -173,24 +177,27 @@ It can only check files the page links to, and says which it couldn't, so read t
 
 **When an Episode means someone else** by one of their names, add `meansSomeoneElse: [{ name: "Calvin", episode: "<the Episode's GUID>" }]` to the person, and that Episode's note stays a plain name. A name that fits two people stays plain in every Episode; `tests/unit/content/people.test.ts` fails on one until it is listed there, so it's a choice.
 
-**To add a term** to the Lexicon, `src/content/lexicon.ts`: the `term`, its other `forms` ("post-mill"), the `mishearings` a raw Transcript has written for it, and a short `definition` of what those who hold it believe, not whether they're right. Michael or Dan approves a definition before it merges. The Lexicon is for the site's AI and on no page (`tests/e2e/lexicon.spec.ts` looks for it in the built site); no prompt holds it yet (#423).
+**To add a term** to the Lexicon, `src/content/lexicon.ts`: the `term`, its other `forms` ("post-mill"), the `mishearings` a raw Transcript has written for it, and a short `definition` of what those who hold it believe, not whether they're right. Michael or Dan approves a definition before it merges. The Lexicon is for the site's AI and on no page (`tests/e2e/lexicon.spec.ts` looks for it in the built site); both of the writer's prompts hold it whole, so a change to it changes them.
 
 ## The eval
 
-`npm run writer-eval -- <model> [<model> …]` has each model named do both jobs on Episodes 1 to 3, through the writer's own prompts and guards, and scores them. Run it by hand before changing a job's model (`JOBS` in `src/lib/claude.ts`) or a prompt, never in CI. It saves nothing to the `transcripts` branch.
+`npm run writer-eval -- <model> [<model> …]` has each model named do both jobs on Episodes 1 to 3, and the writing alone for Episode 4 and Drive Time with Dan, through the writer's own prompts and guards, and scores them. Run it by hand before changing a job's model (`JOBS` in `src/lib/claude.ts`) or a prompt, never in CI. It saves nothing to the `transcripts` branch.
 
 **It costs money.** It prints an estimate for each model and goes on only at a typed `yes`; with no keyboard, as under Claude Code or its `!` prefix, it stops at the estimate, so a Jester runs it in their own terminal. Check the prices in `src/lib/model-prices.ts` (`PRICES`) against Anthropic's first. It then asks for the key, hidden, and reads none from the environment: one exported in a terminal reaches every program started there, Claude Code included.
 
 **Its key** is one of your own, not the repository's. Make it as the Workspace, Spend limit and Create key stages of `scripts/anthropic-key-wizard.sh` say, which describe the Console's screens, with these differences: a workspace named `Writer eval`, limited to about twice the estimate, which guesses at how long each model thinks; your own computer as where the code runs; and an expiry of a few days. Delete it after.
 
-**What it's given** (`scripts/writer-eval-episodes.ts`): for the cleanup, each Transcript as Whisper made it, and for the writing the one Michael then corrected by hand, so no model's writing suffers for its cleanup. Both are read from the `transcripts` branch's history (`scripts/fetch.sh origin transcripts`).
+**What it's given** (`scripts/writer-eval-episodes.ts`): for the cleanup, each Transcript as Whisper made it, and for the writing the one Michael then corrected by hand, so no model's writing suffers for its cleanup. Nobody corrected Episode 4's or Drive Time's from the start, so those two are written from their cleaned Transcripts and no cleanup is scored on them. Both are read from the `transcripts` branch's history (`scripts/fetch.sh origin transcripts`).
 
 **What it prints** is counts, and why a model gave no answer, safe to post:
 
 - **Misheard fixed**: of the names and terms Whisper got wrong, how many are now right.
 - **Um and uh kept**, **Like and you know kept**: the fillers left of those said. The guard passes a cleanup that drops them; the prompt forbids it.
 - **Cues to read**: those with 4 words or more changed, where an invented sentence would be. A good fix of a badly misheard line lands here too.
-- **Names not said**: names from `SPELLINGS` put where nobody said them. Nobody says Stańczyk in these Episodes, so this is all the eval can check of that name.
+- **Names not said**: names the prompt gives to spell, put where nobody said them. Nobody says Stańczyk in these Episodes, so this is all the eval can check of that name.
+- **Allusions found**: of the allusions listed in `scripts/writer-eval-episodes.ts`, how many got a Margin note.
+- **King's Word named**: of the Episodes that close with one, how many Show notes name its chapter. One made up for an Episode without any is for the judge, and a reader, to find.
+- **Show notes words** and **paragraphs**, Episode by Episode, and the **American spellings** left in what was written.
 - **Judge's findings**: what another model, the same one for all, says the writing holds against the prompt's rules: an invented fact, quotation or verse, a verdict, a view nobody states, a wrong credit, a family name, someone's health. It can be wrong both ways, and it is the model that now does both jobs (Opus 5.6), so there it reads its own work: it points a reader at places and doesn't replace one. Its own cost is in the estimate, and on a line under the tables.
 
 A line under the tables says when a model declined and another was tried in its place (`fallbackNote`): those scores aren't its own. Another says why a model gave no answer (`unansweredNote`), so its "failed" isn't read as bad writing.

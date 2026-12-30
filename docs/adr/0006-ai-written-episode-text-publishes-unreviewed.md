@@ -9,6 +9,8 @@ Once #318 is built, each new Episode, and Episodes 1 to 3 once, will get a clean
 
 The AI points to what was said and never says what anyone meant: it adds no Scripture, quotation, verdict, or position that the Feed notes or Transcript don't hold. Code can check a Margin note's passage against the Transcript, but not a rewritten sentence, so that risk is accepted; deleting an Episode's saved output makes the next feed check write it again.
 
+_(Since #423, 2026-12-29: a Scripture note may also point to a passage somebody plainly alludes to, once code finds enough of its distinctive words said together. It still adds no Scripture nobody used.)_
+
 Scripture is the ESV's (docs/spec.md), and the ESV API's terms (api.esv.org, read 2026-12-14) shape the design: its text "may not be used, accessed, or processed by any artificial intelligence (AI) system", a site may store no more than 500 verses or half a book, each page showing its text links to www.esv.org, and the site must stay non-commercial. So the model only names references; plain code fetches the passage to check it, and a visitor's tap fetches it to show, through the Worker, which holds the key. Verse text is never stored in a page. Transcripts the model cleans can hold ESV wording a Jester read aloud; we read the term as about the API's text, and if Crossway disagrees, the quoted verses are blanked before the cleanup call.
 
 ## Considered Options

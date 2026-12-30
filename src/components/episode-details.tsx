@@ -115,7 +115,8 @@ export function EpisodeDetails({
 
       <FleuronRule />
 
-      {transcript && transcript.chapters.length > 0 && (
+      {/* A single Chapter would only repeat Play. */}
+      {transcript && transcript.chapters.length > 1 && (
         <EpisodeChapters
           episode={playable}
           path={episodePath(episode)}

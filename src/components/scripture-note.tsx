@@ -17,8 +17,8 @@ const loadPanel = () => import("./passage-panel");
 const PassagePanel = lazy(loadPanel);
 
 /**
- * A Scripture Margin note: the passage a speaker quotes or names. A tap opens
- * the passage panel.
+ * A Scripture Margin note: the passage a speaker quotes, names or alludes to. A
+ * tap opens the passage panel.
  */
 export function ScriptureNote({ note, copy, inline = false }: Props) {
   return (

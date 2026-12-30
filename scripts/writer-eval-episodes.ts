@@ -1,21 +1,25 @@
-// Episodes 1 to 3 as the Episode writer's eval gives them to each model
-// (src/lib/writer-eval.ts): the Feed notes, which names Whisper misheard, and
-// which commits of the `transcripts` branch hold each Transcript before and
-// after Michael corrected it by hand. The Transcripts stay on that branch,
-// since they name the Jesters' families; this file mustn't.
+// The Episodes the Episode writer's eval gives each model
+// (src/lib/writer-eval.ts): the Feed notes, what a good answer holds, and which
+// commits of the `transcripts` branch hold each Transcript. Episodes 1 to 3 do
+// both jobs, since Michael corrected those Transcripts by hand from Whisper's.
+// Episode 4 and Drive Time with Dan are only written for, from their cleaned
+// Transcripts. The Transcripts stay on that branch, since they name the
+// Jesters' families; this file mustn't.
 import { execFileSync } from "node:child_process";
-import { transcriptFileName } from "@/lib/transcript";
+import { cleanedFileName, transcriptFileName } from "@/lib/transcript";
 import type { EvalEpisode, Misheard } from "@/lib/writer-eval";
 
 // The commit before "Correct Transcripts for Episodes 1–3", and that one.
 const RAW = "50bf257e4a5b05f0b21c3bd65434c2ef5d99a86c";
 const CORRECTED = "f8fcffa30e94513238fd00f904bb7b3aee64d40a";
+// Holds the raw and the cleaned Transcripts of the two since.
+const CLEANED = "d0b9e20c69454ada26088359321e18c537b2e2be";
 
 type Fixture = Omit<
   EvalEpisode,
   "raw" | "corrected" | "transcriptUrl" | "misheard"
 > & {
-  misheard: readonly Misheard[];
+  misheard: readonly Misheard[] | null;
   // Names that correction missed, as it has them and as they should be.
   stillWrong: readonly (readonly [string, string])[];
 };
@@ -25,7 +29,11 @@ const AMILL = ["amill", "Amill", "a-mill", "A-mill"] as const;
 const FIXTURES: readonly Fixture[] = [
   {
     guid: "https://api.spreaker.com/episode/76161078",
-    number: 1,
+    label: "Episode 1",
+    type: "full",
+    durationSeconds: 1763,
+    allusions: [],
+    kingsWord: "John 3:30",
     title: "Celebrity Pastors",
     publishedAt: new Date("2026-11-03T20:22:01Z"),
     feedNotesHtml:
@@ -45,7 +53,11 @@ const FIXTURES: readonly Fixture[] = [
   },
   {
     guid: "https://api.spreaker.com/episode/76577797",
-    number: 2,
+    label: "Episode 2",
+    type: "full",
+    durationSeconds: 2782,
+    allusions: [],
+    kingsWord: "2 Timothy 4",
     title: "Politics in the Pulpit",
     publishedAt: new Date("2026-11-25T04:02:53Z"),
     feedNotesHtml:
@@ -66,7 +78,14 @@ const FIXTURES: readonly Fixture[] = [
   },
   {
     guid: "https://api.spreaker.com/episode/76843157",
-    number: 3,
+    label: "Episode 3",
+    type: "full",
+    durationSeconds: 2601,
+    allusions: [
+      { at: 1397, chapter: "Hosea 4" },
+      { at: 2310, chapter: "Hosea 4" },
+    ],
+    kingsWord: "2 Peter 3",
     title: "Theology Matters",
     publishedAt: new Date("2026-12-04T13:30:02Z"),
     feedNotesHtml:
@@ -92,18 +111,45 @@ const FIXTURES: readonly Fixture[] = [
       ["Ian Murray", "Iain Murray"],
     ],
   },
+  {
+    guid: "https://api.spreaker.com/episode/77142772",
+    label: "Episode 4",
+    title: "A Bunch of Babies",
+    type: "full",
+    durationSeconds: 2334,
+    publishedAt: new Date("2026-12-18T23:56:04Z"),
+    feedNotesHtml:
+      'According to a <b><a href="https://t.co/XMHfN5NN2S" target="_blank" rel="noopener noreferrer">new study</a></b>, most never-married young adults still want to get married eventually, but when weighing life satisfaction, they rank a fulfilling career, finances, and homeownership well ahead of having children. In fact, many think having children will reduce their life satisfaction. <br /><br />This thinking seems to have also infiltrated the Church. How should we respond? Why even have kids in the first place?',
+    allusions: [{ at: 882.26, chapter: "Psalm 127" }],
+    kingsWord: "Isaiah 9",
+    misheard: null,
+    stillWrong: [],
+  },
+  {
+    guid: "https://api.spreaker.com/episode/77222686",
+    label: "Drive Time with Dan",
+    title: "Drive Time with Dan",
+    type: "bonus",
+    durationSeconds: 317,
+    publishedAt: new Date("2026-12-25T13:00:02Z"),
+    feedNotesHtml:
+      "We gave Dan a mic to record in his car. I guess we'll see how this goes. <br /><br />Merry Christmas!",
+    allusions: [],
+    kingsWord: null,
+    misheard: null,
+    stillWrong: [],
+  },
 ];
 
-function transcriptAt(commit: string, guid: string): string {
+function fileAt(commit: string, fileName: string): string {
   try {
-    return execFileSync(
-      "git",
-      ["show", `${commit}:${transcriptFileName(guid)}`],
-      { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }
-    );
+    return execFileSync("git", ["show", `${commit}:${fileName}`], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
   } catch (cause: unknown) {
     throw new Error(
-      `Can't read the Transcript of ${guid} at ${commit}: run scripts/fetch.sh origin transcripts`,
+      `Can't read ${fileName} at ${commit}: run scripts/fetch.sh origin transcripts`,
       { cause }
     );
   }
@@ -111,17 +157,22 @@ function transcriptAt(commit: string, guid: string): string {
 
 export function evalEpisodes(): EvalEpisode[] {
   return FIXTURES.map(({ stillWrong, ...fixture }) => {
-    let corrected = transcriptAt(CORRECTED, fixture.guid);
+    const { guid, misheard, label } = fixture;
+    const rawFile = transcriptFileName(guid);
+    let corrected =
+      misheard === null
+        ? fileAt(CLEANED, cleanedFileName(guid))
+        : fileAt(CORRECTED, rawFile);
     for (const [wrong, right] of stillWrong) {
       if (!corrected.includes(wrong)) {
-        throw new Error(`"${wrong}" isn't in Episode ${fixture.number}`);
+        throw new Error(`"${wrong}" isn't in ${label}`);
       }
       corrected = corrected.split(wrong).join(right);
     }
     return {
       ...fixture,
       transcriptUrl: null,
-      raw: transcriptAt(RAW, fixture.guid),
+      raw: fileAt(misheard === null ? CLEANED : RAW, rawFile),
       corrected,
     };
   });

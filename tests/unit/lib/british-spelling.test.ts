@@ -58,6 +58,17 @@ describe("americanSpellings", () => {
     ).toEqual([]);
   });
 
+  it("tells practice as a question's subject from what somebody does", () => {
+    expect(
+      british("You can practice daily, and a fool should practice his fall.")
+    ).toEqual(["practise", "practise"]);
+    expect(
+      british(
+        "Can practice make perfect? How could practice hurt? So will practice help?"
+      )
+    ).toEqual([]);
+  });
+
   it.each([
     "The king will license a fool, and no one else may license him.",
     "Should the church license preachers? The bishops license some.",

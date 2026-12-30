@@ -1,6 +1,7 @@
+import { americanSpellings, type AmericanSpelling } from "./british-spelling";
 import { booksSaved, type SavedBook } from "./book-cards";
 import { chaptersSaved, type Chapter } from "./chapters";
-import type { Episode } from "./feed";
+import { feedNotesText, type Episode } from "./feed";
 import { joined } from "./joined";
 import { marginNotesSaved, type MarginNote } from "./margin-notes";
 import { oneLine } from "./one-line";
@@ -149,6 +150,27 @@ export async function loadPieces(
     }
   }
   return found;
+}
+
+// The American spellings in the words AI wrote: the Recap, the Show notes but
+// for the names in their Margin notes, and the Chapters' titles. A person may
+// mend one; no code does, and none fails a piece (#423).
+export function americanSpellingsIn({
+  recap,
+  showNotes,
+  chapters,
+}: EpisodePieces): AmericanSpelling[] {
+  return [
+    recap?.status === "written" ? recap.text : "",
+    showNotes?.status === "written"
+      ? feedNotesText(
+          showNotes.text.replace(/<span data-note[^>]*>.*?<\/span>/g, "")
+        )
+      : "",
+    ...(chapters?.status === "written"
+      ? chapters.chapters.map(({ title }) => title)
+      : []),
+  ].flatMap(americanSpellings);
 }
 
 export function parsePieces(fileName: string, text: string): EpisodePieces {

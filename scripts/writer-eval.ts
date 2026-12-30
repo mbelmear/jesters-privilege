@@ -10,15 +10,12 @@
 // families.
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { content } from "@/content";
-import { droppedLinks } from "@/content/dropped-links";
 import { site } from "@/content/site";
 import { claudeModel } from "@/lib/claude";
 import { fetchWithTimeout } from "@/lib/download";
-import { SPELLINGS } from "@/lib/hard-names";
 import { runWriterEval, siteLookup } from "@/lib/writer-eval";
-import { recapRules } from "./recap-rules";
 import { askHidden, askYes, hasKeyboard } from "./typed-input";
+import { writerCopy } from "./writer-copy";
 import { evalEpisodes } from "./writer-eval-episodes";
 
 const now = new Date();
@@ -50,12 +47,7 @@ runWriterEval(
     log: (line) => console.log(line),
     now,
   },
-  {
-    voiceGuide: content.voiceGuide,
-    ...recapRules,
-    droppedLinks,
-    spellings: SPELLINGS,
-  }
+  writerCopy
 ).then(
   (code) => {
     process.exitCode = code;

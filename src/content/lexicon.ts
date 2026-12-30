@@ -2,7 +2,8 @@ import type { LexiconEntry } from "@/lib/lexicon";
 
 // The Lexicon (GLOSSARY.md): the theological terms the show uses, for the AI
 // that writes for the site and never for a page, so it stays out of `content`
-// (index.ts). No prompt holds it yet: #423 puts it in the Episode writer's.
+// (index.ts). Both of the Episode writer's prompts hold it
+// (scripts/writer-copy.ts).
 //
 // To add a term (docs/episode-writer.md, Person cards and the Lexicon): define
 // it neutrally, as those who hold the view would, without saying whether
