@@ -1,8 +1,8 @@
-// The Episode writer's eval: has each model named clean and write Episodes 1
-// to 3, and scores them (src/lib/writer-eval.ts). It costs money, so it prints
-// an estimate and asks before spending; with no keyboard, as in Claude Code, it
-// stops at the estimate.
-// Usage (docs/episode-writer.md, The eval, says how to read what it saves):
+// The Episode writer's eval: has each model named do the writer's work on live
+// Episodes (writer-eval-episodes.ts), and scores it (src/lib/writer-eval.ts).
+// It costs money, so it prints an estimate and asks before spending; with no
+// keyboard, as in Claude Code, it stops at the estimate. Usage
+// (docs/episode-writer.md, The eval, says how to read what it saves):
 //   npm run writer-eval -- <model> [<model> …]
 // It asks for the key that pays, and reads none from the environment: a key
 // exported in a terminal reaches every program started there. What the models

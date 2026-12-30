@@ -14,7 +14,7 @@ import {
 import { errorMessage, type Fetch } from "./download";
 import type { FeedSnapshot } from "./episode-feed";
 import { episodePath } from "./episode-path";
-import type { EpisodePieces } from "./episode-pieces";
+import { NOTES_IN_TEXT, type EpisodePieces } from "./episode-pieces";
 import { PIECE_WORDS, WRITING_PIECES } from "./episode-writer";
 import { parseFeed } from "./feed";
 import { noteName, type MarginNote } from "./margin-notes";
@@ -106,7 +106,7 @@ function partsOf(
       // Between its Margin notes, which the page writes out its own way.
       return pieces.showNotes?.status === "written"
         ? pieces.showNotes.text
-            .split(/<span data-note[^>]*>.*?<\/span>/)
+            .split(NOTES_IN_TEXT)
             .map((html) => inText(html, bareHtml(html)))
         : [];
     case "chapters": {

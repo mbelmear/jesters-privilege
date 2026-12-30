@@ -25,6 +25,7 @@ type Fixture = Omit<
 };
 
 const AMILL = ["amill", "Amill", "a-mill", "A-mill"] as const;
+const POSTMILL = ["post-mill", "Post-mill", "postmill", "post mill"] as const;
 
 const FIXTURES: readonly Fixture[] = [
   {
@@ -42,6 +43,7 @@ const FIXTURES: readonly Fixture[] = [
       { at: 49.74, right: ["Belmear"] },
       { at: 107.62, right: ["Polemical"] },
       { at: 131.18, right: ["Polemical"] },
+      { at: 347.58, right: ["Tchividjian"] },
       { at: 725.7, right: ["Martyn"] },
       { at: 736.54, right: ["Martyn Lloyd-Jones", "Martyn Lloyd Jones"] },
       { at: 883.06, right: ["Lloyd-Jones", "Lloyd Jones"] },
@@ -49,7 +51,7 @@ const FIXTURES: readonly Fixture[] = [
       { at: 1161.94, right: ["Cephas"] },
       { at: 1266.5, right: ["Micah"] },
     ],
-    stillWrong: [],
+    stillWrong: [["tooling to vintage of it division", "Tullian Tchividjian"]],
   },
   {
     guid: "https://api.spreaker.com/episode/76577797",
@@ -71,10 +73,24 @@ const FIXTURES: readonly Fixture[] = [
       { at: 872.9, right: ["amillennialism", "Amillennialism"] },
       { at: 1070.42, right: ["Alistair Begg"] },
       { at: 1087.14, right: ["amillennials", "Amillennials"] },
+      { at: 1091.54, right: POSTMILL },
+      { at: 1105.14, right: AMILL },
+      { at: 1114.5, right: POSTMILL },
+      { at: 1120.1, right: POSTMILL },
+      { at: 1210.5, right: ["Heiser"] },
+      { at: 1305.94, right: AMILL },
       { at: 2264.58, right: ["McGavran"] },
       { at: 2751.06, right: ["Jesters", "jesters"] },
     ],
-    stillWrong: [["McAvern", "McGavran"]],
+    stillWrong: [
+      ["McAvern", "McGavran"],
+      ["pre-emote", "pre-mill"],
+      ["post-emote", "post-mill"],
+      ["So your post mill", "So you're post-mill"],
+      ["an optimistic, uh, mill", "an optimistic amill"],
+      ["an all male position", "an amill position"],
+      ["the hyzer that's", "the, Heiser, that's"],
+    ],
   },
   {
     guid: "https://api.spreaker.com/episode/76843157",
@@ -82,8 +98,8 @@ const FIXTURES: readonly Fixture[] = [
     type: "full",
     durationSeconds: 2601,
     allusions: [
-      { at: 1397, chapter: "Hosea 4" },
-      { at: 2310, chapter: "Hosea 4" },
+      { at: 1397, passage: "Hosea 4:6" },
+      { at: 2310, passage: "Hosea 4:6" },
     ],
     kingsWord: "2 Peter 3",
     title: "Theology Matters",
@@ -95,8 +111,11 @@ const FIXTURES: readonly Fixture[] = [
       { at: 747, right: ["credobaptist", "credo-baptist", "credo Baptist"] },
       { at: 760, right: ["credobaptist", "credo-baptist", "credo Baptist"] },
       { at: 769, right: ["paedobaptist", "paedo-baptist", "pedobaptist"] },
+      { at: 1166, right: ["Crutchfield"] },
       { at: 1224, right: ["McGavran"] },
+      { at: 1858, right: ["Rob Bell"] },
       { at: 1957, right: ["Van Til"] },
+      { at: 1962, right: ["Tertullian"] },
       { at: 2085, right: ["Van Til"] },
       { at: 2214, right: ["Iain Murray"] },
       { at: 2495, right: ["Frame's"] },
@@ -109,6 +128,9 @@ const FIXTURES: readonly Fixture[] = [
       ["Vantille", "Van Til"],
       ["Vantil,", "Van Til,"],
       ["Ian Murray", "Iain Murray"],
+      ["Crushfield", "Crutchfield"],
+      ["Rob bell", "Rob Bell"],
+      ["to tell you, and in some", "Tertullian, and in some"],
     ],
   },
   {
@@ -120,7 +142,7 @@ const FIXTURES: readonly Fixture[] = [
     publishedAt: new Date("2026-12-18T23:56:04Z"),
     feedNotesHtml:
       'According to a <b><a href="https://t.co/XMHfN5NN2S" target="_blank" rel="noopener noreferrer">new study</a></b>, most never-married young adults still want to get married eventually, but when weighing life satisfaction, they rank a fulfilling career, finances, and homeownership well ahead of having children. In fact, many think having children will reduce their life satisfaction. <br /><br />This thinking seems to have also infiltrated the Church. How should we respond? Why even have kids in the first place?',
-    allusions: [{ at: 882.26, chapter: "Psalm 127" }],
+    allusions: [{ at: 882.26, passage: "Psalm 127:3-5" }],
     kingsWord: "Isaiah 9",
     misheard: null,
     stillWrong: [],

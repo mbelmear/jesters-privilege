@@ -30,12 +30,13 @@ const AVOIDED: [RegExp, string][] = [
   [/\b(?:feed's show|spreaker(?:'s)?(?: show)?) notes\b/i, "Feed notes"],
 ];
 
-// GLOSSARY.md names them to avoid them, and allusions.ts lists the Bible's
-// commonest words ("the Lord of hosts").
+// GLOSSARY.md names them to avoid them, and the other two list the
+// Bible's words ("the Lord of hosts").
 const LEFT_AS_WRITTEN = [
   "GLOSSARY.md",
   "package-lock.json",
   "src/lib/allusions.ts",
+  "src/lib/scripture-words.ts",
   "tests/unit/glossary-terms.test.ts",
 ];
 

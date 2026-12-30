@@ -9,27 +9,31 @@
 // out on 2026-12-29, against every verse of the World English Bible, which is
 // in the public domain: no ESV text was read to make it (ADR 0006).
 
+import { FAMILIAR_IN_SCRIPTURE } from "./scripture-words";
+
 // How many words in a row of speech may hold an echo, and how many words of the
 // passage it may come from.
 const SPOKEN_STRETCH = 15;
 const PASSAGE_STRETCH = 30;
-// How many distinctive words both must hold, or two said this close together,
-// as in "lack of knowledge" and "a quiver full of arrows".
+// How many distinctive words both must hold.
 const SHARED = 3;
+// Or two, said this close together (`isPhrase`).
 const SIDE_BY_SIDE = 3;
+
+type Place = { word: string; at: number };
 
 /** Both as `words` (src/lib/margin-notes.ts) gives them, without numbers. */
 export function isEchoed(
   passage: readonly string[],
   spoken: readonly string[]
 ): boolean {
-  const common = commonWords();
-  const places = (text: readonly string[]) =>
+  const { common } = wordLists();
+  const places = (text: readonly string[]): Place[] =>
     text.flatMap((word, at) => (common.has(word) ? [] : [{ word, at }]));
   const said = places(spoken);
   const written = places(passage);
-  // Each word of the passage starts a stretch of it, and each word said that
-  // the stretch holds starts one of speech.
+  // Each distinctive word of the passage starts a stretch of it, and each of
+  // that stretch's words said starts one of speech.
   return written.some(({ at: start }) => {
     const stretch = new Set(
       written
@@ -38,28 +42,61 @@ export function isEchoed(
     );
     const shared = said.filter(({ word }) => stretch.has(word));
     return shared.some((first) => {
-      const others = (within: number) =>
-        new Set(
-          shared
-            .filter(({ at }) => at >= first.at && at <= first.at + within)
-            .map(({ word }) => word)
-        ).size;
-      return others(SPOKEN_STRETCH - 1) >= SHARED || others(SIDE_BY_SIDE) >= 2;
+      const after = shared.filter(({ at }) => at >= first.at);
+      const near = after.filter(({ at }) => at < first.at + SPOKEN_STRETCH);
+      return (
+        new Set(near.map(({ word }) => word)).size >= SHARED ||
+        after.some((second) => isPhrase(first, second, passage, spoken))
+      );
     });
   });
 }
 
+// Whether two of the passage's words are said as more than two things named
+// together: side by side, not joined by "and" or "or" ("Adam and Eve"), and
+// either in a phrase of the passage's own, three words long ("lack of
+// knowledge"), or with one of them rare in Scripture ("a quiver full of
+// arrows").
+function isPhrase(
+  first: Place,
+  second: Place,
+  passage: readonly string[],
+  spoken: readonly string[]
+): boolean {
+  const apart = second.at - first.at;
+  if (first.word === second.word || apart > SIDE_BY_SIDE) return false;
+  const between = spoken.slice(first.at + 1, second.at);
+  if (between.includes("and") || between.includes("or")) return false;
+  const { familiar } = wordLists();
+  if (!familiar.has(first.word) || !familiar.has(second.word)) return true;
+  // Each run of three words said that holds both.
+  return [2, 1, 0].some((before) => {
+    const from = second.at - before;
+    const run = spoken.slice(from, from + 3);
+    return (
+      from >= 0 &&
+      from <= first.at &&
+      run.length === 3 &&
+      passage.some((_, i) => run.every((word, k) => passage[i + k] === word))
+    );
+  });
+}
+
+type WordLists = { common: ReadonlySet<string>; familiar: ReadonlySet<string> };
+
 // Built when first asked for: a page that imports the guard's module for
 // something else must not ship these.
-let built: ReadonlySet<string> | null = null;
-function commonWords(): ReadonlySet<string> {
-  built ??= new Set(
-    [SCRIPTURE, EVERYDAY, FAITH].flatMap((list) => list.trim().split(/\s+/))
-  );
+let built: WordLists | null = null;
+function wordLists(): WordLists {
+  const listed = (list: string) => list.trim().split(/\s+/);
+  built ??= {
+    common: new Set([SCRIPTURE, EVERYDAY, FAITH].flatMap(listed)),
+    familiar: new Set(listed(FAMILIAR_IN_SCRIPTURE)),
+  };
   return built;
 }
 
-// Words in more than 170 of the World English Bible's 31,102 verses, and a few
+// Words in more than 170 of the World English Bible's 31,103 verses, and a few
 // other translations use as often.
 const SCRIPTURE = `
   a aaron about above abraham according afraid after again against all also
@@ -100,9 +137,9 @@ const SCRIPTURE = `
   written year years yes yet you young your yourself yourselves
 `;
 
-// Everyday words of talk that Scripture uses less: those said 5 times or more
-// in the five Episodes, but for a few a verse is known by ("lack",
-// "knowledge", "arrows"), and others like them.
+// Everyday words of talk that Scripture uses less, chosen by hand from those
+// said most in the five Episodes and others like them. A few a verse is known
+// by are left out, though they're said often ("knowledge", "shepherd").
 const EVERYDAY = `
   able actually add age ago agree ahead already although always amen answer
   anybody anyway appear argue argument arrive arrogant asking authority baby
@@ -149,21 +186,23 @@ const EVERYDAY = `
   worse worthy write wrong wrote yesterday younger
 `;
 
-// The faith's own everyday words, which general theology is made of.
+// The faith's own everyday words, which general theology and talk of how to
+// live are made of.
 const FAITH = `
-  almighty apostle apostles baptise baptism baptize baptized believer
-  believers bible blessing blessings christian christians church churches
-  confess conversion covenants create created creation creator cross crucified
-  disciple doctrine doctrines eternal eternity evangelist evangelists
-  everlasting forgave forgive forgiven forgiveness forgives glorify gospel
-  gospels grace gracious heavenly holiness idol justification justified
-  justify kingdoms mediator merciful mercy messiah ministers ministry
-  obedience obedient obey pastor pastors pray prayed prayer prayers praying
-  preach preached preacher preachers preaching prophecy prophetic redeem
-  redeemed redeemer redemption repent repentance repented resurrection
-  righteously salvation sanctification sanctified saved saves savior saviour
-  scripture scriptures sermon sermons sinful sinned sinner sinners sinning
-  spiritual teacher teachers teaches teaching teachings testament theology
-  trinity trust trusted trusting trusts unbelief unbelievers worship worshiped
-  worshiping worshipped worshipping
+  adulterer adultery almighty apostle apostles baptise baptism baptize
+  baptized believer believers bible blessing blessings christian christians
+  church churches confess conversion covenants create created creation creator
+  cross crucified disciple divorce divorced doctrine doctrines eternal
+  eternity evangelist evangelists everlasting forgave forgive forgiven
+  forgiveness forgives glorify gospel gospels grace gracious heavenly holiness
+  husband husbands idol immoral immorality justification justified justify
+  kingdoms marriage marriages married marry mediator merciful mercy messiah
+  ministers ministry obedience obedient obey pastor pastors pray prayed prayer
+  prayers praying preach preached preacher preachers preaching prophecy
+  prophetic redeem redeemed redeemer redemption repent repentance repented
+  resurrection righteously salvation sanctification sanctified saved saves
+  savior saviour scripture scriptures sermon sermons sexual sexually sinful
+  sinned sinner sinners sinning spiritual teacher teachers teaches teaching
+  teachings testament theology trinity trust trusted trusting trusts unbelief
+  unbelievers wives worship worshiped worshiping worshipped worshipping
 `;

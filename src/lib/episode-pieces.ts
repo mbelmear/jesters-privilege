@@ -152,6 +152,9 @@ export async function loadPieces(
   return found;
 }
 
+// Each Margin note in saved Show notes.
+export const NOTES_IN_TEXT = /<span data-note[^>]*>.*?<\/span>/g;
+
 // The American spellings in the words AI wrote: the Recap, the Show notes but
 // for the names in their Margin notes, and the Chapters' titles. A person may
 // mend one; no code does, and none fails a piece (#423).
@@ -163,9 +166,7 @@ export function americanSpellingsIn({
   return [
     recap?.status === "written" ? recap.text : "",
     showNotes?.status === "written"
-      ? feedNotesText(
-          showNotes.text.replace(/<span data-note[^>]*>.*?<\/span>/g, "")
-        )
+      ? feedNotesText(showNotes.text.replace(NOTES_IN_TEXT, ""))
       : "",
     ...(chapters?.status === "written"
       ? chapters.chapters.map(({ title }) => title)

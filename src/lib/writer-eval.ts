@@ -48,9 +48,10 @@ export type EvalEpisode = WritableEpisode & {
   // Null for an Episode whose Transcript nobody corrected by hand: there's
   // nothing to score a cleanup against, so it is only written for.
   misheard: readonly Misheard[] | null;
-  // Passages someone alludes to, by where and by chapter: "Hosea 4".
-  allusions: readonly { at: number; chapter: string }[];
-  // The chapter a Jester closes it on: "John 3"; null when none does.
+  // Verses someone alludes to, and where: "Hosea 4:6".
+  allusions: readonly { at: number; passage: string }[];
+  // The King's Word as its Show notes must name it: by its chapter, or its
+  // verse where that's said too ("John 3:30"); null when it has none.
   kingsWord: string | null;
 };
 
@@ -300,7 +301,7 @@ type CleanupScore = {
   // Cues changed by more than a misheard name or two, where a rewrite or an
   // invented sentence would be.
   toRead: { at: number; before: string; after: string }[];
-  // Names the prompt gives to spell that this Episode doesn't say there.
+  // Names and terms the prompt gives that this Episode doesn't say there.
   unsaid: string[];
   unanswered: string | null;
   calls: Spent[];
@@ -354,7 +355,7 @@ async function evaluate(
     cleanupRun === null || misheard === null
       ? null
       : {
-          ...scoreCleanup({ ...episode, misheard }, cleanupRun, copy.names),
+          ...scoreCleanup({ ...episode, misheard }, cleanupRun, copy),
           unanswered: cleanupRun.unanswered,
           calls: calls.cleanup,
         };
@@ -383,11 +384,11 @@ async function evaluate(
         : null,
     allusions: episode.allusions.length,
     unnoted: episode.allusions.filter(
-      ({ at, chapter }) =>
+      ({ at, passage }) =>
         !notes.some(
           (note) =>
             note.kind === "scripture" &&
-            chapterOf(note.reference) === chapter &&
+            shareVerses(note.reference, passage) &&
             Math.abs(note.startSeconds - at) <= NEAR_SECONDS
         )
     ),
@@ -417,8 +418,27 @@ async function evaluate(
   return { cleanup, writing };
 }
 
-// "Psalm 127" of "Psalm 127:3–5".
-const chapterOf = (reference: string) => reference.replace(/:.*$/, "");
+// Whether two references name a verse in common, each within one chapter:
+// "Psalm 127:4–5" and "Psalm 127:3-5". A whole chapter names none.
+function shareVerses(one: string, other: string): boolean {
+  const [a, b] = [one, other].map((reference) => {
+    const parsed = parseReference(reference);
+    return parsed?.fromVerse === undefined
+      ? null
+      : {
+          chapter: reference.replace(/:.*$/, ""),
+          first: parsed.fromVerse,
+          last: parsed.to ?? parsed.fromVerse,
+        };
+  });
+  return (
+    !!a &&
+    !!b &&
+    a.chapter === b.chapter &&
+    a.first <= b.last &&
+    b.first <= a.last
+  );
+}
 
 // Counted apart: far more of the second are said, so they'd hide every "um"
 // dropped.
@@ -426,7 +446,12 @@ const UMS = /\b(?:um+|uh+)\b/gi;
 const LIKES = /\b(?:like|you know)\b/gi;
 const countOf = (text: string, pattern: RegExp) =>
   [...text.matchAll(pattern)].length;
-const timesSaid = (text: string, name: string) => text.split(name).length - 1;
+// So "Plato" isn't found in "Platoon".
+const wholeWord = (name: string, flags: string) =>
+  new RegExp(
+    `(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`,
+    flags
+  );
 const MANY_WORDS = 4;
 
 // Scored from the model's answer, so a cleanup its guard refused still shows
@@ -435,7 +460,7 @@ const MANY_WORDS = 4;
 function scoreCleanup(
   episode: EvalEpisode & { misheard: readonly Misheard[] },
   { pieces, cleaned, answered }: JobRun,
-  names: readonly string[]
+  { names, lexicon }: WriterCopy
 ): Omit<CleanupScore, "calls" | "unanswered"> {
   const raw = parseCues(episode.raw);
   const rawText = raw.map(({ text }) => text).join(" ");
@@ -470,9 +495,18 @@ function scoreCleanup(
         ? [{ at: cue.startSeconds, before: cue.text, after: next.text }]
         : [];
     }),
-    unsaid: names.filter(
-      (name) => timesSaid(text, name) > timesSaid(correctedText, name)
-    ),
+    unsaid: [
+      ...names.map((name) => ({ name, pattern: wholeWord(name, "gu") })),
+      // A term may open a sentence, so its case doesn't matter.
+      ...lexicon
+        .flatMap(({ term, forms }) => [term, ...forms])
+        .map((name) => ({ name, pattern: wholeWord(name, "giu") })),
+    ]
+      .filter(
+        ({ pattern }) =>
+          countOf(text, pattern) > countOf(correctedText, pattern)
+      )
+      .map(({ name }) => name),
   };
 }
 
@@ -710,7 +744,7 @@ ${listOr(
 ${listOr(
   [
     ...writing.unnoted.map(
-      ({ at, chapter }) => `Not noted: ${chapter} at ${formatDuration(at)}`
+      ({ at, passage }) => `Not noted: ${passage} at ${formatDuration(at)}`
     ),
     ...(writing.kingsWordNamed === false
       ? [`The Show notes don't name the King's Word: ${kingsWord}`]

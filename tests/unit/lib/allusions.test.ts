@@ -4,10 +4,11 @@
 import { checkScriptureNotes } from "@/lib/margin-notes";
 import { parseReference, type FoundPassage } from "@/lib/passage";
 
-// What the guard makes of a note on a passage someone alludes to: neither
-// names nor quotes. The speech is the live Episodes', and the passages are the
-// World English Bible's or the King James's, both in the public domain, since
-// the ESV's text stays out of the repo (ADR 0006).
+// What the guard makes of a note on a passage someone alludes to: neither names
+// nor quotes. Speech with an Episode beside it is that Episode's; the rest is
+// made up, as anyone might say it. The passages are the World English Bible's
+// or the King James's, both in the public domain, since the ESV's text stays
+// out of the repo (ADR 0006).
 const PASSAGES: Record<string, string> = {
   "Hosea 4:6":
     "My people are destroyed for lack of knowledge. Because you have rejected knowledge, I will also reject you, that you may be no priest to me. Because you have forgotten your God’s law, I will also forget your children.",
@@ -23,11 +24,26 @@ const PASSAGES: Record<string, string> = {
     "For the LORD gives wisdom. Out of his mouth comes knowledge and understanding.",
   "Proverbs 22:6":
     "Train up a child in the way he should go, and when he is old he will not depart from it.",
-  "Genesis 41:43":
-    "He made him ride in the second chariot which he had. They cried before him, “Bow the knee!” He set him over all the land of Egypt.",
+  "Ephesians 5:25":
+    "Husbands, love your wives, even as Christ also loved the assembly and gave himself up for her,",
+  "1 Timothy 2:13-14":
+    "For Adam was formed first, then Eve. Adam wasn’t deceived, but the woman, being deceived, has fallen into disobedience;",
+  "Colossians 1:11":
+    "strengthened with all power, according to the might of his glory, for all endurance and perseverance with joy,",
+  "Proverbs 22:2":
+    "The rich and the poor have this in common: The LORD is the maker of them all.",
+  "John 8:41":
+    "You do the works of your father.” They said to him, “We were not born of sexual immorality. We have one Father, God.”",
+  "John 10:16":
+    "I have other sheep which are not of this fold. I must bring them also, and they will hear my voice. They will become one flock with one shepherd.",
+  "1 Peter 5:2":
+    "Shepherd the flock of God which is among you, exercising the oversight, not under compulsion, but voluntarily; not for dishonest gain, but willingly;",
+  "Hosea 4":
+    "My people are destroyed for lack of knowledge. Because you have rejected knowledge, I will also reject you, that you may be no priest to me.",
 };
 
-// A passage as the ESV API finds it.
+// Made up in the shape esvLookup (src/worker/adapters.ts) returns, around the
+// wording above.
 function found(reference: string): FoundPassage | null {
   const text = PASSAGES[reference];
   const asked = parseReference(reference);
@@ -37,7 +53,11 @@ function found(reference: string): FoundPassage | null {
     reference,
     html: `<p><b class="chapter-num">${from}:${fromVerse}&nbsp;</b>${text} (ESV)</p>`,
     first: { chapter: from, verse: fromVerse },
-    last: { chapter: from, verse: to ?? fromVerse },
+    // A whole chapter's last verse, here Hosea 4's.
+    last: {
+      chapter: from,
+      verse: asked.fromVerse === undefined ? 19 : (to ?? fromVerse),
+    },
   };
 }
 
@@ -85,6 +105,11 @@ describe("a passage alluded to", () => {
         "I think that's a loose translation.",
       ],
     ],
+    [
+      "quoted in a few of its own words (Episode 1, 27:43)",
+      "1 Peter 5:2",
+      ["Just shepherd your own flock.", "Shepherd the flock, he says."],
+    ],
   ])("is kept when %s", async (_, reference, said) => {
     expect(await keeps(reference, ...said)).toBe(true);
   });
@@ -127,6 +152,41 @@ describe("a passage alluded to", () => {
       "one word of it, however rare",
       "Psalm 127:3-5",
       ["Robin Hood had a quiver, and a quiver is handy."],
+    ],
+    [
+      "husbands and wives in general",
+      "Ephesians 5:25",
+      ["Husbands and wives should pray together."],
+    ],
+    [
+      "two people named together",
+      "1 Timothy 2:13-14",
+      ["Adam and Eve were real people in a real garden."],
+    ],
+    [
+      "two virtues named together",
+      "Colossians 1:11",
+      ["Joy and endurance are hard for me."],
+    ],
+    [
+      "two opposites named together",
+      "Proverbs 22:2",
+      ["The church has rich and poor people in it."],
+    ],
+    [
+      "a sin named",
+      "John 8:41",
+      ["Sexual immorality and adultery are serious sins."],
+    ],
+    [
+      "a passage with the same picture as the right one (Episode 1, 27:43)",
+      "John 10:16",
+      ["Just shepherd your own flock.", "Shepherd the flock, he says."],
+    ],
+    [
+      "a whole chapter, when only a verse of it is echoed",
+      "Hosea 4",
+      ["My people perish for lack of knowledge."],
     ],
     ["unrelated speech", "Hosea 4:6", ["I signed a petition about Walmart."]],
   ])("is left out for %s", async (_, reference, said) => {

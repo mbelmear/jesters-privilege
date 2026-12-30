@@ -174,12 +174,12 @@ const FAMILIES: readonly Family[] = [
     ),
     (word) => word.replace(/s(?=e$)/i, "c"),
   ],
-  // To practise follows who does it ("we practice what we preach"), or "can"
-  // and its like after who does it ("you can practice"), since a question puts
-  // the noun there ("Can practice make perfect?"). "To practice" gets past,
-  // since it is often the noun ("the key to practice").
+  // To practise follows who does it ("we practice what we preach"), with "can"
+  // and its like between only where that's a pronoun ("you can practice"): a
+  // question puts the noun there ("What time will practice start?"). "To
+  // practice" gets past, since it is often the noun ("the key to practice").
   [
-    /(?<=\b(?:I|we|you|they|who|don['’]t) |\b(?!(?:and|but|how|or|so|then|what|when|where|why|yet) )[\w'’]+ (?:can|could|should|must|will|would) )practice(?= \w)/gi,
+    /(?<=\b(?:I|we|you|they|who|don['’]t) |\b(?:I|we|you|he|she|they|who) (?:can|could|should|must|will|would) )practice(?= \w)/gi,
     (word) => word.replace(/ce$/i, "se"),
   ],
 ];

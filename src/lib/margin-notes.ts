@@ -345,7 +345,7 @@ async function checkNote(
   const near = words(nearText(cues, at));
   if (
     !isSaidAloud(found.reference, asEsv ?? reference, near) &&
-    !isQuotedOrEchoed(found, near)
+    !isQuotedOrEchoed(found, near, namesVerses(reference, found))
   ) {
     return {
       reason: "it isn't said aloud there, nor are its words quoted or echoed",
@@ -524,19 +524,30 @@ function isSaidAloud(
 }
 
 // Whether `near` quotes the passage, QUOTED_WORDS of its words in a row or all
-// of a shorter one, or echoes it (`isEchoed`, src/lib/allusions.ts). Verse
-// numbers and Crossway's "(ESV)" aren't words of it.
+// of a shorter one, or echoes it (`isEchoed`, src/lib/allusions.ts), which
+// counts only when the reference says which verses it means. Verse numbers and
+// Crossway's "(ESV)" aren't words of it.
 function isQuotedOrEchoed(
   { html }: FoundPassage,
-  near: readonly string[]
+  near: readonly string[],
+  ofVerses: boolean
 ): boolean {
   const passage = words(textContent(parseDocument(html))).filter(
     (word) => !/\d/.test(word)
   );
   if (passage.at(-1) === "esv") passage.pop();
   const spoken = near.filter((word) => !/\d/.test(word));
-  return isQuoted(passage, spoken) || isEchoed(passage, spoken);
+  return isQuoted(passage, spoken) || (ofVerses && isEchoed(passage, spoken));
 }
+
+// Whether a reference names verses, not whole chapters: "Hosea 4:6", or
+// "Jude 3" in a book of one chapter, where the ESV finds that verse alone.
+const namesVerses = (
+  { from, fromVerse, to }: Reference,
+  { first, last }: FoundPassage
+) =>
+  fromVerse !== undefined ||
+  (last.chapter === 1 && first.verse === from && last.verse === (to ?? from));
 
 function isQuoted(
   passage: readonly string[],

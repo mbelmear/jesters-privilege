@@ -242,8 +242,8 @@ describe("runWriterEval", () => {
     const alluding: EvalEpisode = {
       ...episode,
       allusions: [
-        { at: 4, chapter: "1 Kings 18" },
-        { at: 4, chapter: "Hosea 4" },
+        { at: 4, passage: "1 Kings 18:26-28" },
+        { at: 4, passage: "1 Kings 18:40" },
       ],
       kingsWord: "1 Kings 18",
     };
@@ -274,7 +274,7 @@ describe("runWriterEval", () => {
       "American spellings": "2",
     });
     const page = files[`${OPUS}/episode-2.md`];
-    expect(page).toContain("Not noted: Hosea 4 at 0:04");
+    expect(page).toContain("Not noted: 1 Kings 18:40 at 0:04");
     expect(page).toContain(
       "The Show notes don't name the King's Word: 2 Peter 3"
     );
@@ -331,6 +331,38 @@ describe("runWriterEval", () => {
     expect(page).toContain("more than 10%");
     expect(page).toContain("Missed: Van Til at 0 seconds");
     expect(page).toContain("as Stańczyk would have wanted us to");
+  });
+
+  it("counts names and terms nobody said, as whole words, and none the raw Transcript's hearing hid", async () => {
+    const said = vtt("um we watched Platoon you know", ...RAW.slice(1));
+    const heard = {
+      ...episode,
+      raw: said,
+      corrected: said,
+      misheard: [],
+    };
+    const known = {
+      ...copy,
+      names: ["Plato", "Van Til"],
+      lexicon: [
+        {
+          term: "amillennialism",
+          forms: ["amill"],
+          mishearings: [],
+          definition: "A view.",
+        },
+      ],
+    };
+    const unsaid = async (first: string) => {
+      const { io, files } = evalOf({
+        cleanup: madeUp(cues([first, ...RAW.slice(1)])),
+      });
+      await runWriterEval([OPUS], [heard], io, known);
+      return tables(files["results.md"])[1]?.["Names not said"];
+    };
+    expect(await unsaid("um we watched Platoon you know")).toBe("0");
+    expect(await unsaid("um we watched Plato you know")).toBe("1");
+    expect(await unsaid("um we watched Amillennialism you know")).toBe("1");
   });
 
   it("counts a cleanup Claude never gave as a failure, not as a perfect one", async () => {

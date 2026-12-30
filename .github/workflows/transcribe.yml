@@ -58,6 +58,7 @@ on:
       - src/lib/model-prices.ts
       - src/lib/margin-notes.ts
       - src/lib/allusions.ts
+      - src/lib/scripture-words.ts
       - src/lib/book-cards.ts
       - src/lib/passage.ts
       - src/worker/adapters.ts

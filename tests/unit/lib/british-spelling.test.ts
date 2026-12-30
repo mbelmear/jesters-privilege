@@ -60,11 +60,16 @@ describe("americanSpellings", () => {
 
   it("tells practice as a question's subject from what somebody does", () => {
     expect(
-      british("You can practice daily, and a fool should practice his fall.")
+      british("You can practice daily, and I should practice my fall.")
     ).toEqual(["practise", "practise"]);
     expect(
       british(
         "Can practice make perfect? How could practice hurt? So will practice help?"
+      )
+    ).toEqual([]);
+    expect(
+      british(
+        "What time will practice start? What good will practice do you? How much could practice help? What else can practice teach us? Daily practice can't hurt, nor will practice, prayer or patience."
       )
     ).toEqual([]);
   });
