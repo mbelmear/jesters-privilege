@@ -366,6 +366,26 @@ describe("EpisodeDetails", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("doesn't list a single Chapter, which repeats Play, but heads the Transcript with it", () => {
+    renderEpisode(["1"], {
+      transcript: {
+        cleaned: false,
+        chapters: [{ startSeconds: 0, title: "One long thought" }],
+        notes: [],
+        paragraphs: [{ startSeconds: 0, text: "Welcome." }],
+      },
+    });
+    expect(
+      screen.queryByRole("region", { name: "Chapters" })
+    ).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole("region", { name: "Transcript" })).getByRole(
+        "heading",
+        { name: "One long thought" }
+      )
+    ).toBeInTheDocument();
+  });
+
   it("has no Transcript section for an Episode without one", () => {
     renderEpisode(["1"]);
     expect(

@@ -266,7 +266,7 @@ describe("createEpisodeFeed", () => {
       [`${encodeURIComponent(guid)}.json`]: text,
     });
     const showNotes = { status: "written", text: "<p>Notes.</p>" };
-    const chapters = { status: "failed", reason: "there are 3, not 4 to 8" };
+    const chapters = { status: "failed", reason: "there are 21, more than 20" };
     const marginNotes = { status: "written", notes: [] };
     const bookCards = { status: "written", books: [] };
     const written = (text: string) =>
@@ -656,6 +656,39 @@ describe("createEpisodeFeed", () => {
     });
   });
 
+  it("names the American spellings in what AI wrote, and shows it as it is", async () => {
+    const file = encodeURIComponent(SAVED);
+    const warn = jest.fn<void, [string]>();
+    const { store } = memoryFiles();
+    const text =
+      '<p>Dan honors <span data-note="book">Center Stage</span>.</p><p>Two.</p><p>Three.</p>';
+    const source = memorySource({
+      saved: {
+        [`${file}.vtt`]: "WEBVTT\n\n00:00.500 --> 00:01.500\nOne.",
+        [`${file}.json`]: JSON.stringify({
+          recap: { status: "written", text: "A neighbor laughs. So do we." },
+          showNotes: { status: "written", text },
+          chapters: {
+            status: "written",
+            chapters: [{ startSeconds: 0.5, title: "A question of color" }],
+          },
+        }),
+      },
+    });
+    const feed = createEpisodeFeed(source, store, {
+      listen: SHOW,
+      droppedLinks,
+      people: [],
+      warn,
+    });
+    await store.write(await feed.lookUp());
+    expect(warn).toHaveBeenCalledWith(
+      'Episode "Episode 2" has American spellings in its AI-written pieces: neighbor (neighbour), honors (honours), color (colour)'
+    );
+    const { html } = await feed.showNotes({ guid: SAVED });
+    expect(html).toContain("Dan honors");
+  });
+
   describe("each Episode's Chapters", () => {
     // Five short cues, which make one paragraph without any Chapters.
     const FIVE = [
@@ -732,6 +765,13 @@ describe("createEpisodeFeed", () => {
       ]);
     });
 
+    it.each([0, 1, 2])("may be as few as %i", async (count) => {
+      const chapters = CHAPTERS.slice(0, count);
+      const { transcript, log } = await shown({ status: "written", chapters });
+      expect(transcript?.chapters).toEqual(chapters);
+      expect(log).toEqual([]);
+    });
+
     it("are none, leaving the Transcript as it was, when none are saved", async () => {
       expect((await shown()).transcript).toEqual(whole);
     });
@@ -739,11 +779,11 @@ describe("createEpisodeFeed", () => {
     it("are none when they failed, and the log says why", async () => {
       const { transcript, log } = await shown({
         status: "failed",
-        reason: "there are 3, not 4 to 8",
+        reason: "there are 21, more than 20",
       });
       expect(transcript).toEqual(whole);
       expect(log).toEqual([
-        'Episode "Episode 2" left without its Chapters, which failed: there are 3, not 4 to 8',
+        'Episode "Episode 2" left without its Chapters, which failed: there are 21, more than 20',
       ]);
     });
 
@@ -805,6 +845,28 @@ describe("createEpisodeFeed", () => {
           .filter((message) => /"Episode 2".*Person card/.test(message)),
       };
     };
+
+    it("shows a book by its name alone, whether or not its author was saved", async () => {
+      const book = { kind: "book", startSeconds: 0.5, name: "Love Wins" };
+      const old = await shown({ status: "written", notes: [book] });
+      const now = await shown({
+        status: "written",
+        notes: [{ ...book, author: "Rob Bell" }],
+      });
+      expect(old.notes).toEqual([{ ...book, url: null }]);
+      expect(now.notes).toEqual(old.notes);
+    });
+
+    it("refuses a file that gives a person an author", async () => {
+      await expect(
+        shown({
+          status: "written",
+          notes: [
+            { kind: "person", startSeconds: 0.5, name: "Plato", author: "Me" },
+          ],
+        })
+      ).rejects.toThrow('must hold a "recap"');
+    });
 
     it("come with its Transcript, each with its passage's page on esv.org", async () => {
       const { notes, log } = await shown({

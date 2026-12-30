@@ -5,6 +5,7 @@ import { isStrings, showNotesHtml } from "./episode-writer";
 import type { Episode } from "./feed";
 import {
   showNotesProblem,
+  type SizedEpisode,
   withoutDroppedLinks,
   type ShowNotesRules,
 } from "./show-notes";
@@ -14,7 +15,8 @@ import {
 // read or there is none.
 export function tryShowNotes(
   text: string,
-  episodes: readonly Pick<Episode, "title" | "feedNotesHtml">[],
+  episodes: readonly (Pick<Episode, "title" | "feedNotesHtml"> &
+    SizedEpisode)[],
   rules: ShowNotesRules,
   log: (line: string) => void
 ): number {

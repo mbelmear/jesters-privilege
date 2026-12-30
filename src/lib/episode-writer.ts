@@ -17,7 +17,7 @@ import {
 import {
   chaptersAnswered,
   chaptersProblem,
-  CHAPTER_COUNT,
+  MOST_CHAPTERS,
   type Chapter,
 } from "./chapters";
 import type { VoiceGuide } from "./content";
@@ -41,6 +41,7 @@ import {
   scriptureNotesAnswered,
   type ScriptureAnswer,
 } from "./margin-notes";
+import type { LexiconEntry } from "./lexicon";
 import { costOf, dollars, type Spent } from "./model-prices";
 import type { LookUpPassage } from "./passage";
 import { isNew, NEW_FOR_DAYS, type TranscribeRun } from "./transcribe";
@@ -56,7 +57,8 @@ import {
 import {
   keptLinks,
   showNotesProblem,
-  SHOW_NOTES_PARAGRAPHS,
+  mostParagraphs,
+  type SizedEpisode,
   withConfirmedNotes,
   type KeptLink,
 } from "./show-notes";
@@ -74,7 +76,8 @@ import { cleanupProblem, type CleanedCue } from "./transcript-cleanup";
 export type WritableEpisode = Pick<
   Episode,
   "guid" | "title" | "publishedAt" | "feedNotesHtml" | "transcriptUrl"
->;
+> &
+  SizedEpisode;
 
 export type ModelJob = "cleanup" | "writing";
 
@@ -126,8 +129,10 @@ export type WriterCopy = {
   neverNamed: readonly string[];
   // The links no Show notes hold (src/content/dropped-links.ts).
   droppedLinks: readonly RegExp[];
-  // Names and terms the show uses that a machine mishears, spelled right.
-  spellings: readonly string[];
+  // Names that come up on the show, spelled right, for a machine mishears them.
+  names: readonly string[];
+  // The theological terms the show uses, and what each means.
+  lexicon: readonly LexiconEntry[];
 };
 
 // A pull request's run says what it would write and asks for nothing, since
@@ -554,7 +559,7 @@ async function writingFor(
   const sources = sourcesOf(episode, vtt);
   const links = keptLinks(episode.feedNotesHtml, copy.droppedLinks);
   const answer = parseWritingAnswer(
-    await model(writingRequest(sources, links, cleaned, copy))
+    await model(writingRequest(episode, sources, links, cleaned, copy))
   );
   const recap = oneLine(answer.recap);
   const recapFailure = checkRecap({ ...answer, recap }, sources, copy);
@@ -631,6 +636,11 @@ async function checkedMarginNotes(
   { lookUpPassage, log }: EpisodeWriterIO,
   title: string
 ): Promise<MarginNotesPiece> {
+  for (const { at, name, author } of named.unauthored) {
+    log(
+      `::notice::Left ${author} off the Margin note on ${name} at ${at} seconds in "${title}": neither the Feed notes nor the Transcript names them`
+    );
+  }
   for (const { at, name, reason } of named.dropped) {
     log(
       `::notice::Left out the Margin note on ${name} at ${at} seconds in "${title}": ${reason}`
@@ -719,7 +729,7 @@ export const checkRecap = (
 
 function cleanupRequest(
   cues: readonly Cue[],
-  { jesters, spellings }: WriterCopy
+  { jesters, names, lexicon }: WriterCopy
 ): ModelRequest {
   return {
     job: "cleanup",
@@ -730,9 +740,15 @@ Your words are published with no one reading them first, as the record of what w
 - a misheard word, name or term, where what was said is clear from the words around it
 - spelling, capitals and punctuation
 
-Keep everything that was said, in the order it was said: every "um", "like" and "you know", each repeated word and false start, each slip of grammar. Never reword, shorten, smooth, censor or add. Where Scripture or a book is quoted, keep the words spoken, even if the quotation is inexact. Where you can't tell what was said, leave it as it is.
+Keep everything that was said, in the order it was said: every "um", "like" and "you know", each repeated word and false start, each slip of grammar. The speakers are American, so keep American spelling. Never reword, shorten, smooth, censor or add. Where Scripture or a book is quoted, keep the words spoken, even if the quotation is inexact. Where you can't tell what was said, leave it as it is.
 
-The Jesters, who talk on the show, are ${jesters.join(", ")}. These names and terms also come up, and are often misheard: ${spellings.join(", ")}. Use one only where it was said.`,
+The Jesters, who talk on the show, are ${jesters.join(", ")}. These names also come up, and are often misheard: ${names.join(", ")}. Use one only where it was said, and only as much of it as was said: "Luther" stays "Luther".
+
+These terms come up too, each with other ways the show says it, what the machine has written for it before, and what it means, to help you tell what was said. Use one only where it was said, in the form it was said in. What the machine wrote before may, in another place, be just what somebody said.
+
+<lexicon>
+${lexiconLines(lexicon)}
+</lexicon>`,
     prompt: `<cues>
 ${cues.map((cue) => JSON.stringify({ at: cue.startSeconds, text: cue.text })).join("\n")}
 </cues>
@@ -787,20 +803,52 @@ export function parseCleanupAnswer(value: unknown): CleanedCue[] {
   });
 }
 
+// Each term on a line: "- amillennialism (or amill; misheard as all male): …".
+const lexiconLines = (lexicon: readonly LexiconEntry[]) =>
+  lexicon
+    .map(({ term, forms, mishearings, definition }) => {
+      const beside = [
+        ...(forms.length > 0 ? [`or ${forms.join(", ")}`] : []),
+        ...(mishearings.length > 0
+          ? [`misheard as ${mishearings.map((said) => `"${said}"`).join(", ")}`]
+          : []),
+      ].join("; ");
+      return `- ${term}${beside === "" ? "" : ` (${beside})`}: ${definition}`;
+    })
+    .join("\n");
+
+// How long the Show notes should be, and what each paragraph holds, by the
+// Episode's type and length. The guard refuses only a paragraph too many.
+function showNotesShape(episode: SizedEpisode): string {
+  if (mostParagraphs(episode) === 1) {
+    return `- Write one paragraph, the only item in showNotes, of 60 to 120 words: the thought this short Episode is about, and where it ended. No lists, headings, or line breaks.`;
+  }
+  const kingsWord = `the King's Word, if the Episode has one: the Scripture passage a Jester reads to close it, sometimes with the words "King's word" and sometimes without. Name its passage in the sentence itself, as "2 Peter 3:18", with no Margin note beside it. The sign-off "Keep the King's word" isn't one`;
+  if (episode.type !== "full") {
+    return `- Write one to three paragraphs, each an item in showNotes, as many as what's said fills, of 60 to 300 words in all, and never more than three. No lists, headings, or line breaks.
+- Say what it's about and why it matters to them, then the best of what's said, and close with where it ended and ${kingsWord}.`;
+  }
+  return `- Write three paragraphs, each an item in showNotes, of 200 to 300 words in all, and never more than three. No lists, headings, or line breaks.
+- The first says what the Episode is about, the question the Jesters set out to answer, and why they think it matters.
+- The second is the meat of the discussion: their arguments, the distinctions they draw, their examples, where they disagree, and the Scripture they use. Pick what matters most, and a real moment or two, over a list of everything.
+- The third says where they landed, what they said to do about it, and ${kingsWord}.`;
+}
+
 // `cleaned` says whether the Transcript is the cleaned one. Only then is the
 // model given the names to spell: the raw one may misspell one, and a Recap
 // that spelled it right could then fail its guard. `links` are the ones the
 // Show notes must keep.
 function writingRequest(
+  episode: SizedEpisode,
   sources: Sources,
   links: readonly KeptLink[],
   cleaned: boolean,
   copy: WriterCopy
 ): ModelRequest {
   const { voiceGuide, jesters, neverNamed } = copy;
-  const spellings = copy.spellings.filter((name) => !neverNamed.includes(name));
+  const names = copy.names.filter((name) => !neverNamed.includes(name));
   const spelling = cleaned
-    ? ` Names and terms that come up on the show, spelled right, to use only if this Episode has them: ${spellings.join(", ")}.`
+    ? ` Names that come up on the show, spelled right, to use only if this Episode has them, and only as much of one as it has: ${names.join(", ")}.`
     : "";
   const bullets = (lines: readonly string[]) =>
     lines.map((line) => `- ${line}`).join("\n");
@@ -820,7 +868,15 @@ These passages from the site have the right voice. Learn from how they sound, an
 ${bullets(voiceGuide.examples)}
 </examples>
 
-The Transcript was made by a machine, which mishears names. Where the Feed notes spell a name, use that spelling. Where only the Transcript has it and it looks misheard, leave that person out.${spelling} Never name the Jesters' own church, ${neverNamed.join(" or ")}.`,
+The Transcript was made by a machine, which mishears names. Where the Feed notes spell a name, use that spelling. Where only the Transcript has it and it looks misheard, leave that person out.${spelling} Never name the Jesters' own church, ${neverNamed.join(" or ")}.
+
+The Lexicon below holds terms the show uses, each with other ways the show says it, what the machine has written for it, and what it means. Use it to understand what is said, to choose the right term, and to spell it. Never give a term this Episode doesn't use, nor explain one in a way nobody in it did: a definition below is for you, not for the page.
+
+<lexicon>
+${lexiconLines(copy.lexicon)}
+</lexicon>
+
+Write everything in British spelling, with -ise endings: honour, baptise, centre, sceptic, a licence. Names, titles and web addresses keep their own.`,
     prompt: `<episode_title>${sources.title}</episode_title>
 
 <feed_notes>
@@ -849,9 +905,9 @@ Then list the names of people in your Recap, each exactly as the Recap writes it
 
 Then write its Show notes: a write-up of the Episode that's fun to read on its own, for someone deciding what to hear or looking for something they heard. They come further down the same page, so don't repeat the Recap or its jokes.
 
-- Write ${SHOW_NOTES_PARAGRAPHS} paragraphs, each an item in showNotes, of 150 to 250 words in all, and never more than ${SHOW_NOTES_PARAGRAPHS}. No lists, headings, or line breaks.
+${showNotesShape(episode)}
+- Never give a conclusion, an agreement or a King's Word this Episode doesn't have. Where they left something unsettled, say so.
 - Take the subject from the Feed notes and most of the rest from the Transcript. Both are your only sources.
-- Open with what the Jesters set out to talk about and why they think it matters. Then give the best of it: the arguments, the stories, the tangent that took over. Close with where they say they ended up, or what they left unsettled. Pick a few real moments over a list of everything.
 - The Transcript doesn't say who is speaking. Credit a Jester by name only where the words make it plain, and otherwise say "one of the Jesters".
 - Leave out the names and ages of the Jesters' families, and anyone's health.
 - ${
@@ -863,26 +919,31 @@ Then write its Show notes: a write-up of the Episode that's fun to read on its o
 - Besides links, only <em> for a title or a stressed word, and the Margin notes below. No Markdown and no emoji.
 - Where a sentence talks about a passage, book or person you give a Margin note below, you may put that note right after the words it explains, as <span data-note="scripture">Ephesians 2:8-9</span>, <span data-note="book">The Abolition of Man</span> or <span data-note="person">Van Til</span>, with the reference or name written exactly as in its Margin note. The page sets it in parentheses and adds its link, so write no brackets around it and no link in it. Keep every link in <links> in your sentences all the same, and give no note beside a link that already leads to what it names. Give a note no more than once, and only where it helps a reader find what was meant.
 
-Then divide the Episode into ${CHAPTER_COUNT.min} to ${CHAPTER_COUNT.max} Chapters. Their titles are listed near the top of the page, where a visitor taps one to play from it, and each is also a heading in the Transcript.
+Then divide the Episode into Chapters: as many as the discussion has turns, and never more than ${MOST_CHAPTERS}. Their titles are listed near the top of the page, where a visitor taps one to play from it, and each is also a heading in the Transcript.
 
-- Start one where the Jesters take up a new subject or a story worth finding. Together they cover the whole Episode, in order, the first starting where the Jesters start talking, after the introduction that opens every Episode.
+- Start one only where the talk really changes subject, and where a thought starts, not in the middle of one. There is no number to reach: a long talk on one subject has few, and an Episode that never changes subject has none, so give an empty list.
+- No filler: none for a greeting, a passing aside or the sign-off, and never two that are the same topic in other words.
+- List them in order, the first starting where the first real subject does, after the introduction that opens every Episode and any chat before it.
 - For at, copy the number in brackets exactly from the Transcript line where that subject begins. Never round it, and never use a time between two lines. Where the subject begins partway through a line, use that line.
 - A title is two to seven words that tell someone who hasn't listened what's talked about there. Be plain first, and funny only where it stays plain. Write it like a sentence, with a capital only on its first word and on names, and no period at the end.
 - Don't number the titles or put a time in one. No Markdown, no emoji, no links.
 - Name a person only as the Recap may. Credit a Jester by name only where the words make it plain, and leave out the names and ages of the Jesters' families, and anyone's health.
 
-Then list the Scripture Margin notes: one for each place in the Transcript where someone quotes a Bible passage or names one. Each sits beside that line, where a visitor taps it to read the passage, so it only points: it never says what anyone meant by it.
+Then list the Scripture Margin notes: one for each place in the Transcript where someone quotes a Bible passage, names one, or alludes to one: paraphrases it, quotes it loosely, misremembers it, or credits it to the wrong book. Each sits beside that line, where a visitor taps it to read the passage, so it only points: it never says what anyone meant by it.
 
-- For at, copy the number in brackets exactly from the line where the passage is named, or where the quotation starts if it isn't named.
-- Give the reference only as exactly as the speaker says it, or as the words they quote show: a whole chapter if they name only the chapter. Never guess a verse.
+- For at, copy the number in brackets exactly from the line where the passage is named, or where the quotation or allusion starts if it isn't named.
+- For a passage they name, give the reference only as exactly as the speaker says it, or as the words they quote show: a whole chapter if they name only the chapter.
+- For one they allude to, give the verse or few verses whose own words they are echoing, never a whole chapter, and the right book even where they say the wrong one. "Iron sharpens iron, and friends sharpen friends" is Proverbs 27:17. If you can't tell which verses, leave it out.
 - Write it as the book, then the chapter, then any verse or range: "Ephesians 2:8-9", "1 Corinthians 13:4", "1 John 4:7-5:2", "Psalm 23", or, for a book of one chapter, "Jude 3". Write a book's number as a digit. Never a whole book, part of a verse ("John 3:16a"), or a list ("John 3:16, 18"): give each passage a note of its own.
-- Only a passage someone in the Episode quotes or names. Never add one they didn't, however well it fits. If there are none, give an empty list.
+- Only a passage someone in the Episode quotes, names or alludes to. Talk about grace, sin or prayer alludes to no verse by itself. Never add one that only fits the theme, however well. If there are none, give an empty list.
 
 Then list the book and person Margin notes: one for each place in the Transcript where someone quotes or names a book, or a person a visitor might want to look up, such as a theologian, a writer or a figure from church history. Like the Scripture ones, each sits beside its line and only points.
 
 - For at, copy the number in brackets exactly from the line where the book or person is named.
 - For kind, write "book" or "person". For name, write the book's title or the person's name as the Feed notes spell it, or, where they don't have it, exactly as the Transcript says it on or near that line. Never complete a name the Episode doesn't: if they say only "Van Til", write "Van Til". Where only the Transcript has a title or name and it looks misheard, leave that note out.
+- For author, write a book's author as the Feed notes or the Transcript spell their name, two or more joined by "and". Give null if neither names them, even if you know who wrote it, and null for a person.
 - For link, copy exactly the address of the link in <links> that leads to that book or person, if there is one, and otherwise null. Never another address.
+- Never a wrong guess: when someone offers a name while trying to recall somebody else, note the one they settle on, if they do, and not the guess.
 - Never a Jester, their families, anyone only greeted or thanked, or the show itself, and never a Bible passage, which has its own notes. A book or person gets one note, where it first comes up, unless it's quoted again later.
 - Only a book or person someone in the Episode quotes or names. Never add one they didn't, however well it fits. If there are none, give an empty list.
 
@@ -931,9 +992,10 @@ Last, list the books the Feed notes link, each once, in the order they come. Eac
               at: { type: "number" },
               kind: { type: "string", enum: ["book", "person"] },
               name: { type: "string" },
+              author: { type: ["string", "null"] },
               link: { type: ["string", "null"] },
             },
-            required: ["at", "kind", "name", "link"],
+            required: ["at", "kind", "name", "author", "link"],
             additionalProperties: false,
           },
         },

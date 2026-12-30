@@ -7,8 +7,9 @@ import type { Cue } from "./transcript";
 
 export type Chapter = { startSeconds: number; title: string };
 
-// How many an Episode has, when it has any (#362).
-export const CHAPTER_COUNT = { min: 4, max: 8 } as const;
+// The most an Episode may have. It has as many as its talk has turns, or none
+// (#423).
+export const MOST_CHAPTERS = 20;
 
 // Why these can't be shown beside the Transcript these cues are from, or null
 // when they can. `neverNamed` are the names no title may hold.
@@ -17,9 +18,8 @@ export function chaptersProblem(
   cues: readonly Pick<Cue, "startSeconds">[],
   neverNamed: readonly string[]
 ): string | null {
-  const { min, max } = CHAPTER_COUNT;
-  if (chapters.length < min || chapters.length > max) {
-    return `there are ${chapters.length}, not ${min} to ${max}`;
+  if (chapters.length > MOST_CHAPTERS) {
+    return `there are ${chapters.length}, more than ${MOST_CHAPTERS}`;
   }
   const starts = new Set(cues.map(({ startSeconds }) => startSeconds));
   for (const [i, { startSeconds, title }] of chapters.entries()) {

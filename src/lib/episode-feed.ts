@@ -33,6 +33,7 @@ import {
   type Lookups,
 } from "./episode-listen-links";
 import {
+  americanSpellingsIn,
   loadPieces,
   parseSavedPieces,
   type EpisodePieces,
@@ -268,6 +269,15 @@ export function createEpisodeFeed(
       for (const { guid, title } of found) {
         const failure = pieces.get(guid)?.transcript;
         const text = transcripts.get(guid);
+        const american = americanSpellingsIn(pieces.get(guid) ?? {});
+        if (american.length > 0) {
+          const each = american.map(
+            ({ american: word, british }) => `${word} (${british})`
+          );
+          lookUpWarn(
+            `Episode "${title}" has American spellings in its AI-written pieces: ${each.join(", ")}`
+          );
+        }
         const { problem } = fittingChapters(text, pieces.get(guid));
         if (problem !== null) {
           lookUpWarn(

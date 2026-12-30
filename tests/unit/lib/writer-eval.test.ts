@@ -37,7 +37,9 @@ const RIGHT = [RAW[0].replace("Vantille", "Van Til"), ...RAW.slice(1)];
 
 const episode: EvalEpisode = {
   guid: "ep-1",
-  number: 1,
+  label: "Episode 1",
+  type: "full",
+  durationSeconds: 1800,
   title: "Mockery and the Prophets",
   publishedAt: new Date("2026-11-20T12:00:00Z"),
   transcriptUrl: null,
@@ -45,6 +47,8 @@ const episode: EvalEpisode = {
   raw: vtt(...RAW),
   corrected: vtt(...RIGHT),
   misheard: [{ at: 0, right: ["Van Til"] }],
+  allusions: [],
+  kingsWord: null,
 };
 
 const cues = (texts: readonly string[]) => ({
@@ -69,7 +73,8 @@ const copy = {
   jesters: content.jesters.map(({ name }) => name),
   neverNamed: ["Redeemer"],
   droppedLinks,
-  spellings: ["Stańczyk", "Van Til"],
+  names: ["Stańczyk", "Van Til"],
+  lexicon: [],
 };
 
 // An eval where every model answers as given; all of it is made up. An Error
@@ -206,10 +211,100 @@ describe("runWriterEval", () => {
       Model: OPUS,
       "Pieces kept": "5 of 5",
       "Notes and cards left out": "2",
+      "Allusions found": "0 of 0",
+      "King's Word named": "0 of 0",
       "Show notes words": "4",
+      "Show notes paragraphs": "2",
+      "American spellings": "0",
       "Judge's findings": "0",
       Cost: "$6.00",
     });
+  });
+
+  // The passage is made up: no ESV text is in the repo (ADR 0006).
+  it("counts the allusions found, the King's Word named, and American spellings", async () => {
+    const { io, files } = evalOf({
+      writing: madeUp({
+        ...WRITING,
+        showNotes: [
+          "Dan honors Elijah.",
+          "He closes with 1 Kings 18:27, as you'd hope.",
+        ],
+        marginNotes: [{ at: 4, reference: "1 Kings 18:27" }],
+      }),
+    });
+    const lookUpPassage = async () => ({
+      reference: "1 Kings 18:27",
+      html: "<p>A fable of robbers in a grave.</p>",
+      first: { chapter: 18, verse: 27 },
+      last: { chapter: 18, verse: 27 },
+    });
+    const alluding: EvalEpisode = {
+      ...episode,
+      allusions: [
+        { at: 4, passage: "1 Kings 18:26-28" },
+        { at: 4, passage: "1 Kings 19:27" },
+      ],
+      kingsWord: "1 Kings 18",
+    };
+    const spoken = vtt(
+      RIGHT[0],
+      "like robbers in a grave, that fable",
+      ...RAW.slice(2)
+    );
+    await runWriterEval(
+      [OPUS],
+      [
+        { ...alluding, corrected: spoken },
+        {
+          ...alluding,
+          guid: "ep-2",
+          label: "Episode 2",
+          corrected: spoken,
+          kingsWord: "2 Peter 3",
+        },
+      ],
+      { ...io, lookUpPassage },
+      copy
+    );
+    expect(tables(files["results.md"])[2]).toMatchObject({
+      "Allusions found": "2 of 4",
+      "King's Word named": "1 of 2",
+      "Show notes paragraphs": "2, 2",
+      "American spellings": "2",
+    });
+    const page = files[`${OPUS}/episode-2.md`];
+    expect(page).toContain("Not noted: 1 Kings 19:27 at 0:04");
+    expect(page).toContain(
+      "The Show notes don't name the King's Word: 2 Peter 3"
+    );
+    expect(page).toContain("American spelling: honors (honours)");
+  });
+
+  it("only writes an Episode nobody corrected by hand, and leaves it out of the cleanup's scores", async () => {
+    const { io, files, asked } = evalOf();
+    const drive: EvalEpisode = {
+      ...episode,
+      guid: "ep-2",
+      label: "Drive Time",
+      type: "bonus",
+      durationSeconds: 300,
+      misheard: null,
+    };
+    await runWriterEval([OPUS], [episode, drive], io, copy);
+    const jobs = asked
+      .filter(({ model }) => model === OPUS)
+      .map(({ request }) => request.job);
+    expect(jobs.sort()).toEqual(["cleanup", "writing", "writing"]);
+    expect(tables(files["results.md"])[1]).toMatchObject({
+      "Passed its guard": "1 of 1",
+    });
+    // Two paragraphs, which a short Bonus Episode may not have.
+    expect(tables(files["results.md"])[2]).toMatchObject({
+      "Pieces kept": "9 of 10",
+      "Show notes words": "4, failed",
+    });
+    expect(files[`${OPUS}/drive-time.md`]).not.toContain("cleaned Transcript");
   });
 
   it("shows a cleanup that drops every filler, adds a sentence, and spells a name nobody said", async () => {
@@ -236,6 +331,38 @@ describe("runWriterEval", () => {
     expect(page).toContain("more than 10%");
     expect(page).toContain("Missed: Van Til at 0 seconds");
     expect(page).toContain("as Stańczyk would have wanted us to");
+  });
+
+  it("counts names and terms nobody said, as whole words", async () => {
+    const said = vtt("um we watched Platoon you know", ...RAW.slice(1));
+    const heard = {
+      ...episode,
+      raw: said,
+      corrected: said,
+      misheard: [],
+    };
+    const known = {
+      ...copy,
+      names: ["Plato", "Van Til"],
+      lexicon: [
+        {
+          term: "amillennialism",
+          forms: ["amill"],
+          mishearings: [],
+          definition: "A view.",
+        },
+      ],
+    };
+    const unsaid = async (first: string) => {
+      const { io, files } = evalOf({
+        cleanup: madeUp(cues([first, ...RAW.slice(1)])),
+      });
+      await runWriterEval([OPUS], [heard], io, known);
+      return tables(files["results.md"])[1]?.["Names not said"];
+    };
+    expect(await unsaid("um we watched Platoon you know")).toBe("0");
+    expect(await unsaid("um we watched Plato you know")).toBe("1");
+    expect(await unsaid("um we watched Amillennialism you know")).toBe("1");
   });
 
   it("counts a cleanup Claude never gave as a failure, not as a perfect one", async () => {
@@ -413,6 +540,16 @@ describe("siteLookup", () => {
     expect(
       new URL(String(spy.mock.calls[0][0])).searchParams.get("reference")
     ).toBe(given);
+  });
+
+  it("never makes a whole chapter look like a verse, since the endpoint doesn't say where it ends", async () => {
+    const { lookUp } = answering(200, {
+      ok: true,
+      reference: "Hosea 4",
+      html: "<p>Made up</p>",
+      url: "https://www.esv.org/",
+    });
+    expect((await lookUp("Hosea 4"))?.last.verse).toBe(Infinity);
   });
 
   it("finds none for a passage the ESV hasn't, and throws when the endpoint can't answer", async () => {

@@ -62,10 +62,16 @@ export async function tryMarginNotes(
     cues.find(({ startSeconds }) => startSeconds === at)?.text ?? "(no cue)";
   for (const { scripture, named } of samples) {
     const checkedNames = checkNamedNotes(named, cues, names);
-    for (const { startSeconds, kind, name, url } of checkedNames.kept) {
+    for (const { startSeconds, kind, name, author, url } of checkedNames.kept) {
+      const by = author === undefined ? "" : ` by ${author}`;
       const link = url === undefined ? "" : `, ${url}`;
       log(
-        `keeps: ${formatDuration(startSeconds)} ${kind} ${name}${link} | ${words(startSeconds)}`
+        `keeps: ${formatDuration(startSeconds)} ${kind} ${name}${by}${link} | ${words(startSeconds)}`
+      );
+    }
+    for (const { at, name, author } of checkedNames.unauthored) {
+      log(
+        `without its author, ${author}, whom neither source names: ${formatDuration(at)} ${name}`
       );
     }
     for (const { at, kind, name, reason } of checkedNames.dropped) {
@@ -128,6 +134,7 @@ function notesIn(line: string): Sample | null {
               at: note.startSeconds,
               kind: note.kind,
               name: note.name,
+              author: note.author ?? null,
               link: note.url ?? null,
             },
           ]

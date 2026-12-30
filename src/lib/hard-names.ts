@@ -6,16 +6,18 @@ export const CHURCH = "Redeemer";
 // Names Whisper would otherwise misspell (docs/spec.md, Transcripts).
 export const HARD_NAMES = ["Stańczyk", "Triboulet", CHURCH, "Bozeman"];
 
-// Names and terms the Episode writer is given to spell right: Whisper's, the
-// glossary's own (GLOSSARY.md), and ones it has misheard on the show ("Van
-// Teal" for Van Til, #357).
-export const SPELLINGS = [
+// The show's own names, for the Episode writer to spell right: Whisper's, the
+// glossary's (GLOSSARY.md), and ones it has misheard on the show. It is also
+// given the people behind the Person cards (src/content/people.ts) and the
+// Lexicon (src/content/lexicon.ts).
+export const SHOW_NAMES = [
   ...HARD_NAMES,
   "Jester's Privilege",
   "Fools' Gallery",
   "Speak Freely",
   "Will Somers",
   "Henry VIII",
-  "Van Til",
-  "credobaptist",
+  "Glendive",
+  "Heiser",
+  "Crutchfield",
 ];

@@ -142,6 +142,28 @@ describe("checkEpisodes", () => {
     expect(code).toBe(1);
   });
 
+  it("doesn't look for a single Chapter in a list, since the page shows none", async () => {
+    const pieces = new Map(
+      [...snapshot.pieces].map(([guid, saved]) => [
+        guid,
+        saved.chapters?.status === "written"
+          ? {
+              ...saved,
+              chapters: {
+                ...saved.chapters,
+                chapters: saved.chapters.chapters.slice(0, 1),
+              },
+            }
+          : saved,
+      ])
+    );
+    const { log } = await check(change(/<ol[^>]*>.*?<\/ol>/, ""), {
+      ...snapshot,
+      pieces,
+    });
+    expect(log).not.toMatch(/Chapters: .* MISSING/);
+  });
+
   it.each([
     ["list", /<ol[^>]*>.*?<\/ol>/],
     ["headings", /<h3.*?<\/h3>/g],

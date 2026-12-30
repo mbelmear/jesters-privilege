@@ -3,7 +3,7 @@
 // books out of the Feed notes, and they publish with no one reading them
 // first (ADR 0006), so the guard here holds each to the Feed notes' links and
 // words. Covers are looked up apart, at build (src/lib/book-covers.ts).
-import { holds, isWebAddress, words } from "./margin-notes";
+import { holds, isAuthorNamed, isWebAddress, words } from "./margin-notes";
 import type { KeptLink } from "./show-notes";
 
 // A book as it's saved.
@@ -95,7 +95,7 @@ export function checkBooks(
     const { title, author, link: url } = answer;
     if (author === null) {
       checked.kept.push({ title, url });
-    } else if (isNamed(author, sources)) {
+    } else if (isAuthorNamed(author, [sources.feedNotes, sources.transcript])) {
       checked.kept.push({ title, author, url });
     } else {
       checked.kept.push({ title, url });
@@ -148,16 +148,3 @@ export function fittingBooks(saved: readonly SavedBook[]): {
   }
   return { books, problems };
 }
-
-const isNamed = (author: string, { feedNotes, transcript }: BookSources) =>
-  authorNames(author).every((name) =>
-    [feedNotes, transcript].some((source) => holds(words(source), words(name)))
-  );
-
-// Each author in "C.S. Lewis and Martin Luther". A comma before "Jr." is part
-// of a name.
-export const authorNames = (author: string): string[] =>
-  author
-    .split(/\s+and\s+|\s*[&;]\s*|,(?!\s*(?:jr|sr|i{2,3})\b)/i)
-    .map((name) => name.trim())
-    .filter((name) => name !== "");

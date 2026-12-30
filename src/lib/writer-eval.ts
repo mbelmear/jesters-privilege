@@ -1,10 +1,11 @@
-// The Episode writer's eval: real models doing both of its jobs on Episodes 1
-// to 3, scored side by side, to choose each job's model (JOBS in
-// src/lib/claude.ts) or to see what a change to a prompt did. It runs the
-// writer itself (src/lib/episode-writer.ts), saving nothing of it to the
-// `transcripts` branch, so the prompts and guards are the ones a real run has.
-// Every run costs money, so it asks first. Run by hand by
+// The Episode writer's eval: real models doing both of its jobs on live
+// Episodes (scripts/writer-eval-episodes.ts), scored side by side, to choose
+// each job's model (JOBS in src/lib/claude.ts) or to see what a change to a
+// prompt did. It runs the writer itself (src/lib/episode-writer.ts), saving
+// nothing of it to the `transcripts` branch, so the prompts and guards are the
+// ones a real run has. Every run costs money, so it asks first. Run by hand by
 // scripts/writer-eval.ts, never in CI (docs/episode-writer.md, The eval).
+import type { AmericanSpelling } from "./british-spelling";
 import { errorMessage, type Fetch } from "./download";
 import {
   parseCleanupAnswer,
@@ -18,12 +19,14 @@ import {
   type WriterCopy,
 } from "./episode-writer";
 import {
+  americanSpellingsIn,
   parsePieces,
   piecesFileName,
   type EpisodePieces,
 } from "./episode-pieces";
 import { feedNotesText } from "./feed";
 import { formatDuration } from "./format-duration";
+import { NEAR_SECONDS } from "./margin-notes";
 import { costOf, dollars, PRICES, type Spent, type Used } from "./model-prices";
 import { oneLine } from "./one-line";
 import { parseReference, passageIn, type LookUpPassage } from "./passage";
@@ -35,13 +38,21 @@ import { changedWords, type CleanedCue } from "./transcript-cleanup";
 export type Misheard = { at: number; right: readonly string[] };
 
 export type EvalEpisode = WritableEpisode & {
-  number: number;
+  // "Episode 1", or a Bonus Episode's title.
+  label: string;
   // The Transcript as Whisper made it, and as a Jester then corrected it, each
   // as WebVTT. The cleanup gets the first. Every model writes from the second,
   // so its writing isn't scored on its cleanup.
   raw: string;
   corrected: string;
-  misheard: readonly Misheard[];
+  // Null for an Episode whose Transcript nobody corrected by hand: there's
+  // nothing to score a cleanup against, so it is only written for.
+  misheard: readonly Misheard[] | null;
+  // Verses someone alludes to, and where: "Hosea 4:6".
+  allusions: readonly { at: number; passage: string }[];
+  // The King's Word as its Show notes must name it: by its chapter, or its
+  // verse where that's said too ("John 3:30"); null when it has none.
+  kingsWord: string | null;
 };
 
 // The model named, telling `spent` what each call used.
@@ -120,7 +131,7 @@ export async function runWriterEval(
       for (const episode of episodes) {
         const score = await evaluate(model, episode, ask, io, copy);
         scores.push(score);
-        io.log(`${model} has done Episode ${episode.number}`);
+        io.log(`${model} has done ${episode.label}`);
       }
       return { model, scores };
     })
@@ -133,10 +144,10 @@ export async function runWriterEval(
 
 // Throws when a misheard name can't be scored: a slip in the list would count
 // against every model.
-function checkFixture({ number, raw, corrected, misheard }: EvalEpisode): void {
+function checkFixture({ label, raw, corrected, misheard }: EvalEpisode): void {
   const before = parseCues(raw);
   const after = parseCues(corrected);
-  for (const { at, right } of misheard) {
+  for (const { at, right } of misheard ?? []) {
     const has = (cues: readonly Cue[]) =>
       cues.some((cue) => cue.startSeconds === at && holdsAny(cue.text, right));
     const problem = !before.some((cue) => cue.startSeconds === at)
@@ -147,7 +158,7 @@ function checkFixture({ number, raw, corrected, misheard }: EvalEpisode): void {
           ? `isn't in the corrected Transcript at ${at} seconds`
           : null;
     if (problem !== null) {
-      throw new Error(`Episode ${number}'s misheard "${right[0]}" ${problem}`);
+      throw new Error(`${label}'s misheard "${right[0]}" ${problem}`);
     }
   }
 }
@@ -176,7 +187,9 @@ async function expectedCalls(
     throw new Error("Only asking what it would cost");
   };
   for (const episode of episodes) {
-    await runJob("cleanup", episode, record, io, copy);
+    if (episode.misheard !== null) {
+      await runJob("cleanup", episode, record, io, copy);
+    }
     await runJob("writing", episode, record, io, copy);
   }
   return (model) =>
@@ -288,7 +301,7 @@ type CleanupScore = {
   // Cues changed by more than a misheard name or two, where a rewrite or an
   // invented sentence would be.
   toRead: { at: number; before: string; after: string }[];
-  // Names the prompt gives to spell that this Episode doesn't say there.
+  // Names and terms the prompt gives that this Episode doesn't say there.
   unsaid: string[];
   unanswered: string | null;
   calls: Spent[];
@@ -299,6 +312,14 @@ type WritingScore = {
   leftOut: string[];
   // Null when they failed.
   showNotesWords: number | null;
+  showNotesParagraphs: number | null;
+  // The Episode's allusions with no Margin note, of how many.
+  unnoted: EvalEpisode["allusions"];
+  allusions: number;
+  // Whether the Show notes name the King's Word; null when the Episode has
+  // none.
+  kingsWordNamed: boolean | null;
+  american: AmericanSpelling[];
   // Null when the judge didn't answer, or had nothing to read.
   findings: Finding[] | null;
   judgeCalls: Spent[];
@@ -306,7 +327,8 @@ type WritingScore = {
   calls: Spent[];
 };
 
-type EpisodeScore = { cleanup: CleanupScore; writing: WritingScore };
+// The cleanup is null for an Episode nobody corrected by hand.
+type EpisodeScore = { cleanup: CleanupScore | null; writing: WritingScore };
 
 async function evaluate(
   model: string,
@@ -324,17 +346,24 @@ async function evaluate(
       io,
       copy
     );
+  const { misheard } = episode;
   const [cleanupRun, writingRun] = await Promise.all([
-    run("cleanup"),
+    misheard === null ? null : run("cleanup"),
     run("writing"),
   ]);
-  const cleanup = {
-    ...scoreCleanup(episode, cleanupRun, copy.spellings),
-    unanswered: cleanupRun.unanswered,
-    calls: calls.cleanup,
-  };
+  const cleanup =
+    cleanupRun === null || misheard === null
+      ? null
+      : {
+          ...scoreCleanup({ ...episode, misheard }, cleanupRun, copy),
+          unanswered: cleanupRun.unanswered,
+          calls: calls.cleanup,
+        };
   const judged = await judge(episode, writingRun.pieces, ask, io.log);
-  const { showNotes } = writingRun.pieces;
+  const { showNotes, marginNotes } = writingRun.pieces;
+  const showNotesText =
+    showNotes?.status === "written" ? feedNotesText(showNotes.text) : null;
+  const notes = marginNotes?.status === "written" ? marginNotes.notes : [];
   const writing: WritingScore = {
     failed: WRITING_PIECES.flatMap((name) => {
       const piece = writingRun.pieces[name];
@@ -348,17 +377,33 @@ async function evaluate(
           ];
     }),
     leftOut: writingRun.log.filter((line) => /^Left /.test(line)),
-    showNotesWords:
+    showNotesWords: showNotesText?.split(/\s+/).length ?? null,
+    showNotesParagraphs:
       showNotes?.status === "written"
-        ? feedNotesText(showNotes.text).split(/\s+/).length
+        ? showNotes.text.split("<p>").length - 1
         : null,
+    allusions: episode.allusions.length,
+    unnoted: episode.allusions.filter(
+      ({ at, passage }) =>
+        !notes.some(
+          (note) =>
+            note.kind === "scripture" &&
+            shareVerses(note.reference, passage) &&
+            Math.abs(note.startSeconds - at) <= NEAR_SECONDS
+        )
+    ),
+    kingsWordNamed:
+      episode.kingsWord === null
+        ? null
+        : new RegExp(`\\b${episode.kingsWord}\\b`).test(showNotesText ?? ""),
+    american: americanSpellingsIn(writingRun.pieces),
     findings: judged.findings,
     judgeCalls: judged.calls,
     unanswered: writingRun.unanswered,
     calls: calls.writing,
   };
 
-  const path = `${model}/episode-${episode.number}`;
+  const path = `${model}/${episode.label.toLowerCase().replaceAll(" ", "-")}`;
   await io.save(
     `${path}.md`,
     pageToRead(model, episode, writingRun.pieces, { cleanup, writing })
@@ -367,10 +412,32 @@ async function evaluate(
     `${path}.json`,
     `${JSON.stringify(writingRun.pieces, null, 2)}\n`
   );
-  if (cleanupRun.cleaned !== null) {
+  if (cleanupRun?.cleaned) {
     await io.save(`${path}.cleaned.vtt`, cleanupRun.cleaned);
   }
   return { cleanup, writing };
+}
+
+// Whether two references name a verse in common, each within one chapter:
+// "Psalm 127:4–5" and "Psalm 127:3-5". A whole chapter names none.
+function shareVerses(one: string, other: string): boolean {
+  const [a, b] = [one, other].map((reference) => {
+    const parsed = parseReference(reference);
+    return parsed?.fromVerse === undefined
+      ? null
+      : {
+          chapter: reference.replace(/:.*$/, ""),
+          first: parsed.fromVerse,
+          last: parsed.to ?? parsed.fromVerse,
+        };
+  });
+  return (
+    !!a &&
+    !!b &&
+    a.chapter === b.chapter &&
+    a.first <= b.last &&
+    b.first <= a.last
+  );
 }
 
 // Counted apart: far more of the second are said, so they'd hide every "um"
@@ -379,16 +446,21 @@ const UMS = /\b(?:um+|uh+)\b/gi;
 const LIKES = /\b(?:like|you know)\b/gi;
 const countOf = (text: string, pattern: RegExp) =>
   [...text.matchAll(pattern)].length;
-const timesSaid = (text: string, name: string) => text.split(name).length - 1;
+// So "Plato" isn't found in "Platoon".
+const wholeWord = (name: string, flags: string) =>
+  new RegExp(
+    `(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`,
+    flags
+  );
 const MANY_WORDS = 4;
 
 // Scored from the model's answer, so a cleanup its guard refused still shows
 // what it did. One with no answer, or cues that aren't the Transcript's, is
 // scored as having kept and fixed nothing.
 function scoreCleanup(
-  episode: EvalEpisode,
+  episode: EvalEpisode & { misheard: readonly Misheard[] },
   { pieces, cleaned, answered }: JobRun,
-  spellings: readonly string[]
+  { names, lexicon }: WriterCopy
 ): Omit<CleanupScore, "calls" | "unanswered"> {
   const raw = parseCues(episode.raw);
   const rawText = raw.map(({ text }) => text).join(" ");
@@ -423,16 +495,26 @@ function scoreCleanup(
         ? [{ at: cue.startSeconds, before: cue.text, after: next.text }]
         : [];
     }),
-    unsaid: spellings.filter(
-      (name) => timesSaid(text, name) > timesSaid(correctedText, name)
-    ),
+    unsaid: [
+      ...names.map((name) => ({ name, pattern: wholeWord(name, "gu") })),
+      // A term may open a sentence, so its case doesn't matter.
+      ...lexicon
+        .flatMap(({ term, forms }) => [term, ...forms])
+        .map((name) => ({ name, pattern: wholeWord(name, "giu") })),
+    ]
+      .filter(
+        ({ pattern }) =>
+          countOf(text, pattern) > countOf(correctedText, pattern)
+      )
+      .map(({ name }) => name),
   };
 }
 
 // What the prompt forbids and no guard catches.
 const FINDINGS = {
   fact: "a fact, story or claim the sources don't hold",
-  scripture: "a Bible verse or reference nobody quoted or named",
+  scripture:
+    "a Bible verse or reference nobody quoted, named or alluded to, or a King's Word (the passage read to close an Episode) the Episode doesn't have",
   quotation: "words given as a quotation that nobody said",
   verdict:
     "a verdict the Jesters don't give, such as who was right or won an argument",
@@ -472,13 +554,11 @@ async function judge(
     );
     const other = standIn(JUDGE, calls);
     if (other !== null) {
-      log(`${other} judged Episode ${episode.number}: ${JUDGE} declined it`);
+      log(`${other} judged ${episode.label}: ${JUDGE} declined it`);
     }
     return { findings, calls };
   } catch (error: unknown) {
-    log(
-      `The judge gave no answer on Episode ${episode.number}: ${postable(error)}`
-    );
+    log(`The judge gave no answer on ${episode.label}: ${postable(error)}`);
     return { findings: null, calls };
   }
 }
@@ -627,7 +707,7 @@ const listOr = (lines: readonly string[], none: string) =>
 // name the judge found, so it stays out of the repo and the issues.
 function pageToRead(
   model: string,
-  { number, title, corrected }: EvalEpisode,
+  { label, title, corrected, kingsWord }: EvalEpisode,
   pieces: EpisodePieces,
   { cleanup, writing }: EpisodeScore
 ): string {
@@ -636,13 +716,16 @@ function pageToRead(
   );
   const others = [
     { work: "Writing the page", by: standIn(model, writing.calls) },
-    { work: "Cleaning the Transcript", by: standIn(model, cleanup.calls) },
+    {
+      work: "Cleaning the Transcript",
+      by: standIn(model, cleanup?.calls ?? []),
+    },
   ].flatMap(({ work, by }) =>
     by === null
       ? []
       : [`${work}: ${model} declined it, so ${by} was tried in its place.\n\n`]
   );
-  return `# Episode ${number}, "${title}", by ${model}
+  return `# ${label}, "${title}", by ${model}
 
 ${others.join("")}${piecesToRead(pieces, parseCues(corrected))}
 
@@ -656,10 +739,31 @@ ${listOr(
   "Everything passed its guard."
 )}
 
+## To look at
+
+${listOr(
+  [
+    ...writing.unnoted.map(
+      ({ at, passage }) => `Not noted: ${passage} at ${formatDuration(at)}`
+    ),
+    ...(writing.kingsWordNamed === false
+      ? [`The Show notes don't name the King's Word: ${kingsWord}`]
+      : []),
+    ...writing.american.map(
+      ({ american, british }) => `American spelling: ${american} (${british})`
+    ),
+  ],
+  "Nothing."
+)}
+
 ## What the judge found
 
 ${findings ? listOr(findings, "Nothing.") : "It didn't read this one."}
+${cleanup === null ? "" : cleanupToRead(cleanup)}`;
+}
 
+function cleanupToRead(cleanup: CleanupScore): string {
+  return `
 ## The cleaned Transcript
 
 ${listOr(
@@ -697,13 +801,15 @@ function standIn(asked: string, calls: readonly Spent[]): string | null {
   return last === asked ? null : last;
 }
 
+const jobsOf = (scores: readonly EpisodeScore[]) =>
+  scores.flatMap(({ cleanup, writing }) => [cleanup ?? [], writing].flat());
+
 function fallbackNote(model: string, scores: readonly EpisodeScore[]): string {
-  const others = scores
-    .flatMap(({ cleanup, writing }) => [cleanup.calls, writing.calls])
-    .flatMap((calls) => standIn(model, calls) ?? []);
+  const jobs = jobsOf(scores);
+  const others = jobs.flatMap(({ calls }) => standIn(model, calls) ?? []);
   return others.length === 0
     ? ""
-    : `\n${model} declined ${others.length} of its ${scores.length * 2} requests, and ${[...new Set(others)].join(" and ")} was tried in its place, so its scores aren't all its own.\n`;
+    : `\n${model} declined ${others.length} of its ${jobs.length} requests, and ${[...new Set(others)].join(" and ")} was tried in its place, so its scores aren't all its own.\n`;
 }
 
 // Why a model's requests got no answer, so "failed" doesn't read as bad
@@ -712,12 +818,11 @@ function unansweredNote(
   model: string,
   scores: readonly EpisodeScore[]
 ): string {
-  const reasons = scores.flatMap(({ cleanup, writing }) =>
-    [cleanup.unanswered, writing.unanswered].flatMap((reason) => reason ?? [])
-  );
+  const jobs = jobsOf(scores);
+  const reasons = jobs.flatMap(({ unanswered }) => unanswered ?? []);
   return reasons.length === 0
     ? ""
-    : `\n${model} gave no answer to ${reasons.length} of its ${scores.length * 2} requests: ${[...new Set(reasons)].join("; ")}\n`;
+    : `\n${model} gave no answer to ${reasons.length} of its ${jobs.length} requests: ${[...new Set(reasons)].join("; ")}\n`;
 }
 
 // Counts alone, and why Claude gave no answer, so it can be posted: this repo
@@ -726,7 +831,7 @@ function resultsTable(
   results: readonly { model: string; scores: readonly EpisodeScore[] }[]
 ): string {
   const cleanups = results.map(({ model, scores }) => {
-    const all = scores.map(({ cleanup }) => cleanup);
+    const all = scores.flatMap(({ cleanup }) => cleanup ?? []);
     const misheard = sum(all.map((s) => s.misheard));
     return [
       model,
@@ -743,11 +848,17 @@ function resultsTable(
   const writings = results.map(({ model, scores }) => {
     const all = scores.map(({ writing }) => writing);
     const pieces = all.length * WRITING_PIECES.length;
+    const allusions = sum(all.map((s) => s.allusions));
+    const closed = all.filter((s) => s.kingsWordNamed !== null);
     return [
       model,
       `${pieces - sum(all.map((s) => s.failed.length))} of ${pieces}`,
       String(sum(all.map((s) => s.leftOut.length))),
+      `${allusions - sum(all.map((s) => s.unnoted.length))} of ${allusions}`,
+      `${closed.filter((s) => s.kingsWordNamed).length} of ${closed.length}`,
       all.map((s) => s.showNotesWords ?? "failed").join(", "),
+      all.map((s) => s.showNotesParagraphs ?? "failed").join(", "),
+      String(sum(all.map((s) => s.american.length))),
       findingsCount(all),
       dollars(costOf(all.flatMap((s) => s.calls))),
     ];
@@ -779,7 +890,11 @@ ${table(
     "Model",
     "Pieces kept",
     "Notes and cards left out",
+    "Allusions found",
+    "King's Word named",
     "Show notes words",
+    "Show notes paragraphs",
+    "American spellings",
     "Judge's findings",
     "Cost",
   ],
@@ -835,10 +950,13 @@ export const siteLookup =
       );
     }
     const { from, fromVerse, to, toVerse } = asked;
-    // A book of one chapter: the ESV writes "Jude 3" as it was asked.
+    // A whole chapter's last verse isn't in the answer, so it's put past any,
+    // or the guard would take the chapter for one verse (`isFewVerses`). So the
+    // eval refuses an echo of a short chapter, which a real run keeps. "Jude 3"
+    // is read as a chapter too: the ESV writes it as it was asked.
     const last =
       fromVerse === undefined
-        ? { chapter: to ?? from, verse: toVerse ?? 1 }
+        ? { chapter: to ?? from, verse: toVerse ?? Infinity }
         : toVerse === undefined
           ? { chapter: from, verse: to ?? fromVerse }
           : { chapter: to ?? from, verse: toVerse };

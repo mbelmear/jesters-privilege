@@ -16,6 +16,22 @@ import { phraseHits } from "../phrase-hits";
 // history, so they're left as written.
 const RETIRED: [RegExp, string][] = [
   [
+    /\b4 to 8 (?:titles|titled|Chapters)\b|\bunless there are 4 to 8\b|\): 4 to 8, each\b/i,
+    "an Episode has up to 20 Chapters, or none (MOST_CHAPTERS, #423)",
+  ],
+  [
+    /\b150 to 250 words\b|\b(?:at most|has) three paragraphs, a line break\b|\bthree paragraphs on the Episode\b/i,
+    "Show notes go by the Episode's type and length (mostParagraphs, #423)",
+  ],
+  [
+    /`SPELLINGS`|\bno prompt holds it yet\b/i,
+    "the prompts hold SHOW_NAMES, the people's names and the Lexicon (scripts/writer-copy.ts, #423)",
+  ],
+  [
+    /\bdo both jobs on Episodes 1 to 3, through\b/i,
+    "the eval also writes for Episode 4 and Drive Time with Dan (#423)",
+  ],
+  [
     /\blink`? to learn more\b|\bwhere to learn more\b/i,
     "a Person card links nowhere to read more (#431)",
   ],
@@ -286,6 +302,14 @@ describe("retired claims", () => {
     "fails in its production, feed check or Start Transcribe job",
     "When a feed check, a production deploy, Deploy's Start Transcribe, or Nightly fails",
     "and for the newest failed feed check and Start Transcribe job.",
+    "| Chapters | 4 to 8 titles that each open the Episode where a subject starts",
+    "The **Chapters** are 4 to 8 titled stretches of the Episode",
+    "its log says why, unless there are 4 to 8, in order",
+    "The AI is asked for three paragraphs of 150 to 250 words in all",
+    "they have at most three paragraphs, a line break or a list item",
+    "names from `SPELLINGS` put where nobody said them",
+    "no prompt holds it yet (#423).",
+    "has each model named do both jobs on Episodes 1 to 3, through the writer's",
   ])("catches %p", (stale) => {
     expect(RETIRED.some(([claim]) => claim.test(stale))).toBe(true);
   });

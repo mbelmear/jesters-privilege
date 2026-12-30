@@ -9,6 +9,8 @@
  */
 @import "tailwindcss" source("../");
 @source not "../**/*.md";
+/* A list of Bible words, some of them class names too. */
+@source not "../lib/scripture-words.ts";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 

@@ -35,8 +35,15 @@ import {
 } from "./margin-notes";
 import { oneLine } from "./one-line";
 
-// The most paragraphs Show notes may have (Michael, 2026-12-15, #361).
-export const SHOW_NOTES_PARAGRAPHS = 3;
+// What the length of an Episode's Show notes depends on.
+export type SizedEpisode = Pick<Episode, "type" | "durationSeconds">;
+
+const SHORT_SECONDS = 15 * 60;
+
+// The most paragraphs an Episode's Show notes may have: one for a Bonus Episode
+// or trailer under 15 minutes, and three for any other (Michael, #361, #423).
+export const mostParagraphs = ({ type, durationSeconds }: SizedEpisode) =>
+  type !== "full" && durationSeconds < SHORT_SECONDS ? 1 : 3;
 
 export type ShowNotes = {
   // Sanitized, each Margin note in them an empty
@@ -108,17 +115,19 @@ export type ShowNotesRules = {
 // they publish with no one reading them first (ADR 0006).
 export function showNotesProblem(
   html: string,
-  { feedNotesHtml }: Pick<Episode, "feedNotesHtml">,
+  episode: Pick<Episode, "feedNotesHtml"> & SizedEpisode,
   { droppedLinks, neverNamed }: ShowNotesRules
 ): string | null {
+  const { feedNotesHtml } = episode;
   const document = parseDocument(html);
   // A line break starts a paragraph too, so none can hide behind one.
   const paragraphs = linesOf(document.children, () => false).filter(
     ({ words }) => words.some(({ node }) => hasWords(node))
   ).length;
   if (paragraphs === 0) return "they have no words";
-  if (paragraphs > SHOW_NOTES_PARAGRAPHS) {
-    return `they have ${paragraphs} paragraphs, more than ${SHOW_NOTES_PARAGRAPHS}`;
+  const most = mostParagraphs(episode);
+  if (paragraphs > most) {
+    return `they have ${paragraphs} paragraphs, more than ${most}`;
   }
   const text = feedNotesText(html);
   const banned = neverNamed.find((name) =>
