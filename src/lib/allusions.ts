@@ -196,7 +196,7 @@ const FAITH = `
   eternity evangelist evangelists everlasting forgave forgive forgiven
   forgiveness forgives glorify gospel gospels grace gracious heavenly holiness
   husband husbands idol immoral immorality justification justified justify
-  kingdoms marriage marriages married marry mediator merciful mercy messiah
+  kingdoms marriage marriages marry mediator merciful mercy messiah
   ministers ministry obedience obedient obey pastor pastors pray prayed prayer
   prayers praying preach preached preacher preachers preaching prophecy
   prophetic redeem redeemed redeemer redemption repent repentance repented

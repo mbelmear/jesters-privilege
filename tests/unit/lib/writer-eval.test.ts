@@ -243,7 +243,7 @@ describe("runWriterEval", () => {
       ...episode,
       allusions: [
         { at: 4, passage: "1 Kings 18:26-28" },
-        { at: 4, passage: "1 Kings 18:40" },
+        { at: 4, passage: "1 Kings 19:27" },
       ],
       kingsWord: "1 Kings 18",
     };
@@ -274,7 +274,7 @@ describe("runWriterEval", () => {
       "American spellings": "2",
     });
     const page = files[`${OPUS}/episode-2.md`];
-    expect(page).toContain("Not noted: 1 Kings 18:40 at 0:04");
+    expect(page).toContain("Not noted: 1 Kings 19:27 at 0:04");
     expect(page).toContain(
       "The Show notes don't name the King's Word: 2 Peter 3"
     );
@@ -333,7 +333,7 @@ describe("runWriterEval", () => {
     expect(page).toContain("as Stańczyk would have wanted us to");
   });
 
-  it("counts names and terms nobody said, as whole words, and none the raw Transcript's hearing hid", async () => {
+  it("counts names and terms nobody said, as whole words", async () => {
     const said = vtt("um we watched Platoon you know", ...RAW.slice(1));
     const heard = {
       ...episode,
@@ -540,6 +540,16 @@ describe("siteLookup", () => {
     expect(
       new URL(String(spy.mock.calls[0][0])).searchParams.get("reference")
     ).toBe(given);
+  });
+
+  it("never makes a whole chapter look like a verse, since the endpoint doesn't say where it ends", async () => {
+    const { lookUp } = answering(200, {
+      ok: true,
+      reference: "Hosea 4",
+      html: "<p>Made up</p>",
+      url: "https://www.esv.org/",
+    });
+    expect((await lookUp("Hosea 4"))?.last.verse).toBe(Infinity);
   });
 
   it("finds none for a passage the ESV hasn't, and throws when the endpoint can't answer", async () => {

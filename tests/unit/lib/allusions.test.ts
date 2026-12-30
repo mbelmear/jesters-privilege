@@ -38,6 +38,14 @@ const PASSAGES: Record<string, string> = {
     "I have other sheep which are not of this fold. I must bring them also, and they will hear my voice. They will become one flock with one shepherd.",
   "1 Peter 5:2":
     "Shepherd the flock of God which is among you, exercising the oversight, not under compulsion, but voluntarily; not for dishonest gain, but willingly;",
+  "Isaiah 40:8":
+    "The grass withers, the flower fades; but the word of our God stands forever.",
+  // Its two ends, with words nobody says between.
+  "Proverbs 27:17": `Iron sharpens iron; ${"so it is said ".repeat(10)}with an anvil and a hammer.`,
+  "Hosea 4:1-10":
+    "My people are destroyed for lack of knowledge. Because you have rejected knowledge, I will also reject you, that you may be no priest to me.",
+  "Hosea 4:1-11":
+    "My people are destroyed for lack of knowledge. Because you have rejected knowledge, I will also reject you, that you may be no priest to me.",
   "Hosea 4":
     "My people are destroyed for lack of knowledge. Because you have rejected knowledge, I will also reject you, that you may be no priest to me.",
 };
@@ -104,6 +112,18 @@ describe("a passage alluded to", () => {
         "a man who has a quiver full of arrows that he shoots out into the world?",
         "I think that's a loose translation.",
       ],
+    ],
+    [
+      "echoed in three words, none beside another (Episode 2, 40:42)",
+      "Isaiah 40:8",
+      [
+        "It either stands, as we would say, or it withers and in the end fades.",
+      ],
+    ],
+    [
+      "one of as many as ten verses",
+      "Hosea 4:1-10",
+      ["My people perish for lack of knowledge."],
     ],
     [
       "quoted in a few of its own words (Episode 1, 27:43)",
@@ -184,6 +204,21 @@ describe("a passage alluded to", () => {
       ["Just shepherd your own flock.", "Shepherd the flock, he says."],
     ],
     [
+      "two things offered as a choice",
+      "Psalm 127:3-5",
+      ["Would you rather have a quiver or arrows?"],
+    ],
+    [
+      "words the passage has far apart",
+      "Proverbs 27:17",
+      ["We had iron, then later an anvil, then at last a hammer."],
+    ],
+    [
+      "one of more than ten verses",
+      "Hosea 4:1-11",
+      ["My people perish for lack of knowledge."],
+    ],
+    [
       "a whole chapter, when only a verse of it is echoed",
       "Hosea 4",
       ["My people perish for lack of knowledge."],
@@ -197,6 +232,9 @@ describe("a passage alluded to", () => {
     const filler = "and then we all went down to the shop to get some coffee";
     expect(
       await keeps("Psalm 127:3-5", "He had a quiver", filler, "and some arrows")
+    ).toBe(false);
+    expect(
+      await keeps("Isaiah 40:8", "It stands", filler, "it withers and it fades")
     ).toBe(false);
   });
 });

@@ -933,7 +933,7 @@ Then list the Scripture Margin notes: one for each place in the Transcript where
 
 - For at, copy the number in brackets exactly from the line where the passage is named, or where the quotation or allusion starts if it isn't named.
 - For a passage they name, give the reference only as exactly as the speaker says it, or as the words they quote show: a whole chapter if they name only the chapter.
-- For one they allude to, give the verse or few verses whose own words they are echoing, never a whole chapter, and the right book even where they say the wrong one. "The love of money is the root of everything bad" is 1 Timothy 6:10. If you can't tell which verses, leave it out.
+- For one they allude to, give the verse or few verses whose own words they are echoing, never a whole chapter, and the right book even where they say the wrong one. "Iron sharpens iron, and friends sharpen friends" is Proverbs 27:17. If you can't tell which verses, leave it out.
 - Write it as the book, then the chapter, then any verse or range: "Ephesians 2:8-9", "1 Corinthians 13:4", "1 John 4:7-5:2", "Psalm 23", or, for a book of one chapter, "Jude 3". Write a book's number as a digit. Never a whole book, part of a verse ("John 3:16a"), or a list ("John 3:16, 18"): give each passage a note of its own.
 - Only a passage someone in the Episode quotes, names or alludes to. Talk about grace, sin or prayer alludes to no verse by itself. Never add one that only fits the theme, however well. If there are none, give an empty list.
 

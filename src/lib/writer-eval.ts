@@ -950,10 +950,12 @@ export const siteLookup =
       );
     }
     const { from, fromVerse, to, toVerse } = asked;
-    // A book of one chapter: the ESV writes "Jude 3" as it was asked.
+    // A whole chapter's last verse isn't in the answer, so it's put past any,
+    // or the guard would take the chapter for a verse (`isFewVerses`). "Jude 3"
+    // is read as one too: the ESV writes it as it was asked.
     const last =
       fromVerse === undefined
-        ? { chapter: to ?? from, verse: toVerse ?? 1 }
+        ? { chapter: to ?? from, verse: toVerse ?? Infinity }
         : toVerse === undefined
           ? { chapter: from, verse: to ?? fromVerse }
           : { chapter: to ?? from, verse: toVerse };
