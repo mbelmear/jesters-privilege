@@ -542,8 +542,9 @@ function isQuotedOrEchoed(
   );
 }
 
-// The most verses a note on an echo may name: an allusion is to a verse or a
-// few, and a whole chapter holds enough words to echo by chance.
+// The most verses a note on an echo may name, all in one chapter: an allusion
+// is to a verse or a few, and a long passage holds enough words to echo by
+// chance. A chapter this short passes whole.
 const ECHOED_VERSES = 10;
 const isFewVerses = ({ first, last }: FoundPassage) =>
   first.chapter === last.chapter && last.verse - first.verse < ECHOED_VERSES;

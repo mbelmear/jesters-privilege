@@ -40,9 +40,11 @@ const PASSAGES: Record<string, string> = {
     "Shepherd the flock of God which is among you, exercising the oversight, not under compulsion, but voluntarily; not for dishonest gain, but willingly;",
   "Isaiah 40:8":
     "The grass withers, the flower fades; but the word of our God stands forever.",
-  // Its two ends, with words nobody says between.
+  // Made up but for its opening, with words nobody says between its ends.
   "Proverbs 27:17": `Iron sharpens iron; ${"so it is said ".repeat(10)}with an anvil and a hammer.`,
   "Hosea 4:1-10":
+    "My people are destroyed for lack of knowledge. Because you have rejected knowledge, I will also reject you, that you may be no priest to me.",
+  "Hosea 4:6-5:1":
     "My people are destroyed for lack of knowledge. Because you have rejected knowledge, I will also reject you, that you may be no priest to me.",
   "Hosea 4:1-11":
     "My people are destroyed for lack of knowledge. Because you have rejected knowledge, I will also reject you, that you may be no priest to me.",
@@ -56,16 +58,19 @@ function found(reference: string): FoundPassage | null {
   const text = PASSAGES[reference];
   const asked = parseReference(reference);
   if (text === undefined || asked === null) return null;
-  const { from, fromVerse = 1, to } = asked;
+  const { from, fromVerse = 1, to, toVerse } = asked;
   return {
     reference,
     html: `<p><b class="chapter-num">${from}:${fromVerse}&nbsp;</b>${text} (ESV)</p>`,
     first: { chapter: from, verse: fromVerse },
     // A whole chapter's last verse, here Hosea 4's.
-    last: {
-      chapter: from,
-      verse: asked.fromVerse === undefined ? 19 : (to ?? fromVerse),
-    },
+    last:
+      to !== undefined && toVerse !== undefined
+        ? { chapter: to, verse: toVerse }
+        : {
+            chapter: from,
+            verse: asked.fromVerse === undefined ? 19 : (to ?? fromVerse),
+          },
   };
 }
 
@@ -216,6 +221,11 @@ describe("a passage alluded to", () => {
     [
       "one of more than ten verses",
       "Hosea 4:1-11",
+      ["My people perish for lack of knowledge."],
+    ],
+    [
+      "one of a few verses that run into the next chapter",
+      "Hosea 4:6-5:1",
       ["My people perish for lack of knowledge."],
     ],
     [

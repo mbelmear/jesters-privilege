@@ -951,8 +951,9 @@ export const siteLookup =
     }
     const { from, fromVerse, to, toVerse } = asked;
     // A whole chapter's last verse isn't in the answer, so it's put past any,
-    // or the guard would take the chapter for a verse (`isFewVerses`). "Jude 3"
-    // is read as one too: the ESV writes it as it was asked.
+    // or the guard would take the chapter for one verse (`isFewVerses`). So the
+    // eval refuses an echo of a short chapter, which a real run keeps. "Jude 3"
+    // is read as a chapter too: the ESV writes it as it was asked.
     const last =
       fromVerse === undefined
         ? { chapter: to ?? from, verse: toVerse ?? Infinity }
